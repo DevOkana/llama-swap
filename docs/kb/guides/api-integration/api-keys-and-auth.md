@@ -288,6 +288,14 @@ allows every flag. `apiKeys` and `allow` give it.
 | Header | Effect |
 |---|---|
 | `x-llama-swap-no-capture: true` | the request and response are not stored as a capture |
+| `x-llama-swap-gpu` | per-request GPU placement override; requires a credential and `allowHeaderFlag: gpu` |
+| `x-llama-swap-context-tokens` | per-request context override; requires a credential and `allowHeaderFlag: context-tokens` |
+
+The `gpu` and `context-tokens` grants are independent. If the placement router
+receives either header without its exact grant, it returns 403 instead of
+silently serving with a different placement. A single empty context-token
+header means no override. Placement control headers are consumed locally and
+never forwarded to a peer or inference upstream.
 
 To skip captures without the client sending a header, grant `skipCapture`
 instead. `apiKeys` and `allow` don't give it, so they keep capturing unless

@@ -289,7 +289,12 @@ func New(cfg config.Config, logs *logmon.Group, perfCtl *perf.Controller, st sto
 
 	switch cfg.Routing.Router.Use {
 	case "capacity":
-		local, err = router.NewCapacity(cfg, logs)
+		// a nil *perf.Controller must stay a nil interface
+		var metrics router.MetricSnapshot
+		if perfCtl != nil {
+			metrics = perfCtl
+		}
+		local, err = router.NewCapacityWithMetrics(cfg, logs, metrics)
 		if err != nil {
 			return nil, fmt.Errorf("creating capacity router: %w", err)
 		}
@@ -432,6 +437,8 @@ func (s *Server) routeVia(w http.ResponseWriter, r *http.Request, modelID string
 		serveLocal(w, r)
 	case peer:
 		s.logs.ProxyLogs.Debugf("dispatch: using peer for model: %s", granted)
+		r.Header.Del(auth.HeaderFlagPrefix + auth.FlagGPU)
+		r.Header.Del(auth.HeaderFlagPrefix + auth.FlagContextTokens)
 		s.peer.ServeHTTP(w, r)
 	default:
 		swaputil.SendError(w, r, router.ErrNoRouterFound)
@@ -583,6 +590,14 @@ func (s *Server) routes() {
 	rt.handleFunc("GET /api/performance", grant.Operator, s.handleAPIPerformance)
 	rt.handleFunc("GET /api/version", grant.Operator, s.handleAPIVersion)
 	rt.handleFunc("GET /api/hardware", grant.Operator, s.handleAPIHardware)
+	if s.cfg.Routing.Router.Use == "capacity" && s.cfg.Routing.Router.Settings.Capacity != nil && s.cfg.Routing.Router.Settings.Capacity.Placement != nil {
+		rt.handleFunc("GET /api/placement", grant.Operator, s.handleAPIPlacementStatus)
+		rt.handleFunc("PUT /api/placement/policy", grant.Operator, s.handleAPIPlacementPolicy)
+		rt.handleFunc("POST /api/placement/move/preview", grant.Operator, s.handleAPIPlacementMovePreview)
+		rt.handleFunc("POST /api/placement/move", grant.Operator, s.handleAPIPlacementMove)
+		rt.handleFunc("DELETE /api/placement/move", grant.Operator, s.handleAPICancelPlacementMove)
+		rt.handleFunc("POST /api/placement/requests/{id}", grant.Operator, s.handleAPIPlacementReassign)
+	}
 	rt.handleFunc("GET /api/tailcat", grant.Operator, s.handleAPITailcat)
 	rt.handleFunc("GET /api/peers", grant.Operator, s.handleAPIPeers)
 	rt.handleFunc("POST /api/peers/{peer}/refresh", grant.Operator, s.handleAPIRefreshPeer)
