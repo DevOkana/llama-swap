@@ -296,7 +296,9 @@ apiKeys:
 #     header(name, values...) with &, | and (); each rule has its own grants
 #     and the hook's grants stay empty
 # - grants use the authFile syntax; allowHeaderFlag: <flag> lets a request
-#   send x-llama-swap-<flag>, e.g. x-llama-swap-no-capture: true;
+#   send x-llama-swap-<flag>, e.g. no-capture, gpu, or context-tokens;
+#   gpu and context-tokens are separate placement permissions and require
+#   a real credential as well as their exact allowHeaderFlag grant
 #   skipCapture stores no captures for the request, header or not
 # - kept commented because this example sets apiKeys above
 #
@@ -311,6 +313,8 @@ apiKeys:
 #         - when: "sourceIP(10.0.0.0/8) & keyName(ci-*)"
 #           grants:
 #             - allowHeaderFlag: no-capture
+#             - allowHeaderFlag: gpu
+#             - allowHeaderFlag: context-tokens
 
 # security: settings that control who may talk to llama-swap
 # - optional, omit the whole block to allow any origin (the legacy default)
