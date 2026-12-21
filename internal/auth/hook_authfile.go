@@ -2,8 +2,8 @@ package auth
 
 import (
 	"crypto/sha256"
+	"crypto/subtle"
 	"fmt"
-	"golang.org/x/crypto/bcrypt"
 	"net/http"
 	"os"
 	"sync"
@@ -42,7 +42,7 @@ type hookAuthFile struct {
 // or invalid, and every key is refused until it is fixed: keeping the last
 // good keys would keep a key the operator just revoked.
 type authFileState struct {
-	fileSum [sha256.Size]byte // of the file content read, for change detection
+	sum     [sha256.Size]byte // of the content read; zero when it couldn't be
 	entries []authFileEntry
 	err     error
 }
@@ -75,9 +75,12 @@ func (h *hookAuthFile) Auth(r *http.Request, id *Identity) (Decision, error) {
 		h.log.Debugf("refusing key: %v", st.err)
 		return Deny, nil
 	}
+	digest := sha256.Sum256([]byte(key))
 	match := -1
 	for i := range st.entries {
-		if bcrypt.CompareHashAndPassword(st.entries[i].hash, []byte(key)) == nil {
+		// Compare against every key so the time taken doesn't reveal which
+		// one, or how much of one, matched.
+		if subtle.ConstantTimeCompare(digest[:], st.entries[i].digest[:]) == 1 {
 			match = i
 		}
 	}
@@ -128,12 +131,12 @@ func readAuthFile(path string, prev *authFileState) *authFileState {
 		return &authFileState{err: fmt.Errorf("auth file: %w", err)}
 	}
 	sum := sha256.Sum256(data)
-	if prev != nil && prev.fileSum == sum {
+	if prev != nil && prev.sum == sum {
 		return prev
 	}
 	entries, err := parseAuthFile(data)
 	if err != nil {
-		return &authFileState{fileSum: sum, err: fmt.Errorf("auth file %s: %w", path, err)}
+		return &authFileState{sum: sum, err: fmt.Errorf("auth file %s: %w", path, err)}
 	}
-	return &authFileState{fileSum: sum, entries: entries}
+	return &authFileState{sum: sum, entries: entries}
 }
