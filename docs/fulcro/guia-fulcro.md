@@ -38,7 +38,7 @@ menos memoria reservada; un valor explícito permanece como presupuesto fijado.
 
 El sondeo del driver obtiene memoria usada y procesos mediante `nvidia-smi`.
 La lectura de cada GPU se hace concurrentemente y comparte un plazo acotado;
-una muestra ausente o antigua impide nuevas cargas en la GPU afectada. Antes
+una muestra fallida o antigua puede impedir nuevas cargas en la GPU afectada. Antes
 de la primera muestra no se informa que el UUID falte. El monitor de inventario
 marca dispositivos sospechosos o fuera de línea y exige muestras correctas para
 recuperarlos.
@@ -122,7 +122,8 @@ acceso al gestor usa su propio permiso y la clave no se incluye en el prompt.
 La recarga bloquea temporalmente la entrada de nuevas peticiones mientras
 drena las activas, hasta el plazo de apagado; después sustituye el servidor y
 detiene los procesos anteriores antes de ejecutar las precargas del nuevo. El
-seguimiento del hash evita eventos redundantes con contenido idéntico. El campo
+seguimiento del hash evita eventos redundantes del observador con contenido
+idéntico. El campo
 `clientIP` del log usa la dirección directa `RemoteAddr`, no `X-Forwarded-For`.
 La fuente de actividad puede mostrar cabeceras reenviadas con el prefijo `xff:`;
 esos datos pueden ser falsificados y no son la identidad del cliente.

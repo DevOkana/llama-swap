@@ -14,7 +14,7 @@ Enable `routing.router.use: capacity` and configure
 per-GPU budgets. Omitted GPU lists or individual capacities are resolved from
 NVIDIA driver detection at startup. An explicit `capacityMiB` is an operator
 budget; `marginMiB` and external usage reduce the space available for new
-loads. Missing or stale driver readings block new loads on the affected GPU.
+loads. Failed or stale driver readings can block new loads on the affected GPU.
 GPU inventory tracks suspect and offline devices. A ready compatible instance
 with a free slot can serve without another memory reservation, subject to GPU
 health and request compatibility.
@@ -27,8 +27,9 @@ memory vector before starting a process. `maxReplicas: 0` or `1` preserves singl
 `2` opts a model into one opportunistic single-GPU copy on another empty GPU.
 Replicas do not use tensor splitting and do not evict other models to start.
 
-The scheduler reuses any READY primary slot first. When every primary slot is
-busy, it compares observed load and service durations: estimated primary queue
+The scheduler reuses a compatible READY instance with a free slot, choosing
+between available copies using observed service time and activity. When the
+primary is saturated and a second copy is eligible, it compares observed load and service durations: estimated primary queue
 ETA versus replica load plus service ETA. It starts the copy only when the
 estimated saving is greater than `replicaMinSavingsSeconds`. It gathers these
 durations from completed scheduler loads and requests. Until both samples are
