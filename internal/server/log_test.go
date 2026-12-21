@@ -203,11 +203,13 @@ func TestServer_RequestLogMiddleware_ClientClosed(t *testing.T) {
 		notWant string
 	}{
 		{
+			// Statuses are matched after the quoted request line, so a duration
+			// such as 4.499µs never matches a 499.
 			// The cold-load cancellation branches in baseRouter.ServeHTTP:
 			// they return without touching the ResponseWriter.
 			name:    "no response written is logged as 499",
 			handler: func(w http.ResponseWriter, r *http.Request) {},
-			want:    "499 0",
+			want:    `" 499 0`,
 			notWant: "200 0",
 		},
 		{
@@ -219,7 +221,7 @@ func TestServer_RequestLogMiddleware_ClientClosed(t *testing.T) {
 				w.Write([]byte("partial"))
 			},
 			want:    "200 7",
-			notWant: "499",
+			notWant: `" 499 `,
 		},
 		{
 			// An implicit 200 from a bare Write counts as started too.
@@ -228,7 +230,7 @@ func TestServer_RequestLogMiddleware_ClientClosed(t *testing.T) {
 				w.Write([]byte("partial"))
 			},
 			want:    "200 7",
-			notWant: "499",
+			notWant: `" 499 `,
 		},
 	}
 
@@ -273,7 +275,7 @@ func TestServer_RequestLogMiddleware_ClientClosed(t *testing.T) {
 		if !strings.Contains(line, "200 0") {
 			t.Errorf("log line %q should keep the flushed 200", line)
 		}
-		if strings.Contains(line, "499") {
+		if strings.Contains(line, `" 499 `) {
 			t.Errorf("log line %q must not report 499 after a flushed response", line)
 		}
 	})
