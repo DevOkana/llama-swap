@@ -183,3 +183,53 @@ func TestPlacementDriver_SlowFirstSampleDoesNotBlockPlacement(t *testing.T) {
 	p.markReady()
 	require.Equal(t, http.StatusOK, waitPlacementHTTP(t, done).code)
 }
+
+func TestPlacementDriver_TelemetryFailureDoesNotBlockReadyInstance(t *testing.T) {
+	models := map[string]config.ModelConfig{"m": {Placement: &config.ModelPlacement{SingleMiB: testPlacementDemandMiB}}}
+	r, processes := newControlledPlacementCapacity(t, models, 2, testPlacementCapacityMiB)
+	p := processes["m"]
+
+	done := servePlacementAsync(r, newRequest("m"))
+	plan := <-p.placements
+	p.markReady()
+	require.Equal(t, http.StatusOK, waitPlacementHTTP(t, done).code)
+
+	r.driverSource.query = func(context.Context, []string) ([]hw.NvidiaPlacementGPU, error) {
+		return nil, errors.New("driver query timed out")
+	}
+	require.Error(t, r.driverSource.refresh(context.Background()))
+	r.driverSource.started.Store(true)
+	for _, gpu := range r.driverSource.GPUs() {
+		require.True(t, gpu.Suspect, "telemetry failure must still block new allocations")
+	}
+	r.handleGPUInventoryChange()
+
+	done = servePlacementAsync(r, newRequest("m"))
+	select {
+	case again := <-p.placements:
+		t.Fatalf("ready instance on %v was reloaded on %v after a telemetry failure", plan.UUIDs, again.UUIDs)
+	case result := <-done:
+		require.Equal(t, http.StatusOK, result.code)
+	case <-time.After(2 * time.Second):
+		t.Fatal("telemetry failure blocked a healthy ready instance")
+	}
+}
+
+func TestPlacementDriver_UnmatchedMemoryNeverHidesOrDoubleCountsPressure(t *testing.T) {
+	for _, tc := range []struct{ used, mapped, expected int64 }{
+		{used: 20000, mapped: 0, expected: 23000},
+		{used: 20000, mapped: 0, expected: 9000},
+		{used: 20000, mapped: 0, expected: 20000},
+		{used: 20000, mapped: 8000, expected: 12000},
+		{used: 20000, mapped: 8000, expected: 6000},
+		{used: 0, mapped: 0, expected: 5000},
+	} {
+		external := unmatchedDriverMemoryMiB(tc.used, tc.mapped, tc.expected)
+		require.GreaterOrEqual(t, external, int64(0))
+		ownDeducted := max(tc.expected, tc.mapped)
+		require.GreaterOrEqual(t, external+ownDeducted, tc.used, "pressure hidden: %+v", tc)
+		if tc.expected >= tc.mapped && tc.expected <= tc.used {
+			require.Equal(t, tc.used, external+ownDeducted, "pressure counted twice: %+v", tc)
+		}
+	}
+}

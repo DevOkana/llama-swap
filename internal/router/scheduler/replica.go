@@ -161,7 +161,7 @@ func bestServingReady(snapshot Snapshot, compatible []Instance) (Instance, bool)
 	var best Instance
 	found := false
 	for _, inst := range compatible {
-		if inst.State != InstanceReady || inst.Committed || inst.Draining || !instanceHasAvailableGPUs(snapshot, inst) {
+		if inst.State != InstanceReady || inst.Committed || inst.Draining || !instanceGPUsOnline(snapshot, inst) {
 			continue
 		}
 		if !found || betterServingInstance(snapshot, inst, best) {

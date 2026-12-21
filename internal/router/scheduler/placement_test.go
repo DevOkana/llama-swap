@@ -901,7 +901,7 @@ func TestPlacement_FutureFeasibleSaturates(t *testing.T) {
 	}
 }
 
-func TestPlacement_ReadyReuseIgnoresExternalOvercommitButRequiresHealthyGPU(t *testing.T) {
+func TestPlacement_ReadyReuseIgnoresExternalOvercommitAndSuspectButRequiresOnlineGPU(t *testing.T) {
 	for _, maxReplicas := range []int{1, 2} {
 		t.Run(fmt.Sprintf("max replicas %d", maxReplicas), func(t *testing.T) {
 			gpu := GPU{UUID: "gpu-0", Rank: 0, Capacity: 10 * placementGiB, Margin: placementGiB, External: 12 * placementGiB}
@@ -916,8 +916,14 @@ func TestPlacement_ReadyReuseIgnoresExternalOvercommitButRequiresHealthyGPU(t *t
 
 			gpu.Suspect = true
 			got = planner.PlanReplicas(placementNow, Snapshot{GPUs: []GPU{gpu}, Instances: []Instance{instance}}, request, maxReplicas)
+			if got.Action != ActionReuse || got.Instance != "m" {
+				t.Fatalf("suspect GPU telemetry blocked a ready instance: %s/%s %q, want reuse/m", got.Action, got.Reason, got.Instance)
+			}
+
+			gpu.Suspect, gpu.Offline = false, true
+			got = planner.PlanReplicas(placementNow, Snapshot{GPUs: []GPU{gpu}, Instances: []Instance{instance}}, request, maxReplicas)
 			if got.Action == ActionReuse {
-				t.Fatalf("suspect GPU instance was reused: %+v", got)
+				t.Fatalf("offline GPU instance was reused: %+v", got)
 			}
 		})
 	}
