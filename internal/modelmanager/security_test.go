@@ -51,7 +51,7 @@ func TestModelManager_InspectionBounds(t *testing.T) {
 }
 
 func TestTaskQueue_PersistsInterruptedDownloadWithoutSecrets(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "tasks.json")
+	path := filepath.Join(tempDir(t), "tasks.json")
 	q := newTaskQueueAt(path, nil)
 	q.mu.Lock()
 	q.next = 4
@@ -98,7 +98,7 @@ func TestTaskQueue_ReservationStates(t *testing.T) {
 }
 
 func TestDownloadReuseRequiresMatchingSizeAndChecksum(t *testing.T) {
-	cold, target := t.TempDir(), t.TempDir()
+	cold, target := tempDir(t), tempDir(t)
 	file := "model.gguf"
 	coldDir := config.ModelManagerDir{ID: "cold", Path: cold}
 	source, err := targetPath(coldDir, "org/model", file)
@@ -127,7 +127,7 @@ func TestDownloadReuseRequiresMatchingSizeAndChecksum(t *testing.T) {
 func TestDownloadRunKeepsCompletePartAndFetchesMissingPart(t *testing.T) {
 	first, second := []byte("already complete"), []byte("download the rest")
 	sum := func(data []byte) string { h := sha256.Sum256(data); return hex.EncodeToString(h[:]) }
-	root := t.TempDir()
+	root := tempDir(t)
 	firstPath := filepath.Join(root, "org", "repo", "first.gguf")
 	if err := os.MkdirAll(filepath.Dir(firstPath), 0755); err != nil {
 		t.Fatal(err)
@@ -201,7 +201,7 @@ func TestDownloadRunInterruptionKeepsResumablePartUnregistered(t *testing.T) {
 	}))
 	defer server.Close()
 
-	root := t.TempDir()
+	root := tempDir(t)
 	dest := filepath.Join(root, "org", "repo", "model.gguf")
 	dir := config.ModelManagerDir{ID: "ssd", Path: root}
 	cfg := config.Config{}
@@ -260,7 +260,7 @@ func TestDownloadRunInterruptionKeepsResumablePartUnregistered(t *testing.T) {
 }
 
 func TestInterruptedMoveCleanupKeepsOriginalAndRemovesRecordedPart(t *testing.T) {
-	root, target := t.TempDir(), t.TempDir()
+	root, target := tempDir(t), tempDir(t)
 	source := filepath.Join(root, "model.gguf")
 	if err := os.WriteFile(source, []byte("original"), 0600); err != nil {
 		t.Fatal(err)
@@ -291,7 +291,7 @@ func TestInterruptedMoveCleanupKeepsDestinationWhenConfigUsesIt(t *testing.T) {
 	for _, phase := range []string{"copying", "switching", "removing-source"} {
 		for _, parts := range []int{1, 2} {
 			t.Run(fmt.Sprintf("%s_%d_parts", phase, parts), func(t *testing.T) {
-				sourceDir, targetDir := t.TempDir(), t.TempDir()
+				sourceDir, targetDir := tempDir(t), tempDir(t)
 				modelsDir := filepath.Join(targetDir, "weights")
 				if err := os.Mkdir(modelsDir, 0700); err != nil {
 					t.Fatal(err)
@@ -370,7 +370,7 @@ func TestInterruptedMoveCleanupKeepsDestinationWhenConfigUsesIt(t *testing.T) {
 func TestInterruptedMoveCleanupDropsUnreferencedCopiesAcrossPhases(t *testing.T) {
 	for _, phase := range []string{"copying", "switching"} {
 		t.Run(phase, func(t *testing.T) {
-			sourceDir, targetDir := t.TempDir(), t.TempDir()
+			sourceDir, targetDir := tempDir(t), tempDir(t)
 			source := filepath.Join(sourceDir, "model.gguf")
 			data := []byte("complete original")
 			if err := os.WriteFile(source, data, 0600); err != nil {
@@ -401,7 +401,7 @@ func TestInterruptedMoveCleanupDropsUnreferencedCopiesAcrossPhases(t *testing.T)
 }
 
 func TestRetryNormalGGUFMoveUsesRetryEndpoint(t *testing.T) {
-	sourceDir, targetDir := t.TempDir(), t.TempDir()
+	sourceDir, targetDir := tempDir(t), tempDir(t)
 	source := filepath.Join(sourceDir, "model.gguf")
 	if err := os.WriteFile(source, []byte("weights"), 0600); err != nil {
 		t.Fatal(err)
@@ -458,14 +458,14 @@ func TestDownloadRetryHasGlobalTwentyAttemptLimit(t *testing.T) {
 	}))
 	defer srv.Close()
 	client := &hfClient{base: srv.URL, token: func() string { return "" }, http: srv.Client()}
-	err := downloadFile(context.Background(), client, srv.URL, filepath.Join(t.TempDir(), "m.gguf"), int64(len(data)), hex.EncodeToString(sum[:]), func(int64) {})
+	err := downloadFile(context.Background(), client, srv.URL, filepath.Join(tempDir(t), "m.gguf"), int64(len(data)), hex.EncodeToString(sum[:]), func(int64) {})
 	if err == nil || calls.Load() != 20 {
 		t.Fatalf("err=%v calls=%d, want 20", err, calls.Load())
 	}
 }
 
 func TestDownloadRunAllowsTwentyFiveSuccessfulParts(t *testing.T) {
-	root := t.TempDir()
+	root := tempDir(t)
 	data := []byte("x")
 	sum := sha256.Sum256(data)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(data) }))
@@ -496,7 +496,7 @@ func TestDownloadRetryDoesNotRetryPermanentHTTPFailure(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { calls++; w.WriteHeader(http.StatusForbidden) }))
 	defer srv.Close()
 	client := &hfClient{http: srv.Client(), base: srv.URL, token: func() string { return "" }}
-	err := downloadFile(context.Background(), client, srv.URL, filepath.Join(t.TempDir(), "model.gguf"), 4, "", func(int64) {})
+	err := downloadFile(context.Background(), client, srv.URL, filepath.Join(tempDir(t), "model.gguf"), 4, "", func(int64) {})
 	var status downloadHTTPError
 	if !errors.As(err, &status) || status.Code != http.StatusForbidden || calls != 1 {
 		t.Fatalf("err=%v calls=%d", err, calls)
@@ -504,7 +504,7 @@ func TestDownloadRetryDoesNotRetryPermanentHTTPFailure(t *testing.T) {
 }
 
 func TestTaskQueue_FlushNeverDropsWaitersUnderSnapshotPressure(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "tasks.json")
+	path := filepath.Join(tempDir(t), "tasks.json")
 	q := newTaskQueueAt(path, nil)
 	q.persistWriter = func(data []byte) error { time.Sleep(3 * time.Millisecond); return q.writeSnapshot(data) }
 	defer q.closePersistence()
@@ -543,7 +543,7 @@ func TestTaskQueue_FlushNeverDropsWaitersUnderSnapshotPressure(t *testing.T) {
 }
 
 func TestTaskQueue_ClosePersistenceDrainsLatestSnapshot(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "tasks.json")
+	path := filepath.Join(tempDir(t), "tasks.json")
 	q := newTaskQueueAt(path, nil)
 	started, release, closed := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	var writes atomic.Int32
@@ -591,8 +591,8 @@ func TestTaskQueue_ClosePersistenceDrainsLatestSnapshot(t *testing.T) {
 }
 
 func TestOrphanPartsProtectLiveDownloadAndMoveAcrossSymlinkRoots(t *testing.T) {
-	root := t.TempDir()
-	alias := filepath.Join(t.TempDir(), "models-link")
+	root := tempDir(t)
+	alias := filepath.Join(tempDir(t), "models-link")
 	if err := os.Symlink(root, alias); err != nil {
 		t.Skip(err)
 	}
@@ -647,7 +647,7 @@ func TestOrphanPartsProtectLiveDownloadAndMoveAcrossSymlinkRoots(t *testing.T) {
 }
 
 func TestTaskQueue_QuarantinesCorruptState(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "tasks.json")
+	path := filepath.Join(tempDir(t), "tasks.json")
 	if err := os.WriteFile(path, []byte("{bad json"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -666,7 +666,7 @@ func TestTaskQueue_QuarantinesCorruptState(t *testing.T) {
 }
 
 func TestModelManager_DownloadGuards(t *testing.T) {
-	dir := t.TempDir()
+	dir := tempDir(t)
 	dest := filepath.Join(dir, "model.gguf")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("abcd")) }))
 	defer server.Close()
@@ -680,7 +680,7 @@ func TestModelManager_DownloadGuards(t *testing.T) {
 	if fi, err := os.Stat(partialPath(dest, server.URL)); err != nil || fi.Size() > 2 {
 		t.Fatal("wrote past expected size")
 	}
-	target := filepath.Join(t.TempDir(), "existing")
+	target := filepath.Join(tempDir(t), "existing")
 	if err := os.WriteFile(target, []byte("ab"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -698,7 +698,7 @@ func TestModelManager_DownloadGuards(t *testing.T) {
 	// A complete partial is installed only if no cancel arrives after the
 	// rehash; a control without the cancel installs it.
 	for _, cancelLate := range []bool{true, false} {
-		final := filepath.Join(t.TempDir(), "complete.gguf")
+		final := filepath.Join(tempDir(t), "complete.gguf")
 		if err := os.WriteFile(partialPath(final, server.URL), []byte("abcd"), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -834,7 +834,7 @@ func TestModelManager_EmptyRegistrationCycle(t *testing.T) {
 }
 
 func TestModelManager_RevisionAndRange(t *testing.T) {
-	root := t.TempDir()
+	root := tempDir(t)
 	dest := filepath.Join(root, "model.gguf")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Range", "bytes 1-3/4")
@@ -858,17 +858,17 @@ func TestModelManager_RevisionAndRange(t *testing.T) {
 }
 
 func TestModelManager_MoveRootAndCancellation(t *testing.T) {
-	dir := t.TempDir()
+	dir := tempDir(t)
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	src := filepath.Join(t.TempDir(), "m.gguf")
+	src := filepath.Join(tempDir(t), "m.gguf")
 	if err := os.WriteFile(src, []byte("test"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	outside := t.TempDir()
+	outside := tempDir(t)
 	if os.Symlink(outside, filepath.Join(dir, "other")) == nil {
 		if err := copyFile(t.Context(), root, src, "other/x.gguf", func(int64) {}); err == nil {
 			t.Fatal("escaped move root")
@@ -887,7 +887,7 @@ func TestModelManager_MoveRootAndCancellation(t *testing.T) {
 }
 
 func TestModelManager_LocalRejectsRenamedShardLinks(t *testing.T) {
-	d := t.TempDir()
+	d := tempDir(t)
 	first := filepath.Join(d, "m-00001-of-00002.gguf")
 	for _, f := range []string{first, filepath.Join(d, "weights.gguf")} {
 		if err := os.WriteFile(f, []byte("w"), 0o644); err != nil {
@@ -917,7 +917,7 @@ func usesPath(cfgPath, p string) bool {
 }
 
 func runMove(t *testing.T, arg func(src string) string, onReload func(cfgPath, moved string)) (Task, string, string, string) {
-	a, b, cfgDir := t.TempDir(), t.TempDir(), t.TempDir()
+	a, b, cfgDir := tempDir(t), tempDir(t), tempDir(t)
 	reg := filepath.Join(a, "m.gguf")
 	moved := filepath.Join(b, "m.gguf")
 	if err := os.WriteFile(reg, []byte("weights"), 0o644); err != nil {
@@ -1026,8 +1026,8 @@ func TestModelManager_PlacementLastFlagWins(t *testing.T) {
 }
 
 func TestModelManager_FragmentTemplate(t *testing.T) {
-	dir := t.TempDir()
-	base := filepath.Join(t.TempDir(), "config.yaml")
+	dir := tempDir(t)
+	base := filepath.Join(tempDir(t), "config.yaml")
 	if err := os.WriteFile(base, []byte(sampleConfig+"modelManager:\n  enabled: true\n  apiKeys: [secret]\n  dirs: []\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -1090,7 +1090,7 @@ func TestModelManager_CancelRacesFinalInstall(t *testing.T) {
 }
 
 func TestModelManager_TTLSaveKeepsRouterOnDisk(t *testing.T) {
-	cfgPath := filepath.Join(t.TempDir(), "config.yaml")
+	cfgPath := filepath.Join(tempDir(t), "config.yaml")
 	mmText := "modelManager:\n  enabled: true\n  apiKeys: [secret]\n  dirs: []\n"
 	if err := os.WriteFile(cfgPath, []byte(routingConfig+mmText), 0o600); err != nil {
 		t.Fatal(err)
@@ -1123,9 +1123,9 @@ func TestModelManager_TTLSaveKeepsRouterOnDisk(t *testing.T) {
 }
 
 func TestModelManager_SettingsKeepFragmentOwnedValues(t *testing.T) {
-	cold := t.TempDir()
-	dir := t.TempDir()
-	base := filepath.Join(t.TempDir(), "config.yaml")
+	cold := tempDir(t)
+	dir := tempDir(t)
+	base := filepath.Join(tempDir(t), "config.yaml")
 	primary := sampleConfig + "modelManager:\n  enabled: true\n  apiKeys: [secret]\n  dirs: []\n  templates:\n    p40:\n      cmd: llama-server\n      group: large\n      kvTypes: [q8_0]\n"
 	if err := os.WriteFile(base, []byte(primary), 0600); err != nil {
 		t.Fatal(err)
@@ -1182,8 +1182,8 @@ func TestModelManager_SettingsKeepFragmentOwnedValues(t *testing.T) {
 }
 
 func TestModelManager_SettingsKeepFragmentLists(t *testing.T) {
-	dir := t.TempDir()
-	base := filepath.Join(t.TempDir(), "config.yaml")
+	dir := tempDir(t)
+	base := filepath.Join(tempDir(t), "config.yaml")
 	primary := sampleConfig + "modelManager:\n  enabled: true\n  apiKeys: [secret]\n  dirs: []\n  templates:\n    p40:\n      cmd: llama-server\n      group: large\n"
 	if err := os.WriteFile(base, []byte(primary), 0600); err != nil {
 		t.Fatal(err)
@@ -1236,7 +1236,7 @@ func TestModelManager_InstallWithoutHardLinks(t *testing.T) {
 	old := linkFile
 	linkFile = func(*os.Root, string, string) error { return &os.LinkError{Op: "link", Err: syscall.EPERM} }
 	defer func() { linkFile = old }()
-	d := t.TempDir()
+	d := tempDir(t)
 	root, err := os.OpenRoot(d)
 	if err != nil {
 		t.Fatal(err)
@@ -1263,7 +1263,7 @@ func TestModelManager_InstallReplacesEmptyFallbackPlaceholder(t *testing.T) {
 	old := linkFile
 	linkFile = func(*os.Root, string, string) error { return &os.LinkError{Op: "link", Err: syscall.EPERM} }
 	defer func() { linkFile = old }()
-	dir := t.TempDir()
+	dir := tempDir(t)
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -1284,7 +1284,7 @@ func TestModelManager_InstallReplacesEmptyFallbackPlaceholder(t *testing.T) {
 }
 
 func TestModelManager_LocalSourceRelinkedDuringTask(t *testing.T) {
-	d := t.TempDir()
+	d := tempDir(t)
 	a, b := filepath.Join(d, "a", "m.gguf"), filepath.Join(d, "b", "m.gguf")
 	for _, f := range []string{a, b} {
 		_ = os.MkdirAll(filepath.Dir(f), 0o755)
@@ -1314,7 +1314,7 @@ func TestModelManager_LocalSourceRelinkedDuringTask(t *testing.T) {
 }
 
 func TestModelManager_CleanupKeepsNestedDiskRoot(t *testing.T) {
-	root := t.TempDir()
+	root := tempDir(t)
 	cold := filepath.Join(root, "cold")
 	dir := filepath.Join(cold, "org", "repo")
 	_ = os.MkdirAll(dir, 0o755)
@@ -1355,7 +1355,7 @@ func TestModelManager_AuthThrottleKeepsStrongKey(t *testing.T) {
 // A file named in env (LLAMA_ARG_MODEL) or inside a comma-separated list is
 // in use; Delete and Move must not treat it as unregistered.
 func TestModelManager_RegisteredByEnvAndLists(t *testing.T) {
-	d := t.TempDir()
+	d := tempDir(t)
 	env, a, b := filepath.Join(d, "env.gguf"), filepath.Join(d, "a.gguf"), filepath.Join(d, "b.gguf")
 	cfg := config.Config{Models: map[string]config.ModelConfig{
 		"e": {Cmd: "llama-server --port 1", Env: []string{"LLAMA_ARG_MODEL=" + env}},
@@ -1400,7 +1400,7 @@ func TestModelManager_MoveKeepsSourceWhenCopyRewritten(t *testing.T) {
 // Without a checksum a file of the right size may be another revision; it
 // must not be reported as the requested download.
 func TestModelManager_DownloadRefusesUnverifiedExisting(t *testing.T) {
-	dest := filepath.Join(t.TempDir(), "m.gguf")
+	dest := filepath.Join(tempDir(t), "m.gguf")
 	if err := os.WriteFile(dest, []byte("revisionA"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -1523,7 +1523,7 @@ func TestModelManager_SetRoutingGroupsWithEmptyModels(t *testing.T) {
 }
 
 func TestModelManager_ExistingDir(t *testing.T) {
-	d := t.TempDir()
+	d := tempDir(t)
 	if got := existingDir(filepath.Join(d, "org", "repo")); got != d {
 		t.Fatalf("got %s, want %s", got, d)
 	}
@@ -1886,7 +1886,7 @@ func TestTaskQueueReservesSpaceForQueuedDiskWrites(t *testing.T) {
 }
 
 func TestTaskQueueReservesSpaceAcrossDirectoriesOnSameDisk(t *testing.T) {
-	root := t.TempDir()
+	root := tempDir(t)
 	a, b := filepath.Join(root, "a"), filepath.Join(root, "b")
 	if err := os.Mkdir(a, 0o755); err != nil {
 		t.Fatal(err)
@@ -1942,7 +1942,7 @@ func TestWaitIdleConfigTurnCanBeCancelled(t *testing.T) {
 // The config is written only if -config still resolves to the file that was
 // read and that file is unchanged, checked right before the replace.
 func TestModelManager_SameConfigAtWrite(t *testing.T) {
-	d := t.TempDir()
+	d := tempDir(t)
 	a, b, link := filepath.Join(d, "a.yaml"), filepath.Join(d, "b.yaml"), filepath.Join(d, "current.yaml")
 	os.WriteFile(a, []byte("models: {}\n"), 0o600)
 	os.WriteFile(b, []byte("models: {}\n"), 0o600)
@@ -1979,8 +1979,8 @@ func TestModelManager_SameConfigAtWrite(t *testing.T) {
 // switch to Capacity accepts the values it already has and names the file
 // to edit otherwise.
 func TestModelManager_RoutingFragmentModels(t *testing.T) {
-	dir := t.TempDir()
-	base := filepath.Join(t.TempDir(), "config.yaml")
+	dir := tempDir(t)
+	base := filepath.Join(tempDir(t), "config.yaml")
 	primary := sampleConfig + "modelManager:\n  enabled: true\n  apiKeys: [secret]\n  dirs: []\n"
 	if err := os.WriteFile(base, []byte(primary), 0600); err != nil {
 		t.Fatal(err)

@@ -229,7 +229,7 @@ func TestModelManager_EstimateFlagsQwen4Engram(t *testing.T) {
 // --- validation and paths -----------------------------------------------------
 
 func TestModelManager_PathTraversalRefused(t *testing.T) {
-	root := t.TempDir()
+	root := tempDir(t)
 	dir := config.ModelManagerDir{ID: "cold", Path: root}
 	bad := [][2]string{
 		{"../etc", "x.gguf"}, {"org/repo", "../../x.gguf"}, {"org/repo", "a/../../x.gguf"},
@@ -242,7 +242,7 @@ func TestModelManager_PathTraversalRefused(t *testing.T) {
 	}
 	// A symlink inside the root pointing outside must not be followed.
 	t.Run("symlink", func(t *testing.T) {
-		outside := t.TempDir()
+		outside := tempDir(t)
 		if err := os.MkdirAll(filepath.Join(root, "org"), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -432,8 +432,8 @@ func (f *fakeRuntime) RunningModelConfigs() map[string]config.ModelConfig {
 
 func newTestManager(t *testing.T, enabled bool, keys []string) (*Manager, string, string, *fakeRuntime) {
 	t.Helper()
-	cfgDir := t.TempDir()
-	models := t.TempDir()
+	cfgDir := tempDir(t)
+	models := tempDir(t)
 	cfgPath := filepath.Join(cfgDir, "config.yaml")
 	if err := os.WriteFile(cfgPath, []byte(sampleConfig), 0o640); err != nil {
 		t.Fatal(err)
@@ -663,7 +663,7 @@ models:
     proxy: http://localhost:6002
     ttl: 60
 `
-	path := filepath.Join(t.TempDir(), "config.yaml")
+	path := filepath.Join(tempDir(t), "config.yaml")
 	if err := os.WriteFile(path, []byte(configText), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -756,7 +756,7 @@ models:
     cmd: "/bin/llama --model /models/q.gguf -c 4096 --reasoning off"
     proxy: http://127.0.0.1:8080
 `
-	path := filepath.Join(t.TempDir(), "config.yaml")
+	path := filepath.Join(tempDir(t), "config.yaml")
 	if err := os.WriteFile(path, []byte(configText), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -786,7 +786,7 @@ func TestModelManager_MergeIgnoresExpandedAutomaticPortChangesInOtherModels(t *t
     cmd: "/bin/llama-server -m /m/d.gguf -c 8192 --port ${PORT}"
     proxy: "http://localhost:${PORT}"
 `)
-	path := filepath.Join(t.TempDir(), "config.yaml")
+	path := filepath.Join(tempDir(t), "config.yaml")
 	if err := os.WriteFile(path, raw, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -818,7 +818,7 @@ func TestModelManager_MergeKeepsLargestReservationAndCanonicalDisplayFields(t *t
     ttl: 60
     placement: {singleMiB: 15000, protected: true}
 `)
-	path := filepath.Join(t.TempDir(), "config.yaml")
+	path := filepath.Join(tempDir(t), "config.yaml")
 	if err := os.WriteFile(path, raw, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -853,7 +853,7 @@ models:
     cmd: "/bin/llama-server -m /m/shared.gguf -c 8192 -np ${SLOTS} --reasoning off"
     proxy: http://127.0.0.1:8080
 `)
-	path := filepath.Join(t.TempDir(), "config.yaml")
+	path := filepath.Join(tempDir(t), "config.yaml")
 	if err := os.WriteFile(path, raw, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -873,8 +873,8 @@ models:
 }
 
 func TestModelManager_ModelAssetFilesListsDeclaredCommandAssetsOnly(t *testing.T) {
-	root := t.TempDir()
-	outside := t.TempDir()
+	root := tempDir(t)
+	outside := tempDir(t)
 	vae := filepath.Join(root, "vae.safetensors")
 	textEncoder := filepath.Join(root, "text-encoder.gguf")
 	if err := os.WriteFile(vae, []byte("vae"), 0600); err != nil {
@@ -894,7 +894,7 @@ func TestModelManager_ModelAssetFilesListsDeclaredCommandAssetsOnly(t *testing.T
 }
 
 func TestModelManager_ModelAssetFolderAndFilesInUseIdentity(t *testing.T) {
-	root, outside := t.TempDir(), t.TempDir()
+	root, outside := tempDir(t), tempDir(t)
 	folder := filepath.Join(root, "weights")
 	if err := os.MkdirAll(filepath.Join(folder, "nested"), 0700); err != nil {
 		t.Fatal(err)
@@ -940,7 +940,7 @@ func TestModelManager_ModelAssetFolderAndFilesInUseIdentity(t *testing.T) {
 }
 
 func TestModelManager_FilesInUseStopsDirectorySymlinkCycleAndReportsUnreadablePaths(t *testing.T) {
-	root := t.TempDir()
+	root := tempDir(t)
 	folder := filepath.Join(root, "models")
 	if err := os.Mkdir(folder, 0700); err != nil {
 		t.Fatal(err)
@@ -1002,7 +1002,7 @@ func TestModelManager_DownloadResumesAndVerifies(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := &hfClient{base: srv.URL, token: func() string { return "" }, http: srv.Client()}
-	dest := filepath.Join(t.TempDir(), "m.gguf")
+	dest := filepath.Join(tempDir(t), "m.gguf")
 	if err := os.WriteFile(partialPath(dest, srv.URL+"/f"), payload[:123456], 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -1022,7 +1022,7 @@ func TestModelManager_DownloadResumesAndVerifies(t *testing.T) {
 	}
 
 	// A wrong checksum keeps the data aside instead of installing it.
-	dest2 := filepath.Join(t.TempDir(), "m.gguf")
+	dest2 := filepath.Join(tempDir(t), "m.gguf")
 	err = downloadFile(context.Background(), c, srv.URL+"/f", dest2, int64(len(payload)), strings.Repeat("0", 64), func(int64) {})
 	if err == nil || !strings.Contains(err.Error(), "sha256") {
 		t.Fatalf("bad sum: %v", err)
@@ -1058,7 +1058,7 @@ func TestDownloadRetriesPrematureEOFWithRangeFromSavedBytes(t *testing.T) {
 	}))
 	defer srv.Close()
 	client := &hfClient{base: srv.URL, token: func() string { return "" }, http: srv.Client()}
-	dest := filepath.Join(t.TempDir(), "model.gguf")
+	dest := filepath.Join(tempDir(t), "model.gguf")
 	if err := downloadFile(context.Background(), client, srv.URL+"/model", dest, int64(len(data)), hex.EncodeToString(sum[:]), func(int64) {}); err != nil {
 		t.Fatal(err)
 	}
@@ -1082,7 +1082,7 @@ func TestDownloadRestartsWhenServerIgnoresRange(t *testing.T) {
 	}))
 	defer srv.Close()
 	client := &hfClient{base: srv.URL, token: func() string { return "" }, http: srv.Client()}
-	dest := filepath.Join(t.TempDir(), "model.gguf")
+	dest := filepath.Join(tempDir(t), "model.gguf")
 	part := partialPath(dest, srv.URL+"/model")
 	if err := os.WriteFile(part, []byte("stale"), 0600); err != nil {
 		t.Fatal(err)
@@ -1109,7 +1109,7 @@ func TestDownloadQuarantinesCorruptPartial(t *testing.T) {
 	}))
 	defer srv.Close()
 	client := &hfClient{base: srv.URL, token: func() string { return "" }, http: srv.Client()}
-	dest := filepath.Join(t.TempDir(), "model.gguf")
+	dest := filepath.Join(tempDir(t), "model.gguf")
 	part := partialPath(dest, srv.URL+"/model")
 	if err := os.WriteFile(part, []byte("wrong"), 0600); err != nil {
 		t.Fatal(err)
@@ -1276,7 +1276,7 @@ func cmdYAML(path string) string {
 }
 
 func TestModelManager_ShardsPresent(t *testing.T) {
-	d := t.TempDir()
+	d := tempDir(t)
 	first := filepath.Join(d, "m-00001-of-00003.gguf")
 	for _, n := range []string{"m-00001-of-00003.gguf", "m-00003-of-00003.gguf"} {
 		_ = os.WriteFile(filepath.Join(d, n), nil, 0o644)
@@ -1306,7 +1306,7 @@ func TestModelManager_RawTemplateKeepsMacros(t *testing.T) {
 // --- local files: delete and move between dirs --------------------------------
 
 func TestModelManager_DeleteAndMoveLocal(t *testing.T) {
-	a, b, cfgDir := t.TempDir(), t.TempDir(), t.TempDir()
+	a, b, cfgDir := tempDir(t), tempDir(t), tempDir(t)
 	reg := filepath.Join(a, "org", "repo", "m.gguf")
 	split := filepath.Join(a, "org", "other", "s-00001-of-00002.gguf")
 	for _, f := range []string{reg, split, strings.Replace(split, "00001-of", "00002-of", 1)} {
@@ -1421,7 +1421,7 @@ modelManager:
 }
 
 func TestModelManager_MoveAssetSetUpdatesAllPathsInOneConfigChange(t *testing.T) {
-	source, target, cfgDir := t.TempDir(), t.TempDir(), t.TempDir()
+	source, target, cfgDir := tempDir(t), tempDir(t), tempDir(t)
 	vae, textEncoder := filepath.Join(source, "vae.safetensors"), filepath.Join(source, "nested", "text.safetensors")
 	if err := os.MkdirAll(filepath.Dir(textEncoder), 0700); err != nil {
 		t.Fatal(err)
@@ -1514,7 +1514,7 @@ modelManager:
 }
 
 func TestModelManager_DeleteAssetSetRejectsSharedAndDeletesCompleteSet(t *testing.T) {
-	assets, cfgDir := t.TempDir(), t.TempDir()
+	assets, cfgDir := tempDir(t), tempDir(t)
 	modelsDir := filepath.Join(assets, "weights")
 	if err := os.Mkdir(modelsDir, 0700); err != nil {
 		t.Fatal(err)
@@ -1611,7 +1611,7 @@ modelManager:
 }
 
 func TestModelManager_DeleteGGUFUsedByTwoEntries(t *testing.T) {
-	disk, cfgDir := t.TempDir(), t.TempDir()
+	disk, cfgDir := tempDir(t), tempDir(t)
 	model := filepath.Join(disk, "model.gguf")
 	if err := os.WriteFile(model, []byte("weights"), 0600); err != nil {
 		t.Fatal(err)
@@ -1685,7 +1685,7 @@ modelManager:
 }
 
 func TestModelManager_DeleteGGUFUsedByRunningModelWithoutVisiblePID(t *testing.T) {
-	disk, cfgDir := t.TempDir(), t.TempDir()
+	disk, cfgDir := tempDir(t), tempDir(t)
 	model := filepath.Join(disk, "model.gguf")
 	if err := os.WriteFile(model, []byte("weights"), 0600); err != nil {
 		t.Fatal(err)
@@ -1726,7 +1726,7 @@ modelManager:
 func TestModelManager_UnusedDeleteRefusesFilesUsedByLoadedModels(t *testing.T) {
 	for _, mode := range []string{"endpoint", "removeUnused"} {
 		t.Run(mode, func(t *testing.T) {
-			disk, cfgDir := t.TempDir(), t.TempDir()
+			disk, cfgDir := tempDir(t), tempDir(t)
 			model := filepath.Join(disk, "model.gguf")
 			if err := os.WriteFile(model, []byte("weights"), 0600); err != nil {
 				t.Fatal(err)
@@ -1917,7 +1917,7 @@ func TestModelManager_DetectedLimits(t *testing.T) {
 }
 
 func TestModelManager_SettingsSaveReloads(t *testing.T) {
-	a, b, cfgDir := t.TempDir(), t.TempDir(), t.TempDir()
+	a, b, cfgDir := tempDir(t), tempDir(t), tempDir(t)
 	cfgPath := filepath.Join(cfgDir, "config.yaml")
 	yamlCfg := fmt.Sprintf(`macros:
   "srv": llama-server

@@ -38,7 +38,7 @@ func TestPlacementReservationUsesOneMarginWithinUsableCapacity(t *testing.T) {
 func gpuString(s string) *string { return &s }
 
 func TestRegister_SelectedGPUCreatesOneModel(t *testing.T) {
-	root := t.TempDir()
+	root := tempDir(t)
 	modelDir := filepath.Join(root, "models")
 	modelPath := filepath.Join(modelDir, "org", "repo", "m-Q4.gguf")
 	if err := os.MkdirAll(filepath.Dir(modelPath), 0o750); err != nil {
@@ -194,7 +194,7 @@ func TestContextCandidatesIncludeConfiguredPerRequestMaximum(t *testing.T) {
 }
 
 func TestRegister_PlacementAutomaticWritesSingleEntryAndContext(t *testing.T) {
-	root := t.TempDir()
+	root := tempDir(t)
 	modelDir := filepath.Join(root, "models")
 	modelPath := filepath.Join(modelDir, "org", "repo", "m.gguf")
 	if err := os.MkdirAll(filepath.Dir(modelPath), 0o750); err != nil {
@@ -241,7 +241,7 @@ func TestRegister_PlacementAutomaticWritesSingleEntryAndContext(t *testing.T) {
 }
 
 func TestRegisterInspect_GGUFWithoutOptionalMetadataIsValid(t *testing.T) {
-	root := t.TempDir()
+	root := tempDir(t)
 	modelDir := filepath.Join(root, "models")
 	modelPath := filepath.Join(modelDir, "manual.gguf")
 	if err := os.MkdirAll(modelDir, 0o750); err != nil {
@@ -268,7 +268,7 @@ func TestRegisterInspect_GGUFWithoutOptionalMetadataIsValid(t *testing.T) {
 }
 
 func TestRegisterInspect_ReportsReasoningRepoAndCompatibleProjector(t *testing.T) {
-	root := t.TempDir()
+	root := tempDir(t)
 	modelDir := filepath.Join(root, "models")
 	repoDir := filepath.Join(modelDir, "owner", "repo")
 	if err := os.MkdirAll(repoDir, 0o750); err != nil {
