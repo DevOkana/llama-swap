@@ -1440,6 +1440,22 @@ func (s *FIFO) filteredPlacementSnapshot(modelID string, snapshot Snapshot) (Sna
 	return filtered, offline, circuit
 }
 
+// readyResidentOn reports whether a ready instance of the model already runs
+// on the GPU; a suspect GPU blocks new loads but not such an instance.
+func (s *FIFO) readyResidentOn(canonical string, signature ProcessSignature, snapshot Snapshot, uuid string) bool {
+	for _, resident := range s.placement.residents {
+		if resident.logicalID != canonical || resident.signature != signature || resident.state != InstanceReady || resident.draining {
+			continue
+		}
+		for i, bytes := range resident.vector {
+			if bytes > 0 && i < len(snapshot.GPUs) && snapshot.GPUs[i].UUID == uuid {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (s *FIFO) planPlacementRequestSnapshot(req HandlerReq, canonical string, now time.Time, snapshot Snapshot, applyGuards bool) (Decision, bool) {
 	model := s.placement.cfg.Models[canonical]
 	request := model.Request
@@ -1473,7 +1489,7 @@ func (s *FIFO) planPlacementRequestSnapshot(req HandlerReq, canonical string, no
 				if gpu.Offline {
 					return Decision{Action: ActionWait, Reason: ReasonTemporaryCapacity, Detail: "forced GPU " + uuid + " is unavailable; waiting for recovery"}, false
 				}
-				if gpu.Suspect {
+				if gpu.Suspect && !s.readyResidentOn(canonical, request.Signature, snapshot, uuid) {
 					return Decision{Action: ActionWait, Reason: ReasonTemporaryCapacity, Detail: "forced GPU " + uuid + " is being probed"}, false
 				}
 				if s.placement.cfg.GPUStartBlocked != nil && s.placement.cfg.GPUStartBlocked(canonical, uuid) {
