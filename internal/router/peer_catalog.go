@@ -2,6 +2,7 @@ package router
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -107,7 +108,9 @@ func (r *Peer) CatalogStatus() []PeerCatalogStatus {
 // of it, so pointing a peer at another account at the same URL does not bring
 // back the old account's models. Only a hash of them is stored.
 func peerCatalogCacheKey(peerID string, peer config.PeerConfig) string {
-	sum := sha256.Sum256([]byte(peer.Proxy + "\n" + peer.Catalog.Path + "\n" + peer.ApiKey + "\n" + peer.TailcatKey))
+	mac := hmac.New(sha256.New, []byte(peerID))
+	mac.Write([]byte(peer.Proxy + "\n" + peer.Catalog.Path + "\n" + peer.ApiKey + "\n" + peer.TailcatKey))
+	sum := mac.Sum(nil)
 	return "peercatalog:" + peerID + ":" + hex.EncodeToString(sum[:8])
 }
 
