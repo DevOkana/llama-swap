@@ -458,7 +458,7 @@ func compatibleInstance(snapshot Snapshot, req Request) (Instance, bool) {
 	bestRank := 6
 	found := false
 	for _, inst := range snapshot.Instances {
-		if inst.LogicalID != req.LogicalID || inst.Signature != req.Signature || inst.Draining || !instanceHasAvailableGPUs(snapshot, inst) {
+		if inst.LogicalID != req.LogicalID || inst.Signature != req.Signature || inst.Draining || !instanceGPUsOnline(snapshot, inst) {
 			continue
 		}
 		rank := instanceStateRank(inst)
@@ -471,9 +471,9 @@ func compatibleInstance(snapshot Snapshot, req Request) (Instance, bool) {
 	return best, found
 }
 
-func instanceHasAvailableGPUs(snapshot Snapshot, inst Instance) bool {
+func instanceGPUsOnline(snapshot Snapshot, inst Instance) bool {
 	for i, bytes := range inst.Vector {
-		if bytes > 0 && (i >= len(snapshot.GPUs) || snapshot.GPUs[i].Offline || snapshot.GPUs[i].Suspect) {
+		if bytes > 0 && (i >= len(snapshot.GPUs) || snapshot.GPUs[i].Offline) {
 			return false
 		}
 	}
