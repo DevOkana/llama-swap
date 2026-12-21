@@ -217,3 +217,32 @@ func TestGPUInventory_GlobalAndEveryPerGPUQueryFailClosed(t *testing.T) {
 		}
 	}
 }
+
+func TestGPUInventory_EveryGPUFailingStaysSuspectNotOffline(t *testing.T) {
+	for _, status := range []gpuProbeStatus{gpuProbeExplicitError, gpuProbeTimeout} {
+		failing := false
+		m := newGPUInventoryMonitor([]string{"GPU-A", "GPU-B"}, func(context.Context) (map[string]gpuProbeStatus, bool, error) {
+			if failing {
+				return map[string]gpuProbeStatus{"GPU-A": status, "GPU-B": status}, true, nil
+			}
+			return map[string]gpuProbeStatus{"GPU-A": gpuProbeOnline, "GPU-B": gpuProbeOnline}, true, nil
+		})
+		if _, err := m.Poll(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		failing = true
+		for i := 0; i < 6; i++ {
+			if _, err := m.Poll(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, uuid := range []string{"GPU-A", "GPU-B"} {
+			if known, online := m.Online(uuid); !known || online || !m.Suspect(uuid) {
+				t.Fatalf("status %v: GPU %s known=%t usable=%t suspect=%t, want closed to new loads but suspect", status, uuid, known, online, m.Suspect(uuid))
+			}
+		}
+		if offline := m.Snapshot(); len(offline) != 0 {
+			t.Fatalf("status %v: every GPU failing confirmed offline %v; a broken monitor must not stop healthy instances", status, offline)
+		}
+	}
+}

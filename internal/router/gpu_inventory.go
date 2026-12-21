@@ -125,6 +125,16 @@ func (m *gpuInventoryMonitor) Poll(ctx context.Context) (bool, error) {
 	} else {
 		m.everAvailable = true
 	}
+	// With two or more GPUs, a poll in which every GPU fails cannot tell a lost
+	// card from a broken monitor, so it keeps them suspect (no new loads) but
+	// does not confirm them offline, which would stop healthy instances.
+	allFailed := len(m.uuids) >= 2
+	for _, uuid := range m.uuids {
+		if !timedOut && detailed[uuid] == gpuProbeOnline {
+			allFailed = false
+			break
+		}
+	}
 	changed := false
 	for _, uuid := range m.uuids {
 		state := m.states[uuid]
@@ -149,7 +159,7 @@ func (m *gpuInventoryMonitor) Poll(ctx context.Context) (bool, error) {
 				state.explicitFails++
 				state.timeoutFails = 0
 			}
-			if state.explicitFails >= 2 || state.timeoutFails >= 4 {
+			if !allFailed && (state.explicitFails >= 2 || state.timeoutFails >= 4) {
 				if state.online {
 					changed = true
 				}
