@@ -205,6 +205,7 @@ func TestPlacementSlots_DirectServerDetection(t *testing.T) {
 	require.True(t, placementIsLlamaServer(config.ModelConfig{Cmd: "/usr/bin/llama-server --port 8080"}))
 	require.False(t, placementIsLlamaServer(config.ModelConfig{Cmd: "sd-server --port 8080"}))
 	require.False(t, placementIsLlamaServer(config.ModelConfig{Cmd: ""}))
+}
 
 func TestPlacementDriver_TelemetryFailureDoesNotBlockReadyInstance(t *testing.T) {
 	models := map[string]config.ModelConfig{"m": {Placement: &config.ModelPlacement{SingleMiB: testPlacementDemandMiB}}}
