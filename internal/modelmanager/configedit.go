@@ -205,6 +205,9 @@ func removeModels(raw []byte, ids []string) ([]byte, error) {
 	}
 	root := doc.Content[0]
 	lines := strings.SplitAfter(string(raw), "\n")
+	if len(lines) > 1<<30 {
+		return nil, errors.New("config file too large")
+	}
 	drop := make([]bool, len(lines)+2)
 	// A key's block starts at the comments right above it.
 	start := func(line int) int {
