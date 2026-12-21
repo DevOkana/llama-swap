@@ -260,6 +260,7 @@ export interface ManualPlacementRequest {
   state: string;
   destination?: string;
   reason?: string;
+  reasonCode?: string;
 }
 
 export interface ManualPlacementMove {

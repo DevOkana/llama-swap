@@ -571,3 +571,20 @@ func TestFIFO_ForcedPolicyReusesReadyInstanceOnSuspectGPU(t *testing.T) {
 		t.Fatalf("forced request on a suspect GPU without an instance = %+v, want wait", decision)
 	}
 }
+
+func TestFIFO_PendingRequestReportsStableReasonCode(t *testing.T) {
+	now := placementNow
+	f := newEvictionEffects(placementFreshGPUs(now))
+	s := newEvictionFIFO(t, f, map[string]PlacementModel{"m": placementModel(10 * placementGiB)}, &now, 0)
+	req := reqCh("m")
+	req.RequestID = "r-1"
+	s.updateManualWait(req, "", Decision{Reason: ReasonCompatibleSaturated, Detail: "2/2 slots"})
+	got := s.placement.manualRequests["r-1"]
+	if got.State != "pending" || got.ReasonCode != "compatible-saturated" || got.Reason != "compatible-saturated: 2/2 slots" {
+		t.Fatalf("pending status = %+v", got)
+	}
+	s.updateManualRequest(req, "active", "m", "dispatched")
+	if got := s.placement.manualRequests["r-1"]; got.ReasonCode != "" {
+		t.Fatalf("dispatched request kept wait code %q", got.ReasonCode)
+	}
+}

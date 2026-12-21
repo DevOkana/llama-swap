@@ -84,6 +84,9 @@ type ManualRequestStatus struct {
 	State       string `json:"state"`
 	Destination string `json:"destination,omitempty"`
 	Reason      string `json:"reason,omitempty"`
+	// ReasonCode is the stable scheduler reason for a pending request, such as
+	// compatible-saturated; Reason adds human detail and may change wording.
+	ReasonCode string `json:"reasonCode,omitempty"`
 }
 
 type ManualPlacementStatus struct {
@@ -241,6 +244,16 @@ func (d Decision) waitReason() string {
 	return string(d.Reason) + ": " + d.Detail
 }
 
+// updateManualWait records a pending request with the decision that keeps it
+// waiting.
+func (s *FIFO) updateManualWait(req HandlerReq, destination string, decision Decision) {
+	s.updateManualRequest(req, "pending", destination, decision.waitReason())
+	if status, ok := s.placement.manualRequests[req.RequestID]; ok && req.RequestID != "" {
+		status.ReasonCode = string(decision.Reason)
+		s.placement.manualRequests[req.RequestID] = status
+	}
+}
+
 func (s *FIFO) updateManualRequest(req HandlerReq, state, destination, reason string) {
 	if s.placement == nil || req.RequestID == "" {
 		return
@@ -251,7 +264,7 @@ func (s *FIFO) updateManualRequest(req HandlerReq, state, destination, reason st
 		revision = status.Revision
 	}
 	status.ID, status.Revision, status.Model, status.Client = req.RequestID, revision, req.Model, req.Client
-	status.State, status.Destination, status.Reason = state, destination, reason
+	status.State, status.Destination, status.Reason, status.ReasonCode = state, destination, reason, ""
 	s.placement.manualRequests[req.RequestID] = status
 	if isTerminalManualRequest(state) {
 		s.pruneManualRequestHistory()

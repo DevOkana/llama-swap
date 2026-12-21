@@ -992,6 +992,20 @@ func placementGeneration(placement *GPUPlacement) uint64 {
 	return placement.Generation
 }
 
+// storeDetected keeps the newest detection: a result from an earlier start
+// that finishes late must not replace one from the current start.
+func (p *ProcessCommand) storeDetected(info *capcompat.Info) {
+	for {
+		current := p.detected.Load()
+		if current != nil && current.Generation > info.Generation {
+			return
+		}
+		if p.detected.CompareAndSwap(current, info) {
+			return
+		}
+	}
+}
+
 func (p *ProcessCommand) detectUpstream(ctx context.Context, retry bool, generation uint64) {
 	base, err := url.Parse(p.config.Proxy)
 	if err != nil {
@@ -1015,7 +1029,7 @@ func (p *ProcessCommand) detectUpstream(ctx context.Context, retry bool, generat
 	}
 	if err == nil {
 		info.Generation = generation
-		p.detected.Store(&info)
+		p.storeDetected(&info)
 		p.proxyLogger.Debugf("<%s> detected upstream %s", p.id, info.Upstream)
 	} else {
 		p.proxyLogger.Debugf("<%s> upstream detection failed: %v", p.id, err)

@@ -17,7 +17,9 @@ GPU selectors are stable configured UUIDs, never CUDA indices.
 - `instances`: model, physical instance ID, role (`primary`, `replica`, or
   `split`), state, active count, concurrency slots, GPU UUIDs and DRAINING.
 - `requests`: stable request ID, revision, model, optional User-Agent client,
-  state, predicted/actual destination and decision reason.
+  state, predicted/actual destination and decision reason; a pending request also
+  carries `reasonCode`, the stable scheduler reason (for example
+  `compatible-saturated`) that clients should match instead of the text.
 - `moves`: operator initiated reloads and their requested GPU sets, with state
   `pending`, `draining` or `loading`.
 

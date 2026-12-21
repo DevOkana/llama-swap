@@ -50,16 +50,19 @@
     instance.draining ? "DRAINING" : instance.state === "loading" ? "LOADING" : instance.active > 0 ? "ACTIVE" : instance.state.toUpperCase();
   let activeRequests = $derived(status?.requests.filter((request) => request.state === "active" || request.state === "pending") ?? []);
   let visiblePolicies = $derived((status?.models ?? []).filter((model) => showAllPolicies || status?.instances.some((instance) => instance.model === model.model)));
-  const requestExplanation = (reason: string | undefined) => {
-    reason ??= "";
-    const value = reason.toLowerCase();
-    if (value.includes("saturated")) return "Waiting for a free slot on a running copy of the model.";
-    if (value.includes("external")) return "Waiting for GPU memory held by other processes.";
-    if (value.includes("capacity") || value.includes("gpu")) return "Waiting for enough GPU memory to become available.";
-    if (value.includes("load") || value.includes("starting") || value.includes("committed")) return "Waiting for the selected model to finish loading.";
-    if (value.includes("drain") || value.includes("request")) return "Waiting for active requests on a model being moved to finish.";
-    return reason || "Waiting for a GPU placement decision.";
+  const waitTexts: Record<string, string> = {
+    "compatible-saturated": "Waiting for a free slot on a running copy of the model.",
+    "compatible-committed": "Waiting for the selected model to finish loading.",
+    "compatible-loading": "Waiting for the selected model to finish loading.",
+    "external-pressure": "Waiting for GPU memory held by other processes.",
+    "reservation-pressure": "Waiting for GPU memory reserved by another load.",
+    "temporary-capacity": "Waiting for GPU capacity; a GPU may be busy or being checked.",
+    "gpu-offline": "Waiting for an unavailable GPU to recover.",
+    "context-mismatch": "Waiting for an instance with the requested context.",
+    "retained-by-demand": "Waiting while another model with queued requests keeps its GPU.",
   };
+  const requestExplanation = (request: { reason?: string; reasonCode?: string }) =>
+    (request.reasonCode && waitTexts[request.reasonCode]) || request.reason || "Waiting for a GPU placement decision.";
 
   async function load() {
     const request = ++epoch;
@@ -298,7 +301,7 @@
           {#if activeRequests.some((request) => request.state === "pending")}
             <section aria-label="GPU request queue" class="rounded-lg border p-3 text-sm">
               <h4 class="font-semibold">Waiting requests</h4>
-              <ul class="mt-1 space-y-1">{#each activeRequests.filter((request) => request.state === "pending") as request (request.id)}<li><span class="font-medium">{request.model}</span>: {requestExplanation(request.reason)}</li>{/each}</ul>
+              <ul class="mt-1 space-y-1">{#each activeRequests.filter((request) => request.state === "pending") as request (request.id)}<li><span class="font-medium">{request.model}</span>: {requestExplanation(request)}</li>{/each}</ul>
             </section>
           {/if}
         {/if}
