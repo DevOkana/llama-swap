@@ -91,27 +91,27 @@ func TestGPUInventory_UnavailableProbePreservesUnknownBehavior(t *testing.T) {
 }
 
 func TestGPUInventory_TimeoutRequiresFourConsecutiveProbes(t *testing.T) {
-	m := newGPUInventoryMonitor([]string{"GPU-A"}, func(context.Context) (map[string]gpuProbeStatus, bool, error) {
-		return map[string]gpuProbeStatus{"GPU-A": gpuProbeTimeout}, true, nil
+	m := newGPUInventoryMonitor([]string{"GPU-A", "GPU-B"}, func(context.Context) (map[string]gpuProbeStatus, bool, error) {
+		return map[string]gpuProbeStatus{"GPU-A": gpuProbeOnline, "GPU-B": gpuProbeTimeout}, true, nil
 	})
 	for i := 1; i <= 3; i++ {
 		if _, err := m.Poll(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		if !m.Suspect("GPU-A") {
+		if !m.Suspect("GPU-B") {
 			t.Fatalf("probe %d should remain SUSPECT", i)
 		}
-		if known, online := m.Online("GPU-A"); !known || online {
+		if known, online := m.Online("GPU-B"); !known || online {
 			t.Fatalf("probe %d state known=%t usable=%t", i, known, online)
 		}
 	}
 	if _, err := m.Poll(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if m.Suspect("GPU-A") {
+	if m.Suspect("GPU-B") {
 		t.Fatal("four consecutive timeouts did not mark GPU OFFLINE")
 	}
-	if known, online := m.Online("GPU-A"); !known || online {
+	if known, online := m.Online("GPU-B"); !known || online {
 		t.Fatalf("offline state known=%t usable=%t", known, online)
 	}
 }
@@ -244,5 +244,75 @@ func TestGPUInventory_EveryGPUFailingStaysSuspectNotOffline(t *testing.T) {
 		if offline := m.Snapshot(); len(offline) != 0 {
 			t.Fatalf("status %v: every GPU failing confirmed offline %v; a broken monitor must not stop healthy instances", status, offline)
 		}
+	}
+}
+
+// scriptedInventory returns one probe result per poll; the last repeats.
+func scriptedInventory(uuids []string, polls ...map[string]gpuProbeStatus) *gpuInventoryMonitor {
+	i := 0
+	return newGPUInventoryMonitor(uuids, func(context.Context) (map[string]gpuProbeStatus, bool, error) {
+		r := polls[min(i, len(polls)-1)]
+		i++
+		return r, true, nil
+	})
+}
+
+func pollN(t *testing.T, m *gpuInventoryMonitor, n int) {
+	t.Helper()
+	for i := 0; i < n; i++ {
+		if _, err := m.Poll(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestGPUInventory_MissingGPUIsNotTreatedAsOnline(t *testing.T) {
+	ok := map[string]gpuProbeStatus{"GPU-A": gpuProbeOnline, "GPU-B": gpuProbeOnline}
+	m := scriptedInventory([]string{"GPU-A", "GPU-B"}, ok, map[string]gpuProbeStatus{"GPU-A": gpuProbeExplicitError})
+	pollN(t, m, 6)
+	if len(m.Snapshot()) != 0 {
+		t.Fatalf("a result that omits a GPU and fails the other is a failed monitor, got offline %v", m.Snapshot())
+	}
+}
+
+func TestGPUInventory_GlobalFailuresDoNotCountAgainstOneGPU(t *testing.T) {
+	ok := map[string]gpuProbeStatus{"GPU-A": gpuProbeOnline, "GPU-B": gpuProbeOnline}
+	all := map[string]gpuProbeStatus{"GPU-A": gpuProbeExplicitError, "GPU-B": gpuProbeExplicitError}
+	oneB := map[string]gpuProbeStatus{"GPU-A": gpuProbeOnline, "GPU-B": gpuProbeExplicitError}
+	m := scriptedInventory([]string{"GPU-A", "GPU-B"}, ok, all, all, all, oneB, oneB)
+	pollN(t, m, 5)
+	if m.Snapshot()["GPU-B"] {
+		t.Fatal("first specific failure of GPU-B confirmed it offline using earlier global failures")
+	}
+	pollN(t, m, 1)
+	if !m.Snapshot()["GPU-B"] {
+		t.Fatal("two specific failures of GPU-B must confirm it offline")
+	}
+}
+
+func TestGPUInventory_SingleGPUMonitorFailureStaysSuspect(t *testing.T) {
+	m := scriptedInventory([]string{"GPU-A"}, map[string]gpuProbeStatus{"GPU-A": gpuProbeOnline}, map[string]gpuProbeStatus{"GPU-A": gpuProbeTimeout})
+	pollN(t, m, 8)
+	if len(m.Snapshot()) != 0 || !m.Suspect("GPU-A") {
+		t.Fatalf("lone GPU failing every probe must stay suspect, offline=%v", m.Snapshot())
+	}
+}
+
+func TestGPUInventory_OfflineGPUFailingAgainStillNeedsThreeRecoveryPolls(t *testing.T) {
+	ok := map[string]gpuProbeStatus{"GPU-A": gpuProbeOnline, "GPU-B": gpuProbeOnline}
+	oneB := map[string]gpuProbeStatus{"GPU-A": gpuProbeOnline, "GPU-B": gpuProbeExplicitError}
+	slowB := map[string]gpuProbeStatus{"GPU-A": gpuProbeOnline, "GPU-B": gpuProbeTimeout}
+	m := scriptedInventory([]string{"GPU-A", "GPU-B"}, ok, oneB, oneB, ok, slowB, ok, ok, ok)
+	pollN(t, m, 3)
+	if !m.Snapshot()["GPU-B"] {
+		t.Fatal("setup: GPU-B should be offline")
+	}
+	pollN(t, m, 3) // ok, fail again, ok
+	if known, usable := m.Online("GPU-B"); !known || usable {
+		t.Fatal("offline GPU recovered after one good probe following a new failure")
+	}
+	pollN(t, m, 2)
+	if known, usable := m.Online("GPU-B"); !known || !usable {
+		t.Fatal("GPU-B should recover after three consecutive good probes")
 	}
 }
