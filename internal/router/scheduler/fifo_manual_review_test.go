@@ -549,3 +549,25 @@ func TestFIFO_PlacementWaitReasonOmitsEmptyDetail(t *testing.T) {
 		t.Fatalf("waitReason = %q, want reason and detail", got)
 	}
 }
+
+func TestFIFO_ForcedPolicyReusesReadyInstanceOnSuspectGPU(t *testing.T) {
+	now := placementNow
+	f := newEvictionEffects(placementFreshGPUs(now))
+	s := newEvictionFIFO(t, f, map[string]PlacementModel{"m": placementModel(10 * placementGiB)}, &now, 0)
+	seedEvictionResident(s, f, "m", "m", 10*placementGiB, 0, now)
+	snapshot, ok := s.placementSnapshot()
+	if !ok {
+		t.Fatal("no placement snapshot")
+	}
+	gpu := snapshot.GPUs[0].UUID
+	snapshot.GPUs[0].Suspect = true
+	decision, _ := s.planPlacementRequestSnapshot(reqChWithPlacement("m", "force", gpu), "m", now, snapshot, true)
+	if decision.Action != ActionReuse {
+		t.Fatalf("forced request on a suspect GPU with a ready instance = %+v, want reuse", decision)
+	}
+	s.placement.residents = map[string]*placementResident{}
+	decision, _ = s.planPlacementRequestSnapshot(reqChWithPlacement("m", "force", gpu), "m", now, snapshot, true)
+	if decision.Action != ActionWait {
+		t.Fatalf("forced request on a suspect GPU without an instance = %+v, want wait", decision)
+	}
+}

@@ -1440,6 +1440,22 @@ func (s *FIFO) filteredPlacementSnapshot(modelID string, snapshot Snapshot) (Sna
 	return filtered, offline, circuit
 }
 
+// readyResidentOn reports whether a ready instance of the model already runs
+// on the GPU; a suspect GPU blocks new loads but not such an instance.
+func (s *FIFO) readyResidentOn(canonical string, signature ProcessSignature, snapshot Snapshot, uuid string) bool {
+	for _, resident := range s.placement.residents {
+		if resident.logicalID != canonical || resident.signature != signature || resident.state != InstanceReady || resident.draining {
+			continue
+		}
+		for i, bytes := range resident.vector {
+			if bytes > 0 && i < len(snapshot.GPUs) && snapshot.GPUs[i].UUID == uuid {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (s *FIFO) planPlacementRequestSnapshot(req HandlerReq, canonical string, now time.Time, snapshot Snapshot, applyGuards bool) (Decision, bool) {
 	model := s.placement.cfg.Models[canonical]
 	request := model.Request
@@ -1473,7 +1489,7 @@ func (s *FIFO) planPlacementRequestSnapshot(req HandlerReq, canonical string, no
 				if gpu.Offline {
 					return Decision{Action: ActionWait, Reason: ReasonTemporaryCapacity, Detail: "forced GPU " + uuid + " is unavailable; waiting for recovery"}, false
 				}
-				if gpu.Suspect {
+				if gpu.Suspect && !s.readyResidentOn(canonical, request.Signature, snapshot, uuid) {
 					return Decision{Action: ActionWait, Reason: ReasonTemporaryCapacity, Detail: "forced GPU " + uuid + " is being probed"}, false
 				}
 				if s.placement.cfg.GPUStartBlocked != nil && s.placement.cfg.GPUStartBlocked(canonical, uuid) {
@@ -2746,7 +2762,52 @@ func (s *FIFO) onServeDonePlacement(ev ServeDoneEvent) {
 	// A freed slot may still leave the instance below its limit with other
 	// requests in flight, so the queue is retried on every completion.
 	s.reconcileResidents(now)
+	s.reclaimStartingWaiter(ev.ModelID, logical)
 	s.drainQueuePlacement()
+}
+
+// reclaimStartingWaiter moves the oldest request still waiting for another
+// copy of the model to finish loading onto a ready instance that just freed a
+// slot, unless the queue holds an older request for the same model. Requests
+// already sent to a backend are never moved.
+func (s *FIFO) reclaimStartingWaiter(physical, logical string) {
+	resident := s.placement.residents[physical]
+	if resident == nil || resident.state != InstanceReady || resident.draining {
+		return
+	}
+	if resident.signature != s.placement.cfg.Models[logical].Request.Signature {
+		return
+	}
+	if s.inFlight[physical] >= s.instanceCapacity(logical, physical) {
+		return
+	}
+	var swap *activeSwap
+	index := -1
+	for key, sw := range s.active {
+		if key == physical || s.logicalForKey(key) != logical {
+			continue
+		}
+		for i, w := range sw.waiters {
+			if reqCancelled(w) || w.placementRetries > 0 || w.PlacementMode != "" || w.ContextTokens > 0 {
+				continue
+			}
+			if index < 0 || (w.Sequence > 0 && w.Sequence < swap.waiters[index].Sequence) {
+				swap, index = sw, i
+			}
+		}
+	}
+	if index < 0 {
+		return
+	}
+	waiter := swap.waiters[index]
+	for _, q := range s.queued {
+		if s.logicalForKey(q.Model) == logical && q.Sequence > 0 && waiter.Sequence > 0 && q.Sequence < waiter.Sequence {
+			return
+		}
+	}
+	swap.waiters = append(swap.waiters[:index:index], swap.waiters[index+1:]...)
+	s.logger.Debugf("%s: moving request for %s from a starting copy to ready %s", s.name, logical, physical)
+	s.grantPhysical(waiter, physical, logical)
 }
 
 func (s *FIFO) observeReplicaLoad(logical string, sample time.Duration) {
