@@ -19,7 +19,7 @@ import (
 )
 
 func TestModelManager_StorageInventoryIsReadOnlyAndListsAllLeftoverKinds(t *testing.T) {
-	disk, cfgDir := t.TempDir(), t.TempDir()
+	disk, cfgDir := tempDir(t), tempDir(t)
 	used := filepath.Join(disk, "used.gguf")
 	unused := filepath.Join(disk, "unused.gguf")
 	listedUnused := filepath.Join(disk, "listed-unused.gguf")
@@ -286,7 +286,7 @@ func findStorageItem(items []StorageItem, kind, path string) (StorageItem, bool)
 }
 
 func TestModelManager_StorageDuplicateScanIsRateLimitedAndCancellable(t *testing.T) {
-	disk := t.TempDir()
+	disk := tempDir(t)
 	for _, name := range []string{"first.gguf", "second.gguf"} {
 		path := filepath.Join(disk, name)
 		file, err := os.Create(path)
@@ -356,7 +356,7 @@ func TestModelManager_StorageDuplicateScanIsRateLimitedAndCancellable(t *testing
 func TestModelManager_StorageDeleteRevalidatesEveryCandidate(t *testing.T) {
 	makeManager := func(t *testing.T, files ...string) (*Manager, string) {
 		t.Helper()
-		disk := t.TempDir()
+		disk := tempDir(t)
 		for i, name := range files {
 			if err := os.WriteFile(filepath.Join(disk, name), []byte(fmt.Sprintf("model-%d-data", i)), 0600); err != nil {
 				t.Fatal(err)
@@ -467,7 +467,7 @@ func TestModelManager_StorageDeleteRevalidatesEveryCandidate(t *testing.T) {
 		}
 		m, disk := makeManager(t, "link-target.gguf", "link.gguf")
 		path := filepath.Join(disk, "link.gguf")
-		outside := filepath.Join(t.TempDir(), "outside.gguf")
+		outside := filepath.Join(tempDir(t), "outside.gguf")
 		if err := os.WriteFile(outside, []byte("outside data"), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -530,7 +530,7 @@ func TestModelManager_StorageDeleteRevalidatesEveryCandidate(t *testing.T) {
 }
 
 func TestModelManager_StorageDeleteChecksMemoryConfigAndDiskConfig(t *testing.T) {
-	disk, configDir := t.TempDir(), t.TempDir()
+	disk, configDir := tempDir(t), tempDir(t)
 	modelPath := filepath.Join(disk, "active-after-search.gguf")
 	if err := os.WriteFile(modelPath, []byte("model weights"), 0600); err != nil {
 		t.Fatal(err)
@@ -614,7 +614,7 @@ func (l *cancelAfterStorageDeleteAudit) Infof(format string, args ...any) {
 func (*cancelAfterStorageDeleteAudit) Warnf(string, ...any) {}
 
 func TestModelManager_StorageDeleteAuditsBeforeCancellation(t *testing.T) {
-	disk, auditDir := t.TempDir(), t.TempDir()
+	disk, auditDir := tempDir(t), tempDir(t)
 	first, second := filepath.Join(disk, "a.gguf"), filepath.Join(disk, "b.gguf")
 	for _, path := range []string{first, second} {
 		if err := os.WriteFile(path, []byte(filepath.Base(path)), 0600); err != nil {
@@ -692,7 +692,7 @@ func TestModelManager_StorageDeleteAuditsBeforeCancellation(t *testing.T) {
 }
 
 func TestModelManager_StorageDeleteRequiresEveryCompleteShard(t *testing.T) {
-	disk := t.TempDir()
+	disk := tempDir(t)
 	paths := []string{
 		filepath.Join(disk, "weights-00001-of-00002.gguf"),
 		filepath.Join(disk, "weights-00002-of-00002.gguf"),

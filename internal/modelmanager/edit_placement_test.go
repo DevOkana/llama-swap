@@ -82,8 +82,8 @@ routing:
 // carries its modelManager settings, so a reload keeps the manager usable.
 func newPlacementEditManager(t *testing.T) (*Manager, string, string, *fakeRuntime) {
 	t.Helper()
-	cfgDir := t.TempDir()
-	raw := placementEditConfig(filepath.Join(cfgDir, "audit.jsonl"), t.TempDir())
+	cfgDir := tempDir(t)
+	raw := placementEditConfig(filepath.Join(cfgDir, "audit.jsonl"), tempDir(t))
 	path := filepath.Join(cfgDir, "config.yaml")
 	if err := os.WriteFile(path, []byte(raw), 0o640); err != nil {
 		t.Fatal(err)
@@ -105,7 +105,7 @@ func newPlacementEditManager(t *testing.T) (*Manager, string, string, *fakeRunti
 }
 
 func TestRoutingPlacementReadUsesValidatedCapacityAfterDriverFailure(t *testing.T) {
-	binDir := t.TempDir()
+	binDir := tempDir(t)
 	statePath := filepath.Join(binDir, "state")
 	logPath := filepath.Join(binDir, "queries")
 	if err := os.WriteFile(statePath, []byte("ok"), 0o600); err != nil {
@@ -132,7 +132,7 @@ esac
 	t.Setenv("NVIDIA_FAKE_STATE", statePath)
 	t.Setenv("NVIDIA_FAKE_LOG", logPath)
 
-	dir := t.TempDir()
+	dir := tempDir(t)
 	modelsDir := filepath.Join(dir, "models")
 	if err := os.Mkdir(modelsDir, 0o750); err != nil {
 		t.Fatal(err)
@@ -553,7 +553,7 @@ routing:
       capacity:
         pools: {vram: 24000}
 `
-	dir := t.TempDir()
+	dir := tempDir(t)
 	path := filepath.Join(dir, "config.yaml")
 	if err := os.WriteFile(path, []byte(raw), 0o640); err != nil {
 		t.Fatal(err)
@@ -586,7 +586,7 @@ routing:
 }
 
 func TestEditPlacement_UnsupportedMacroIsSafe(t *testing.T) {
-	dir := t.TempDir()
+	dir := tempDir(t)
 	raw := fmt.Sprintf(`models:
   "a":
     cmd: llama-server --port ${PORT} --model /m/a.gguf

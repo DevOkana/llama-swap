@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -601,12 +602,18 @@ func (q *taskQueue) dispatch() {
 		} else {
 			q.configRunning = true
 		}
+		runningTasks.Add(1)
 		go q.runTask(ctx, cancel, t)
 	}
 	q.persistLocked()
 }
 
+// runningTasks counts runTask calls that have not returned yet, including
+// the audit and persistence work that follows a task's final state.
+var runningTasks atomic.Int64
+
 func (q *taskQueue) runTask(ctx context.Context, cancel context.CancelFunc, t *Task) {
+	defer runningTasks.Add(-1)
 	res, err := t.run(ctx, t)
 	cancelled := ctx.Err() != nil
 	cancel()
