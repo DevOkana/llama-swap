@@ -917,12 +917,10 @@ func (m *Manager) repointModel(ctx context.Context, t *Task, actor string, paths
 				for oldPath, newPath := range paths {
 					var alts []string
 					for _, p := range append(fileArgs(updated, oldPath), oldPath) {
-						escaped, _ := json.Marshal(p)
-						alts = append(alts, regexp.QuoteMeta(string(escaped)), regexp.QuoteMeta("\""+p+"\""), regexp.QuoteMeta("'"+p+"'"), regexp.QuoteMeta(p))
+						alts = append(alts, regexp.QuoteMeta(launchPath(p)), regexp.QuoteMeta("\""+p+"\""), regexp.QuoteMeta("'"+p+"'"), regexp.QuoteMeta(p))
 					}
 					re := regexp.MustCompile("(^|[[:space:]=,])(?:" + strings.Join(alts, "|") + ")($|[[:space:],])")
-					escapedNew, _ := json.Marshal(newPath)
-					next := re.ReplaceAllString(updated, "${1}"+string(escapedNew)+"${2}")
+					next := re.ReplaceAllString(updated, "${1}"+strings.ReplaceAll(launchPath(newPath), "$", "$$")+"${2}")
 					if next == updated {
 						return nil, fmt.Errorf("model %s does not have a literal argument for %s", id, oldPath)
 					}
