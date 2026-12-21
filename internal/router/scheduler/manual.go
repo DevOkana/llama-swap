@@ -64,14 +64,16 @@ type ManualGPUStatus struct {
 }
 
 type ManualInstanceStatus struct {
-	Model    string        `json:"model"`
-	ID       string        `json:"id"`
-	Role     string        `json:"role"`
-	State    InstanceState `json:"state"`
-	Active   int           `json:"active"`
-	Slots    int           `json:"slots"`
-	GPUs     []string      `json:"gpus"`
-	Draining bool          `json:"draining"`
+	Model               string        `json:"model"`
+	ID                  string        `json:"id"`
+	Role                string        `json:"role"`
+	State               InstanceState `json:"state"`
+	Active              int           `json:"active"`
+	Slots               int           `json:"slots"`
+	AdministrativeLimit int           `json:"administrativeLimit"`
+	SlotsSource         string        `json:"slotsSource"`
+	GPUs                []string      `json:"gpus"`
+	Draining            bool          `json:"draining"`
 }
 
 type ManualRequestStatus struct {
@@ -172,11 +174,19 @@ func (s *FIFO) PlacementStatus() (ManualPlacementStatus, error) {
 				gpus = append(gpus, snapshot.GPUs[i].UUID)
 			}
 		}
-		slots := s.placement.cfg.Models[inst.LogicalID].Slots
-		if slots <= 0 {
-			slots = s.limit(inst.LogicalID)
+		slots := s.instanceCapacity(inst.LogicalID, inst.Key)
+		source := "assumed"
+		if s.placement.cfg.Models[inst.LogicalID].Slots > 0 {
+			source = "config"
 		}
-		out.Instances = append(out.Instances, ManualInstanceStatus{Model: inst.LogicalID, ID: inst.Key, Role: role, State: inst.State, Active: inst.Active, Slots: slots, GPUs: gpus, Draining: inst.Draining})
+		if resident := s.placement.residents[inst.Key]; resident != nil {
+			if resident.capacityPending {
+				source = "assumed"
+			} else if resident.verifiedSlots > 0 {
+				source = "backend"
+			}
+		}
+		out.Instances = append(out.Instances, ManualInstanceStatus{Model: inst.LogicalID, ID: inst.Key, Role: role, State: inst.State, Active: inst.Active, Slots: slots, AdministrativeLimit: s.limit(inst.LogicalID), SlotsSource: source, GPUs: gpus, Draining: inst.Draining})
 	}
 	modelIDs := make([]string, 0, len(s.placement.cfg.Models))
 	for model := range s.placement.cfg.Models {

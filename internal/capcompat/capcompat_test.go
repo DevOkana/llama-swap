@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -986,4 +987,37 @@ func TestCapcompat_ModelsResponseFind(t *testing.T) {
 		require.True(t, found)
 		assert.Equal(t, "a", entry.ID)
 	})
+}
+
+func TestCapcompat_DetectLlamaServerSlots(t *testing.T) {
+	for _, tc := range []struct {
+		body  string
+		slots int
+	}{
+		{`{"total_slots":4}`, 4}, {`{"total_slots":0}`, 0},
+		{`{"total_slots":-1}`, 0}, {`{"total_slots":"4"}`, 0},
+		{`{"total_slots":2.5}`, 0}, {`{}`, 0}, {`{"total_slots":4`, 0},
+	} {
+		up := newUpstream(t, map[string][]byte{"/v1/models": fixture(t, "llama-server", "v1_models.json"), "/props": []byte(tc.body)})
+		info, err := Detect(context.Background(), up.client(t), "model-a")
+		require.NoError(t, err)
+		require.Equal(t, tc.slots, info.Slots, tc.body)
+	}
+}
+
+func TestCapcompat_DetectLlamaServerSlotsTimeout(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/v1/models", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(fixture(t, "llama-server", "v1_models.json"))
+	})
+	mux.HandleFunc("/props", func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	base, err := url.Parse(server.URL)
+	require.NoError(t, err)
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Millisecond)
+	defer cancel()
+	info, err := Detect(ctx, NewClient(base, config.TimeoutsConfig{}, nil), "model-a")
+	require.Error(t, err)
+	require.Zero(t, info.Slots)
 }

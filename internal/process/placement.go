@@ -13,16 +13,18 @@ import (
 )
 
 type GPUPlacement struct {
-	UUIDs   []string
-	Bytes   []int64
-	Context int
+	Generation uint64
+	UUIDs      []string
+	Bytes      []int64
+	Context    int
 }
 
 func copyGPUPlacement(plan GPUPlacement) GPUPlacement {
 	return GPUPlacement{
-		UUIDs:   append([]string(nil), plan.UUIDs...),
-		Bytes:   append([]int64(nil), plan.Bytes...),
-		Context: plan.Context,
+		Generation: plan.Generation,
+		UUIDs:      append([]string(nil), plan.UUIDs...),
+		Bytes:      append([]int64(nil), plan.Bytes...),
+		Context:    plan.Context,
 	}
 }
 

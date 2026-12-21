@@ -35,6 +35,9 @@ var ErrUnsupportedUpstream = errors.New("capcompat: unsupported upstream")
 
 // Info is what Detect produces and what callers cache.
 type Info struct {
+	Generation uint64 `json:"-"`
+	// Slots is the backend-reported execution capacity; zero means unknown.
+	Slots int `json:"slots,omitempty"`
 	// Upstream is the server family that answered, e.g. "llama-server".
 	Upstream hint.Upstream `json:"upstream"`
 	// Capabilities is the discovered subset. Fields a server cannot report
@@ -346,6 +349,7 @@ func Detect(ctx context.Context, c *Client, modelName string) (Info, error) {
 			return Info{}, fmt.Errorf("capcompat: %s reported invalid capabilities: %w", prober.Name(), err)
 		}
 		return Info{
+			Slots:        caps.BackendSlots,
 			Upstream:     prober.Upstream(models),
 			Capabilities: caps,
 			DetectedAt:   time.Now(),

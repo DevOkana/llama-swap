@@ -43,12 +43,14 @@ var validOutModalities = map[string]struct{}{
 // Used in /v1/models to inform clients. An empty block (all zero values) is
 // treated as not configured.
 type ModelCapConfig struct {
-	In         []string `yaml:"in" json:"in,omitempty"`
-	Out        []string `yaml:"out" json:"out,omitempty"`
-	Tools      bool     `yaml:"tools" json:"tools,omitempty"`
-	Reranker   bool     `yaml:"reranker" json:"reranker,omitempty"`
-	Embeddings bool     `yaml:"embeddings" json:"embeddings,omitempty"`
-	Context    int      `yaml:"context" json:"context,omitempty"`
+	// BackendSlots is discovery-only metadata, not a model capability.
+	BackendSlots int      `yaml:"-" json:"-"`
+	In           []string `yaml:"in" json:"in,omitempty"`
+	Out          []string `yaml:"out" json:"out,omitempty"`
+	Tools        bool     `yaml:"tools" json:"tools,omitempty"`
+	Reranker     bool     `yaml:"reranker" json:"reranker,omitempty"`
+	Embeddings   bool     `yaml:"embeddings" json:"embeddings,omitempty"`
+	Context      int      `yaml:"context" json:"context,omitempty"`
 
 	// Reasoning is true when the model accepts a reasoning effort selector.
 	// ReasoningEfforts lists the levels it accepts, in display order. Both are

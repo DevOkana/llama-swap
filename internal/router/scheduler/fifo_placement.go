@@ -20,10 +20,12 @@ import (
 // LogicalID is forced to the map key. Protected keeps a resident out of
 // automatic eviction by the planner.
 type PlacementModel struct {
-	Request   Request
-	Protected bool
-	Policy    PlacementPolicy
-	Slots     int
+	Request      Request
+	Protected    bool
+	Policy       PlacementPolicy
+	Slots        int
+	LlamaServer  bool
+	AwaitBackend bool
 	// MaxReplicas opts into a second replica of this logical model. Zero (or
 	// one) is the legacy single-copy behavior; values above two are rejected
 	// at EnablePlacement.
@@ -96,16 +98,22 @@ type PlacementConfig struct {
 // after it sees the committed capacity. It stays recorded until OnSwapDone (or
 // unload/shutdown) even when all its waiters cancel.
 type placementResident struct {
-	key           string
-	logicalID     string
-	signature     ProcessSignature
-	vector        []int64
-	state         InstanceState
-	protected     bool
-	transitioning bool
-	committed     bool
-	generation    uint64
-	lastActive    time.Time
+	key                 string
+	logicalID           string
+	signature           ProcessSignature
+	vector              []int64
+	state               InstanceState
+	protected           bool
+	transitioning       bool
+	committed           bool
+	generation          uint64
+	lifecycleGeneration uint64
+	verifiedSlots       int
+	pendingSlots        int
+	capacityPending     bool
+	capacityObserved    bool
+	slotsWarned         bool
+	lastActive          time.Time
 	// ttlRetry postpones the next automatic unload after a stop that did not
 	// settle, so an unreachable process cannot spin the placement timer.
 	ttlRetry     time.Time
@@ -762,7 +770,7 @@ func (s *FIFO) applyPlacementDecision(req HandlerReq, canonical string, decision
 			s.logger.Debugf("%s: queuing %s (reuse target %s has no resident)", s.name, canonical, physical)
 			return true
 		}
-		if s.inFlight[physical] >= s.limit(canonical) {
+		if s.inFlight[physical] >= s.instanceCapacity(canonical, physical) {
 			s.logger.Debugf("%s: queuing %s (instance %s at concurrency limit)", s.name, canonical, physical)
 			return true
 		}
@@ -906,16 +914,18 @@ func (s *FIFO) startPlacementLoadWaiters(waiters []HandlerReq, canonical, physic
 	signature := model.Request.Signature
 	signature.Context = decision.Context
 	p.residents[physical] = &placementResident{
-		key:         physical,
-		logicalID:   canonical,
-		signature:   signature,
-		vector:      append([]int64(nil), decision.Vector...),
-		state:       InstanceLoading,
-		protected:   model.Protected,
-		committed:   true,
-		generation:  sw.generation,
-		lastActive:  now,
-		loadStarted: now,
+		key:                 physical,
+		logicalID:           canonical,
+		signature:           signature,
+		vector:              append([]int64(nil), decision.Vector...),
+		state:               InstanceLoading,
+		protected:           model.Protected,
+		committed:           true,
+		generation:          sw.generation,
+		lifecycleGeneration: sw.generation,
+		capacityPending:     model.AwaitBackend,
+		lastActive:          now,
+		loadStarted:         now,
 	}
 	p.logicalByPhysical[physical] = canonical
 	s.logger.Debugf("%s: starting placement load for %s as %s on %v (generation %d)", s.name, canonical, physical, decision.GPUs, sw.generation)
@@ -952,7 +962,7 @@ func (s *FIFO) fanoutReplicaPlan(primary, canonical string, waiters int, now tim
 	if model.MaxReplicas < 2 || waiters < 2 {
 		return Decision{}, false
 	}
-	primarySlots := s.limit(canonical) - s.inFlight[primary]
+	primarySlots := s.instanceCapacity(canonical, primary) - s.inFlight[primary]
 	if primarySlots <= 0 || waiters <= primarySlots {
 		return Decision{}, false
 	}
@@ -1060,7 +1070,7 @@ func fanoutSpareGPU(snapshot Snapshot, avail []int64, req Request, now time.Time
 // waits in the queue. Every waiter keeps its own context and deadline.
 func (s *FIFO) startPlacementFanout(primary, canonical string, live []HandlerReq, decision Decision, now time.Time) {
 	replica := ReplicaKey(canonical)
-	primarySlots := s.limit(canonical) - s.inFlight[primary]
+	primarySlots := s.instanceCapacity(canonical, primary) - s.inFlight[primary]
 	if primarySlots > len(live) {
 		primarySlots = len(live)
 	}
@@ -1069,7 +1079,7 @@ func (s *FIFO) startPlacementFanout(primary, canonical string, live []HandlerReq
 	}
 
 	rest := live[primarySlots:]
-	capacity := s.limit(canonical) - s.inFlight[replica]
+	capacity := s.instanceCapacity(canonical, replica) - s.inFlight[replica]
 	if capacity > len(rest) {
 		capacity = len(rest)
 	}
@@ -1153,7 +1163,7 @@ func (s *FIFO) placementSnapshot() (Snapshot, bool) {
 			state = InstanceLoading
 		}
 		active := s.inFlight[resident.key]
-		if state == InstanceReady && active >= s.limit(resident.logicalID) {
+		if state == InstanceReady && active >= s.instanceCapacity(resident.logicalID, resident.key) {
 			state = InstanceSaturated
 		}
 		if resident.state == InstanceReady && !resident.committed {
@@ -1515,7 +1525,7 @@ func (s *FIFO) planPlacementRequestSnapshot(req HandlerReq, canonical string, no
 		if resident.draining {
 			return Decision{Action: ActionWait, Reason: ReasonTemporaryCapacity, Instance: resident.key, Detail: "instance is draining"}, true
 		}
-		if resident.committed || resident.state == InstanceLoading || s.inFlight[resident.key] >= s.limit(canonical) {
+		if resident.committed || resident.state == InstanceLoading || s.inFlight[resident.key] >= s.instanceCapacity(canonical, resident.key) {
 			return Decision{Action: ActionWait, Reason: ReasonCompatibleSaturated, Instance: resident.key}, true
 		}
 		return Decision{Action: ActionReuse, Reason: ReasonCompatibleReady, Instance: resident.key, Context: request.Signature.Context}, true
@@ -2077,7 +2087,7 @@ func (s *FIFO) replicaAdmissionAllowed(canonical string, queued int) bool {
 		if estimator == nil {
 			estimator = ReplicaETA
 		}
-		primaryETA, replicaETA, ok := estimator(active, queued, s.limit(canonical), timing.load, timing.service)
+		primaryETA, replicaETA, ok := estimator(active, queued, s.instanceCapacity(canonical, canonical), timing.load, timing.service)
 		if !ok {
 			return false
 		}
@@ -2123,6 +2133,70 @@ func (s *FIFO) admitCanonical(req HandlerReq, canonical string) bool {
 	}
 	s.reserved[canonical]++
 	return true
+}
+
+// instanceCapacity is physical execution capacity; physical is reserved for
+// per-generation backend measurements. Administrative admission remains separate.
+func (s *FIFO) instanceCapacity(canonical, physical string) int {
+	limit := s.limit(canonical)
+	model := s.placement.cfg.Models[canonical]
+	slots := model.Slots
+	if resident := s.placement.residents[physical]; resident != nil {
+		if resident.capacityPending {
+			slots = 1
+		} else if resident.verifiedSlots > 0 {
+			slots = resident.verifiedSlots
+		}
+	}
+	if slots <= 0 {
+		if !model.LlamaServer {
+			return limit
+		}
+		slots = 1
+	}
+	if slots < limit {
+		return slots
+	}
+	return limit
+}
+
+// OnInstanceCapacity applies a late discovery only to the same ready generation.
+func (s *FIFO) OnInstanceCapacity(modelID string, generation uint64, slots int) {
+	if s.placement == nil || generation == 0 || slots < 0 {
+		return
+	}
+	resident := s.placement.residents[modelID]
+	if resident == nil || resident.lifecycleGeneration != generation {
+		s.logger.Debugf("%s: ignoring stale capacity for %s generation %d", s.name, modelID, generation)
+		return
+	}
+	if resident.state == InstanceLoading && resident.committed {
+		resident.pendingSlots = slots
+		resident.capacityObserved = true
+		return
+	}
+	if resident.state != InstanceReady || resident.committed {
+		return
+	}
+	before := s.instanceCapacity(resident.logicalID, modelID)
+	resident.capacityPending = false
+	if slots > 0 {
+		s.setVerifiedSlots(resident, slots)
+	}
+	if s.instanceCapacity(resident.logicalID, modelID) > before {
+		s.drainQueuePlacement()
+	}
+}
+
+func (s *FIFO) setVerifiedSlots(resident *placementResident, slots int) {
+	if !resident.slotsWarned {
+		configured := s.placement.cfg.Models[resident.logicalID].Slots
+		if configured > 0 && configured != slots {
+			s.logger.Warnf("%s: backend slots for %s differ from config: %d versus %d", s.name, resident.key, slots, configured)
+			resident.slotsWarned = true
+		}
+	}
+	resident.verifiedSlots = slots
 }
 
 // logicalLimit is the admission cap for a logical ID: the configured
@@ -2204,7 +2278,7 @@ func (s *FIFO) placementLoadFor(canonical, preferred string) (*activeSwap, strin
 // canJoinPlacementLoad reports whether one more waiter can still be granted by
 // this physical instance without exceeding its per-process limit.
 func (s *FIFO) canJoinPlacementLoad(sw *activeSwap, physical, canonical string) bool {
-	return s.inFlight[physical]+len(sw.waiters) < s.limit(canonical)
+	return s.inFlight[physical]+len(sw.waiters) < s.instanceCapacity(canonical, physical)
 }
 
 func (s *FIFO) requestCanJoinLoad(req HandlerReq, sw *activeSwap, physical, canonical string) bool {
@@ -2497,6 +2571,17 @@ func (s *FIFO) onSwapDonePlacement(ev SwapDone) {
 			}
 		case processReady:
 			resident.state = InstanceReady
+			slots := ev.Slots
+			if slots == 0 {
+				slots = resident.pendingSlots
+			}
+			resident.pendingSlots = 0
+			if slots > 0 || resident.capacityObserved {
+				resident.capacityPending = false
+			}
+			if slots > 0 {
+				s.setVerifiedSlots(resident, slots)
+			}
 			resident.committed = false
 			resident.generation = 0
 			resident.lastActive = now
@@ -2563,7 +2648,7 @@ func (s *FIFO) onSwapDonePlacement(ev SwapDone) {
 				s.enqueue(waiter)
 				continue
 			}
-			if s.inFlight[ev.ModelID] >= s.limit(logical) {
+			if s.inFlight[ev.ModelID] >= s.instanceCapacity(logical, ev.ModelID) {
 				s.logger.Debugf("%s: queuing waiter for %s (instance at concurrency limit)", s.name, ev.ModelID)
 				s.enqueue(waiter)
 				continue

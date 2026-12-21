@@ -683,7 +683,7 @@ func (p *ProcessCommand) doStart(startCtx context.Context, healthCheckTimeout ti
 		// Without a health check the upstream may not be listening yet, so
 		// detection runs alongside serving, with retries, for as long as the
 		// command runs.
-		go p.detectUpstream(cmdCtx, true)
+		go p.detectUpstream(cmdCtx, true, placementGeneration(placement))
 		return startResult{cmd: cmd, cmdDone: cmdDone, cancel: cmdCancel, handlerFn: handlerFn}
 	}
 
@@ -756,7 +756,7 @@ func (p *ProcessCommand) doStart(startCtx context.Context, healthCheckTimeout ti
 	// The health check has passed, so the upstream is listening: detect it
 	// now, before the process is reported ready, so the first request
 	// already knows which server it is talking to.
-	p.detectUpstream(startCtx, false)
+	p.detectUpstream(startCtx, false, placementGeneration(placement))
 	if startCtx.Err() != nil {
 		return abort(ErrStartAborted)
 	}
@@ -967,6 +967,8 @@ func (p *ProcessCommand) Status() Status {
 	if st.State == StateReady {
 		if info := p.detected.Load(); info != nil {
 			st.Upstream = info.Upstream
+			st.Slots = info.Slots
+			st.SlotsGeneration = info.Generation
 		}
 	}
 	return st
@@ -983,7 +985,14 @@ const detectTimeout = 2 * time.Second
 //
 // Detection failing is normal (image, speech and transcription servers have
 // no model listing) and never stops the process from serving.
-func (p *ProcessCommand) detectUpstream(ctx context.Context, retry bool) {
+func placementGeneration(placement *GPUPlacement) uint64 {
+	if placement == nil {
+		return 0
+	}
+	return placement.Generation
+}
+
+func (p *ProcessCommand) detectUpstream(ctx context.Context, retry bool, generation uint64) {
 	base, err := url.Parse(p.config.Proxy)
 	if err != nil {
 		return
@@ -1005,16 +1014,19 @@ func (p *ProcessCommand) detectUpstream(ctx context.Context, retry bool) {
 		return
 	}
 	if err == nil {
+		info.Generation = generation
 		p.detected.Store(&info)
 		p.proxyLogger.Debugf("<%s> detected upstream %s", p.id, info.Upstream)
 	} else {
 		p.proxyLogger.Debugf("<%s> upstream detection failed: %v", p.id, err)
 	}
 	event.Emit(capcompat.DetectedEvent{
-		ModelID: p.id,
-		Key:     capcompat.LocalKey(p.id, p.config),
-		Info:    info,
-		Err:     err,
+		ModelID:    p.id,
+		Generation: generation,
+		Source:     p,
+		Key:        capcompat.LocalKey(p.id, p.config),
+		Info:       info,
+		Err:        err,
 	})
 }
 

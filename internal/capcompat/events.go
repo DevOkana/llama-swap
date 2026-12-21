@@ -7,7 +7,9 @@ import "github.com/mostlygeek/llama-swap/internal/swaputil"
 // failed; ErrUnsupportedUpstream is a normal outcome for servers with no
 // capability surface. Service.Record stores the result.
 type DetectedEvent struct {
-	ModelID string
+	ModelID    string
+	Generation uint64
+	Source     any
 	// Key is LocalKey for the model, so the receiver does not need the
 	// model config to store the result.
 	Key  string

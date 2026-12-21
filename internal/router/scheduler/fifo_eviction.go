@@ -339,7 +339,7 @@ func (s *FIFO) startAfterPlacementEviction(req HandlerReq, canonical string, dec
 		if _, ok := s.placement.residents[physical]; !ok {
 			return true
 		}
-		if s.inFlight[physical] >= s.limit(canonical) {
+		if s.inFlight[physical] >= s.instanceCapacity(canonical, physical) {
 			return true
 		}
 		s.grantPhysical(req, physical, canonical)

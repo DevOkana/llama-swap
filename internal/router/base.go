@@ -97,7 +97,8 @@ type baseRouter struct {
 	// for run() to reach a deterministic state without sleeping. serveDone
 	// events are intentionally NOT signalled here so test event counts
 	// remain stable.
-	testProcessed chan struct{}
+	testProcessed       chan struct{}
+	capacityUnsubscribe context.CancelFunc
 }
 
 func newBaseRouter(
@@ -145,6 +146,9 @@ func (b *baseRouter) notifyProcessed() {
 
 func (b *baseRouter) run() {
 	defer close(b.runDone)
+	if b.capacityUnsubscribe != nil {
+		defer b.capacityUnsubscribe()
+	}
 
 	// Placement mode needs exactly one stoppable timer. It is armed only when
 	// the scheduler reports a pending queue deadline or TTL, so legacy routers

@@ -184,6 +184,29 @@ func TestPlacementDriver_SlowFirstSampleDoesNotBlockPlacement(t *testing.T) {
 	require.Equal(t, http.StatusOK, waitPlacementHTTP(t, done).code)
 }
 
+func TestPlacementSlots_ExplicitSources(t *testing.T) {
+	for _, tc := range []struct {
+		cmd  string
+		env  []string
+		want int
+	}{
+		{"llama-server -np 1 -np 2", nil, 2},
+		{"llama-server --parallel=2", nil, 2},
+		{"llama-server", []string{"LLAMA_ARG_N_PARALLEL=3"}, 3},
+		{"llama-server -np 2", []string{"LLAMA_ARG_N_PARALLEL=3"}, 2},
+		{"llama-server -np -1", []string{"LLAMA_ARG_N_PARALLEL=3"}, 0},
+		{"llama-server", nil, 0},
+	} {
+		require.Equal(t, tc.want, placementSlots(config.ModelConfig{Cmd: tc.cmd, Env: tc.env, ConcurrencyLimit: 10}), tc.cmd)
+	}
+}
+
+func TestPlacementSlots_DirectServerDetection(t *testing.T) {
+	require.True(t, placementIsLlamaServer(config.ModelConfig{Cmd: "/usr/bin/llama-server --port 8080"}))
+	require.False(t, placementIsLlamaServer(config.ModelConfig{Cmd: "sd-server --port 8080"}))
+	require.False(t, placementIsLlamaServer(config.ModelConfig{Cmd: ""}))
+}
+
 func TestPlacementDriver_TelemetryFailureDoesNotBlockReadyInstance(t *testing.T) {
 	models := map[string]config.ModelConfig{"m": {Placement: &config.ModelPlacement{SingleMiB: testPlacementDemandMiB}}}
 	r, processes := newControlledPlacementCapacity(t, models, 2, testPlacementCapacityMiB)
