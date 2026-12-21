@@ -17,7 +17,12 @@ capacity placement, ready compatible instances can serve while new loads wait
 for a valid GPU budget. FIFO `serialLoads: true` serializes placement loads
 above 2 GiB when a load is already active; smaller placement loads may proceed.
 `queueTimeoutSeconds` defaults to 120 seconds and `maxQueuedRequestsPerModel`
-to 10. Avoid using many simultaneous client retries as a capacity control:
+to 10. With GPU placement a model admits `concurrencyLimit` times two when
+`maxReplicas` allows a replica (once otherwise), plus `maxQueuedRequestsPerModel` requests; further requests get
+HTTP 429. Only the backend slots run at once, so more requests than
+`maxQueuedRequestsPerModel` can be waiting: with `concurrencyLimit: 10`, a
+replica allowed, two slots per copy and 10 queued, 30 are admitted, 4 run and 26 wait.
+Lower `concurrencyLimit` to bound the wait. Avoid using many simultaneous client retries as a capacity control:
 they create more queued work. Choose a routing policy that fits the models that
 may coexist, then set client timeouts high enough for the queue and load time.
 
