@@ -54,6 +54,7 @@
     reason ??= "";
     const value = reason.toLowerCase();
     if (value.includes("saturated")) return "Waiting for a free slot on a running copy of the model.";
+    if (value.includes("external")) return "Waiting for GPU memory held by other processes.";
     if (value.includes("capacity") || value.includes("gpu")) return "Waiting for enough GPU memory to become available.";
     if (value.includes("load") || value.includes("starting") || value.includes("committed")) return "Waiting for the selected model to finish loading.";
     if (value.includes("drain") || value.includes("request")) return "Waiting for active requests on a model being moved to finish.";
