@@ -2,18 +2,19 @@ package auth
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/mostlygeek/llama-swap/internal/auth/grant"
 	"github.com/mostlygeek/llama-swap/internal/config"
-	"golang.org/x/crypto/bcrypt"
 	"gopkg.in/yaml.v3"
 )
 
@@ -67,47 +68,49 @@ type authFileKey struct {
 }
 
 // authFileEntry is one key of a parsed file with its roles' grants merged in.
-// The key is kept only as its bcrypt hash. grants is compiled once per
+// The key is kept only as its SHA-256 digest. grants is compiled once per
 // load and shared by every request the key allows, so it must not change.
 type authFileEntry struct {
 	name   string
-	hash   []byte
+	digest [sha256.Size]byte
 	grants *grant.Bag
 }
 
-// parseAuthFileKey reads a key: "bcrypt:" and the key's bcrypt hash, or
+// unsetKeyDigests are what hashing an unset $KEY gives: nothing, or the line
+// ending echo adds. None is a real key, and a line ending alone can be sent
+// as a Basic password, so a sha256: key equal to one is refused.
+var unsetKeyDigests = [...][sha256.Size]byte{
+	sha256.Sum256(nil),
+	sha256.Sum256([]byte("\n")),
+	sha256.Sum256([]byte("\r\n")),
+}
+
+// parseAuthFileKey reads a key: "sha256:" and the key's SHA-256 in hex, or
 // "plain:" or no prefix and the key itself. Its errors never quote the key,
 // not even the part before ":", which may be part of a key.
-func parseAuthFileKey(key string) ([]byte, error) {
+func parseAuthFileKey(key string) ([sha256.Size]byte, error) {
+	var digest [sha256.Size]byte
 	algo, rest, found := strings.Cut(key, ":")
 	switch {
 	case !found:
 		rest = key
-	case algo == "bcrypt":
-		if len(rest) < 4 {
-			return nil, errors.New("after \"bcrypt:\" comes the bcrypt hash")
-		}
-		b, err := hex.DecodeString(rest)
-		if err != nil {
-			return nil, errors.New("after \"bcrypt:\" comes the bcrypt hash in hex")
-		}
-		if err := bcrypt.CompareHashAndPassword(b, []byte("x")); err != nil && err != bcrypt.ErrMismatchedHashAndPassword {
-			// hex decoded but not valid bcrypt — still check
-		}
-		return b, nil
 	case algo == "sha256":
-		return nil, errors.New(`use "bcrypt:" for keys or plain text; sha256 is no longer supported`)
+		b, err := hex.DecodeString(rest)
+		if err != nil || len(b) != sha256.Size {
+			return digest, errors.New(`after "sha256:" comes the key's SHA-256 in hex, 64 digits`)
+		}
+		copy(digest[:], b)
+		if slices.Contains(unsetKeyDigests[:], digest) {
+			return digest, errors.New("is the hash of an empty key or a line ending alone")
+		}
+		return digest, nil
 	case algo != "plain":
-		return nil, errors.New(`the part before ":" is not bcrypt, sha256 or plain; write a key that contains ":" as plain:<key>`)
+		return digest, errors.New(`the part before ":" is not sha256 or plain; write a key that contains ":" as plain:<key>`)
 	}
 	if err := config.ValidateAPIKey(rest); err != nil {
-		return nil, err
+		return digest, err
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(rest), bcrypt.DefaultCost)
-	if err != nil {
-		return nil, fmt.Errorf("hash key: %w", err)
-	}
-	return hash, nil
+	return sha256.Sum256([]byte(rest)), nil
 }
 
 // authFileName limits role and key names to what is safe in logs, metrics
@@ -144,20 +147,19 @@ func parseAuthFile(data []byte) ([]authFileEntry, error) {
 
 	entries := make([]authFileEntry, 0, len(doc.Keys))
 	names := make(map[string]struct{}, len(doc.Keys))
-	keyOwner := make(map[string]string, len(doc.Keys))
+	keyOwner := make(map[[sha256.Size]byte]string, len(doc.Keys))
 	for i, k := range doc.Keys {
 		if err := checkAuthFileName(k.Name, names); err != nil {
 			return nil, fmt.Errorf("keys[%d]: %w", i, err)
 		}
-		hash, err := parseAuthFileKey(k.Key)
+		digest, err := parseAuthFileKey(k.Key)
 		if err != nil {
 			return nil, fmt.Errorf("keys[%d] (%s): key: %w", i, k.Name, err)
 		}
-		hashKey := hex.EncodeToString(hash)
-		if other, dup := keyOwner[hashKey]; dup {
+		if other, dup := keyOwner[digest]; dup {
 			return nil, fmt.Errorf("keys[%d] (%s): key: same key as %q; a key can be listed only once", i, k.Name, other)
 		}
-		keyOwner[hashKey] = k.Name
+		keyOwner[digest] = k.Name
 
 		grants := append([]grant.Grant(nil), k.Grants...)
 		for j, role := range k.Roles {
@@ -170,13 +172,12 @@ func parseAuthFile(data []byte) ([]authFileEntry, error) {
 		if len(grants) == 0 {
 			return nil, fmt.Errorf("keys[%d] (%s): no grants; list roles, grants or both", i, k.Name)
 		}
-
 		names[k.Name] = struct{}{}
 		bag := &grant.Bag{}
 		for _, g := range grants {
 			bag.Set(g)
 		}
-		entries = append(entries, authFileEntry{name: k.Name, hash: hash, grants: bag})
+		entries = append(entries, authFileEntry{name: k.Name, digest: digest, grants: bag})
 	}
 	return entries, nil
 }
