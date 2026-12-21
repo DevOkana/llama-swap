@@ -79,7 +79,8 @@ its socket and restarting.
 `-validate` checks a config file and exits without starting anything, which
 is useful while you're still getting the YAML right. It also reads any file
 an `auth` hook uses, such as an `authFile`, so a broken one fails here
-rather than at startup:
+rather than at startup. Configuration decoding rejects unknown keys, so a
+misspelled setting fails validation instead of being silently ignored:
 
 ```bash
 llama-swap -config config.yaml -validate

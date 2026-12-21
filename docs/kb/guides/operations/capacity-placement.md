@@ -9,8 +9,21 @@ updated: 2026-12-19
 
 # GPU capacity placement and elastic replicas
 
-Capacity placement accounts for each model's full per-GPU memory vector before
-starting a process. `maxReplicas: 0` or `1` preserves single-instance behavior;
+Enable `routing.router.use: capacity` and configure
+`routing.router.settings.capacity.placement` to place local processes against
+per-GPU budgets. Omitted GPU lists or individual capacities are resolved from
+NVIDIA driver detection at startup. An explicit `capacityMiB` is an operator
+budget; `marginMiB` and external usage reduce the space available for new
+loads. Missing or stale driver readings block new loads on the affected GPU.
+GPU inventory tracks suspect and offline devices. A ready compatible instance
+with a free slot can serve without another memory reservation, subject to GPU
+health and request compatibility.
+
+Each model declares `singleMiB` or a `splitMiB` vector. Driver process memory
+can raise a learned demand for the same GPU and effective process signature.
+Container PID namespaces can make attribution approximate, so validate memory
+on the target system. Capacity placement accounts for each model's per-GPU
+memory vector before starting a process. `maxReplicas: 0` or `1` preserves single-instance behavior;
 `2` opts a model into one opportunistic single-GPU copy on another empty GPU.
 Replicas do not use tensor splitting and do not evict other models to start.
 
@@ -61,6 +74,14 @@ The ETA settings are admission policy, not measured performance guarantees.
 Use production timing telemetry to choose the savings margin; no fixed GPU
 throughput assumptions are built into the scheduler.
 
+## Queues and loading
+
+`queueTimeoutSeconds` bounds placement waiting; omitted or zero uses 120
+seconds. `maxQueuedRequestsPerModel` defaults to 10. `evictionPolicy` is `lru`
+by default or `demand`; both protect active and explicitly protected models.
+With FIFO `serialLoads: true`, a placement load above 2 GiB waits for an
+existing active load; loads of 2 GiB or less can proceed.
+
 ## Manual routing controls
 
 Capacity placement can store a per-model `placement.policy` with mode `auto`,
@@ -69,3 +90,6 @@ request overrides, queue reassignment and safe move confirmation are documented
 in [the placement API contract](../../../development/placement-api.md). Changing
 a policy does not move a resident; use the separate preview and confirmed move
 action when a running model must be reloaded onto the selected devices.
+Per-request context changes use `X-Llama-Swap-Context-Tokens` and a positive
+`placement.maxContextTokens`; they require a credential with a matching
+`allowHeaderFlag: context-tokens` grant.

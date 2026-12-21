@@ -13,21 +13,21 @@ updated: 2026-12-19
 
 Set the MANAGER_KEY environment variable to a private, random key. Create the
 storage directories and grant the llama-swap process write access. Add this
-block to a configuration that already defines a server-p40 macro and a
-large-models group with a block list of members or `members: []`.
+block to a configuration that already defines a `large-models` group with
+a block list of members or `members: []`. Paths are examples to replace.
 
 ```yaml
 modelManager:
   enabled: true
   apiKeys: ['${env.MANAGER_KEY}']
   dirs:
-    - {id: cold, label: HDD, path: /models-cold/gguf/manager}
-    - {id: fast, label: SSD, path: /models/gguf/manager}
-  auditLog: /models-cold/gguf/manager-audit.jsonl
+    - {id: cold, label: HDD, path: /srv/example/cold}
+    - {id: fast, label: SSD, path: /srv/example/fast}
+  auditLog: /srv/example/manager-audit.jsonl
   freeMarginPercent: 0         # percent of each disk kept free; 0 = only the files must fit
   templates:
-    p40:
-      cmd: '${server-p40} --lazy-mode off'
+    example:
+      cmd: 'llama-server --port ${PORT} --lazy-mode off'
       group: large-models
       defaultCtx: 8192
       maxCtx: 262144
@@ -56,7 +56,8 @@ in Model Manager. A file size alone cannot tell you whether a model fits.
 
 **GPU first** moves compatible input tables to a single dedicated GPU when
 the estimated total fits after the VRAM reserve (5% by default).
-**Balanced** keeps at least 15% free for automatic moves. **Manual** keeps
+**Balanced** keeps at least 15% free for automatic moves and displays the
+effective reserve when the selected value is lower. **Manual** keeps
 the template unchanged. The reserve does not reduce layers or context
 already requested by the template.
 
@@ -76,8 +77,9 @@ It does not mean the model uses the entire device or zero host memory.
 
 ## Estimate before downloading
 
-Search **Hugging Face** by name or paste a repository or GGUF URL. Select a
-disk and launch template. **Estimate** reads GGUF headers and follows the
+Search **Hugging Face** by name or paste a repository or GGUF URL. A repository
+without GGUF files shows that fact and can suggest matching GGUF repositories;
+a filter with no matches can be cleared. Select a disk and launch template. **Estimate** reads GGUF headers and follows the
 template’s llama-server flags. For example, `-ngl` controls GPU layers,
 `-ot` overrides tensor placement and `--load-mode` affects memory mapping.
 
@@ -213,8 +215,8 @@ written `capacityMiB` remains an operator override. Runtime placement measures
 memory used by other GPU processes and subtracts it from each fresh budget;
 when the driver sample is missing or stale, new loads on that GPU are blocked.
 Placement never falls back to CPU when driver detection or GPU admission fails.
-In a config that defines the `server-p40` macro, a placement router can be
-set up like this:
+The following complete example uses fictional UUIDs and explicit budgets;
+replace the UUIDs, model path and budgets for your hardware:
 
 ```yaml
 routing:
@@ -225,11 +227,11 @@ routing:
         placement:
           # Omit gpus to detect all supported NVIDIA GPUs automatically.
           gpus:
-            - {uuid: GPU-11111111-1111-1111-1111-111111111111, marginMiB: 1024}
+            - {uuid: GPU-11111111-1111-1111-1111-111111111111, capacityMiB: 24576, marginMiB: 1024}
             - {uuid: GPU-22222222-2222-2222-2222-222222222222, capacityMiB: 24576, marginMiB: 1024}
 models:
   qwen:
-    cmd: '${server-p40} -m /models/qwen.gguf'
+    cmd: 'llama-server --port ${PORT} -m /path/to/example.gguf'
     placement:
       singleMiB: 18000
       maxReplicas: 2
