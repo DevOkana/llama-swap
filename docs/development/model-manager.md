@@ -1,7 +1,6 @@
-# Model manager (branch `feature/model-manager`)
+# Model manager
 
-What the branch adds, how it is built, what it has been tested against and
-what must happen before it is proposed upstream. User-facing help is in
+Implementation notes for the manager. User-facing help is in
 `docs/kb/guides/operations/model-manager.md`.
 
 ## What it does
@@ -33,9 +32,10 @@ Nothing runs a command the user types: commands come from
 | `ui/src/lib/manager*.ts` | pure logic (tested with vitest) |
 | `ui/src/components/manager/` | Svelte components, one concern each |
 
-Every config change goes through `changeConfig`: it waits until no model is
-loaded and nothing is in flight, writes a `.bak-manager-<time>` copy, loads
-the candidate with `config.LoadConfigSources`, checks the result and reloads.
+Configuration edits validate the candidate, require the server to be idle,
+write a `.bak-manager-<time>` copy and replace the file atomically before
+requesting a reload. Queue tasks can wait for idleness before committing;
+`changeConfig` rechecks it and rejects a conflicting edit.
 Edits replace only the lines they own; a DeepEqual of the rest of the
 document guards against collateral changes.
 
@@ -58,13 +58,6 @@ cross-site requests. Writes that change the config return a task (202).
   models, one task per file, settings and routing saves with reload.
 - UI: `cd ui && npx vitest run` and `npx svelte-check` (Node 24).
 
-### Checked on real hardware (Tesla P40, llama.cpp CUDA build, 2026-12-13)
-
-- Download, register, move SSD→HDD (the registered `--model` path is
-  rewritten), delete with unregister, path outside a disk refused.
-- Estimate vs. real VRAM: Qwen3.6-35B-A3B at 393K context, 22.5 GiB
-  estimated vs. 23.8 GiB used.
-
 ## Known gaps
 
 - Compute buffers are a fixed 1 GiB allowance; long contexts with a large
@@ -77,18 +70,7 @@ cross-site requests. Writes that change the config return a task (202).
   the P40 ran the 10 GiB container, then the host, out of memory. The
   estimate now adds that copy to RAM (`cudaGathers`); other backends and
   other unsupported ops are not modelled.
-- The capacity router trusts declared sizes; llama-swap does not measure
-  them. Measuring per-process GPU memory would need process PIDs from
-  `internal/process`.
-
-## Before proposing upstream
-
-1. Split into reviewable PRs: GGUF estimate, local models, config editing,
-   routing UI, Hardware storage.
-2. Check the gather rule against a real load log (`--verbose`) on a host
-   with enough RAM.
-3. Run the Go tests on Linux, macOS and Windows (storage detection is
-   Linux-only; others return nothing).
-4. Exercise every write path against a config using `-config-dir` and
-   macros-in-macros.
-5. Follow `docs/development/commit-rules.md` and `CONTRIBUTING.md`.
+- Placement starts with declared `singleMiB` or `splitMiB` and can learn a
+  higher single-GPU process measurement per effective signature and GPU.
+  Driver readings and container PID namespaces can limit attribution; do not
+  treat the estimate as exact.
