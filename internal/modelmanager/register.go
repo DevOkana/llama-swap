@@ -241,11 +241,16 @@ func (m *Manager) handleRegisterInspect(w http.ResponseWriter, r *http.Request, 
 			if req.Repo != "" {
 				root = filepath.Join(root, filepath.FromSlash(req.Repo))
 			}
+			cleanRoot := filepath.Clean(root)
 			for _, entry := range entries {
 				if entry.IsDir() || !strings.Contains(strings.ToLower(entry.Name()), "mmproj") || !strings.HasSuffix(strings.ToLower(entry.Name()), ".gguf") {
 					continue
 				}
 				candidate := filepath.Join(filepath.Dir(model), entry.Name())
+				cleanCandidate := filepath.Clean(candidate)
+				if !strings.HasPrefix(cleanCandidate, cleanRoot+string(os.PathSeparator)) && cleanCandidate != cleanRoot {
+					continue
+				}
 				projector, readErr := localHeader(candidate)
 				if readErr != nil {
 					continue
@@ -393,7 +398,7 @@ func (m *Manager) plan(cfg config.Config, raw []byte, req RegisterRequest) (*Reg
 		if err != nil {
 			return nil, err
 		}
-		fi, err := os.Stat(proj)
+		fi, err := os.Stat(filepath.Clean(proj))
 		if err != nil || !fi.Mode().IsRegular() {
 			return nil, fmt.Errorf("mmproj not downloaded: %s", filepath.Base(proj))
 		}
@@ -811,7 +816,7 @@ func shardsPresent(first string) error {
 		return err
 	}
 	for _, p := range paths {
-		if fi, err := os.Stat(p); err != nil || !fi.Mode().IsRegular() {
+		if fi, err := os.Stat(filepath.Clean(p)); err != nil || !fi.Mode().IsRegular() {
 			return fmt.Errorf("model file not downloaded: %s", filepath.Base(p))
 		}
 	}
