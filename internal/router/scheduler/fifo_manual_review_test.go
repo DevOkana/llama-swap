@@ -588,3 +588,43 @@ func TestFIFO_PendingRequestReportsStableReasonCode(t *testing.T) {
 		t.Fatalf("dispatched request kept wait code %q", got.ReasonCode)
 	}
 }
+
+func TestFIFO_SplitPolicyOnSuspectGPUs(t *testing.T) {
+	now := placementNow
+	for _, tc := range []struct {
+		name             string
+		resident         bool
+		suspect, offline [2]bool
+		want             Action
+	}{
+		{"one suspect", true, [2]bool{false, true}, [2]bool{}, ActionReuse},
+		{"both suspect", true, [2]bool{true, true}, [2]bool{}, ActionReuse},
+		{"one offline", true, [2]bool{}, [2]bool{false, true}, ActionWait},
+		{"no instance", false, [2]bool{false, true}, [2]bool{}, ActionWait},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newEvictionEffects(placementFreshGPUs(now))
+			split := PlacementModel{Request: Request{LogicalID: "m", Signature: placementSignature(), Split: []int64{5 * placementGiB, 5 * placementGiB}}}
+			s := newEvictionFIFO(t, f, map[string]PlacementModel{"m": split}, &now, 0)
+			if len(f.gpus) < 2 {
+				t.Skip("fixture has fewer than two GPUs")
+			}
+			if tc.resident {
+				seedEvictionResident(s, f, "m", "m", 5*placementGiB, 0, now)
+				s.placement.residents["m"].vector[1] = 5 * placementGiB
+			}
+			snapshot, ok := s.placementSnapshot()
+			if !ok {
+				t.Fatal("no placement snapshot")
+			}
+			for i := range 2 {
+				snapshot.GPUs[i].Suspect, snapshot.GPUs[i].Offline = tc.suspect[i], tc.offline[i]
+			}
+			req := reqChWithPlacement("m", "split", snapshot.GPUs[0].UUID, snapshot.GPUs[1].UUID)
+			decision, _ := s.planPlacementRequestSnapshot(req, "m", now, snapshot, true)
+			if decision.Action != tc.want {
+				t.Fatalf("decision = %+v, want %v", decision, tc.want)
+			}
+		})
+	}
+}
