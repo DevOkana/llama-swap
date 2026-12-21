@@ -16,8 +16,13 @@ NVIDIA driver detection at startup. An explicit `capacityMiB` is an operator
 budget; `marginMiB` and external usage reduce the space available for new
 loads. Failed or stale driver readings can block new loads on the affected GPU.
 GPU inventory tracks suspect and offline devices. A ready compatible instance
-with a free slot can serve without another memory reservation, subject to GPU
-health and request compatibility.
+with a free slot can serve without another memory reservation, subject to
+request compatibility. Only a GPU the inventory reports offline stops a ready
+instance from serving; a suspect GPU or a failed, stale or missing driver
+sample blocks new loads and replicas there but not a ready instance. With two
+or more GPUs, a probe in which every GPU fails at once keeps them suspect
+instead of offline, because it cannot tell a lost card from a broken
+monitor; a backend that really lost its GPU fails on its own.
 
 Each model declares `singleMiB` or a `splitMiB` vector. Driver process memory
 can raise a learned demand for the same GPU and effective process signature.

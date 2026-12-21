@@ -24,7 +24,8 @@ GPU selectors are stable configured UUIDs, never CUDA indices.
 This is a read-only snapshot and does not reserve capacity. Driver samples
 are estimates; a missing or stale sample blocks new placement on the affected
 GPU. A compatible ready instance with a free slot is considered before new
-capacity admission, subject to GPU health and request compatibility.
+capacity admission, subject to request compatibility; only an offline GPU
+removes it from serving, a suspect GPU does not.
 
 ## Model policy
 
