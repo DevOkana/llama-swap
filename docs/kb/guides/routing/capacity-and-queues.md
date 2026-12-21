@@ -60,5 +60,8 @@ last explicit positive `-np` or `--parallel` value, or
 `LLAMA_ARG_N_PARALLEL` when no flag is given, is used. The result is limited
 by `concurrencyLimit`. For a directly launched llama-server with no known
 parallel value, placement conservatively allows one request per instance.
+A request asking for several outputs (`n` greater than one) counts as one
+request here, but llama-server runs each output in its own slot, so it can
+briefly hold more tasks than slots; the extra ones wait inside llama-server.
 Other backends retain their existing concurrency limit. Excess
 requests wait in the proxy subject to the configured queue and timeout.
