@@ -176,8 +176,10 @@ This is the intended behavior.
 Any combination that fits every pool's limit may coexist, without listing
 combinations. Pool names and units are yours to choose: RAM, individual GPUs,
 or other resources. Use the same unit for a pool's limit and its model
-requirements, including context and backend overhead. llama-swap does not
-measure usage or assign GPUs; configure device placement in each model's `cmd`.
+requirements, including context and backend overhead. In this pool mode,
+llama-swap does not measure usage or assign GPUs; configure device placement
+in each model's `cmd`. The alternative per-GPU placement mode is described in
+`guides/operations/capacity-placement`.
 
 ```yaml
 routing:
@@ -246,9 +248,9 @@ when the process stops. Preload uses the same router and may evict earlier
 preloads. Profiles and selectors resolve to the concrete model before accounting. Local spillover
 targets must fit together. Reload builds a fresh router using the new budget,
 and the old server shuts down through the existing reload lifecycle.
-Accounting is per router instance: reload constructs the new server before
-stopping the old one, so new requests or preloads can briefly overlap old
-processes. Allow headroom when reloading near the physical memory limit.
+Accounting is per router instance. Reload constructs a new server, gates new
+requests and waits for active requests to drain up to the shutdown deadline.
+It stops the old server before starting preloads on the new server.
 
 Search operates only on resident models, with exponential worst-case work. It
 stops after 100,000 search nodes and uses the best feasible plan found, which

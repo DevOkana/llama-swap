@@ -59,6 +59,9 @@ models:
 - **Macros may reference other macros, but only ones defined before them.** A
   macro referring to a later definition does not resolve. This is the most
   common macro bug — reorder the definitions.
+- In GPU placement, slots shown for a model use the last `-np` or
+  `--parallel` value in the expanded command; a model can override a flag
+  supplied earlier by a macro.
 
 ## Types are preserved
 
