@@ -24,7 +24,9 @@ const (
 // Status is a snapshot of a process's state together with when it became
 // ready. All fields are read at once, so they never disagree.
 type Status struct {
-	State ProcessState
+	Slots           int
+	SlotsGeneration uint64
+	State           ProcessState
 	// ReadySince is when the process last entered StateReady. It is the zero
 	// time unless State is StateReady.
 	ReadySince time.Time

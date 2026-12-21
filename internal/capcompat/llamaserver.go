@@ -3,6 +3,7 @@ package capcompat
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/tidwall/gjson"
@@ -130,8 +131,22 @@ func (p llamaServerProber) Probe(ctx context.Context, c *Client, models ModelsRe
 	// /v1/rerank, but probing it would mean sending a real request, so it
 	// stays a manual setting.
 	caps.Context = propInt(props, "default_generation_settings.n_ctx", warn)
+	caps.BackendSlots = propPositiveInteger(props, "total_slots")
 
 	return caps, nil
+}
+
+// propPositiveInteger accepts positive JSON integers representable as int.
+func propPositiveInteger(props gjson.Result, path string) int {
+	value := props.Get(path)
+	if value.Type != gjson.Number {
+		return 0
+	}
+	n, err := strconv.ParseInt(value.Raw, 10, strconv.IntSize)
+	if err != nil || n <= 0 {
+		return 0
+	}
+	return int(n)
 }
 
 // propReasoning reads supports_reasoning_effort and reasoning_effort_levels

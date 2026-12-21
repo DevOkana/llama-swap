@@ -5,7 +5,9 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/mostlygeek/llama-swap/internal/capcompat"
 	"github.com/mostlygeek/llama-swap/internal/config"
+	"github.com/mostlygeek/llama-swap/internal/event"
 	"github.com/mostlygeek/llama-swap/internal/hw"
 	"github.com/mostlygeek/llama-swap/internal/logmon"
 	"github.com/mostlygeek/llama-swap/internal/process"
@@ -166,6 +168,25 @@ func NewCapacityWithMetrics(conf config.Config, logs *logmon.Group, metrics Metr
 			cleanup()
 			return nil, fmt.Errorf("enabling capacity placement: %w", err)
 		}
+	}
+	if placementEnabled {
+		base.capacityUnsubscribe = event.On(func(ev capcompat.DetectedEvent) {
+			if ev.Generation == 0 {
+				return
+			}
+			target, ok := base.processes[ev.ModelID]
+			if !ok || ev.Source != target {
+				return
+			}
+			select {
+			case base.controlCh <- func() {
+				if receiver, ok := base.schedule.(interface{ OnInstanceCapacity(string, uint64, int) }); ok {
+					receiver.OnInstanceCapacity(ev.ModelID, ev.Generation, ev.Info.Slots)
+				}
+			}:
+			case <-base.shutdownCtx.Done():
+			}
+		})
 	}
 	go base.run()
 	return &Capacity{baseRouter: base, driverSource: driverSource}, nil

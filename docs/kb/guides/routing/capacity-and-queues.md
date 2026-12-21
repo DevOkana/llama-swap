@@ -50,3 +50,15 @@ time.
 
 Both limits count a websocket, such as a `/v1/realtime` session, as one request
 for as long as it stays open; see `guides/api-integration/v1-realtime`.
+
+## Physical slots with GPU placement
+
+For GPU placement, `concurrencyLimit` remains an administrative limit. Each
+instance also has a physical execution capacity. When llama-server reports a
+positive `total_slots` in `/props`, that value takes precedence; otherwise the
+last explicit positive `-np` or `--parallel` value, or
+`LLAMA_ARG_N_PARALLEL` when no flag is given, is used. The result is limited
+by `concurrencyLimit`. For a directly launched llama-server with no known
+parallel value, placement conservatively allows one request per instance.
+Other backends retain their existing concurrency limit. Excess
+requests wait in the proxy subject to the configured queue and timeout.

@@ -179,6 +179,7 @@ type HandlerResp struct {
 
 // SwapDone is reported by a swap goroutine when its target is ready (or failed).
 type SwapDone struct {
+	Slots      int
 	ModelID    string
 	Generation uint64
 	Err        error

@@ -322,6 +322,8 @@ func newPlacementConfig(conf config.Config, gpus []scheduler.GPU) (scheduler.Pla
 			},
 			Protected:             model.Placement.Protected,
 			Slots:                 placementSlots(model),
+			LlamaServer:           placementIsLlamaServer(model),
+			AwaitBackend:          placementIsLlamaServer(model) && strings.TrimSpace(model.CheckEndpoint) == "none",
 			Policy:                schedulerPolicy(model.Placement.Policy),
 			MaxReplicas:           model.Placement.MaxReplicas,
 			ReplicaMinSavings:     time.Duration(model.Placement.ReplicaMinSavingsSeconds) * time.Second,
@@ -360,37 +362,52 @@ func newPlacementConfig(conf config.Config, gpus []scheduler.GPU) (scheduler.Pla
 	}, nil
 }
 
+// placementSlots returns the explicit positive parallel setting, or zero when unknown.
 func placementSlots(model config.ModelConfig) int {
+	n, _ := explicitPlacementSlots(model)
+	return n
+}
+
+func placementIsLlamaServer(model config.ModelConfig) bool {
+	args, err := model.SanitizedCommand()
+	return err == nil && process.IsLlamaServerCommand(args)
+}
+
+func explicitPlacementSlots(model config.ModelConfig) (int, bool) {
 	args, err := model.SanitizedCommand()
 	if err != nil {
-		return model.ConcurrencyLimit
+		return 0, false
 	}
-	lastValue := ""
-	found := false
+	value := ""
+	for _, entry := range model.Env {
+		key, v, ok := strings.Cut(entry, "=")
+		if ok && key == "LLAMA_ARG_N_PARALLEL" {
+			value = v
+		}
+	}
 	for i := 0; i < len(args); i++ {
 		switch {
 		case args[i] == "-np" || args[i] == "--parallel":
-			found = true
-			lastValue = ""
+			value = ""
 			if i+1 < len(args) {
 				i++
-				lastValue = args[i]
+				value = args[i]
 			}
 		case strings.HasPrefix(args[i], "-np="):
-			found = true
-			lastValue = strings.TrimPrefix(args[i], "-np=")
+			value = strings.TrimPrefix(args[i], "-np=")
 		case strings.HasPrefix(args[i], "--parallel="):
-			found = true
-			lastValue = strings.TrimPrefix(args[i], "--parallel=")
+			value = strings.TrimPrefix(args[i], "--parallel=")
 		}
 	}
-	if n, parseErr := strconv.Atoi(lastValue); found && parseErr == nil && n > 0 {
-		return n
+	n, err := strconv.Atoi(value)
+	return nIfPositive(n, err)
+}
+
+func nIfPositive(n int, err error) (int, bool) {
+	if err != nil || n <= 0 {
+		return 0, false
 	}
-	if model.ConcurrencyLimit > 0 {
-		return model.ConcurrencyLimit
-	}
-	return 10
+	return n, true
 }
 
 func (b *baseRouter) recordPlacementMemory(modelID string, vector []int64) {
@@ -506,10 +523,19 @@ func (b *baseRouter) doPlacement(ctx context.Context, modelID string, generation
 		return err
 	}
 
+	placement.Generation = generation
 	err = starter.EnsureReadyPlaced(ctx, b.healthCheckTimeout(), placement)
 	if err == nil {
 		b.recordPlacementMemory(modelID, plan.Vector)
-		b.reportSwapDone(ctx, modelID, generation, nil)
+		status := target.Status()
+		slots := 0
+		if status.SlotsGeneration == generation {
+			slots = status.Slots
+		}
+		select {
+		case b.swapDoneCh <- scheduler.SwapDone{ModelID: modelID, Generation: generation, Slots: slots}:
+		case <-ctx.Done():
+		}
 		return nil
 	}
 	b.clearPlacementMemory(modelID)
