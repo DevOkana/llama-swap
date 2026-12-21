@@ -100,3 +100,27 @@ func TestFIFO_FreedSlotOnOfflineGPUDoesNotTakeReplicaWaiter(t *testing.T) {
 		t.Fatal("waiter left the starting replica")
 	}
 }
+
+func TestFIFO_FreedSlotOnStoppingVictimDoesNotTakeReplicaWaiter(t *testing.T) {
+	f := newFakePlacementEffects(fifoReplicaGPUs(placementNow, 2))
+	s, _ := newReplicaFIFO(t, f, map[string]PlacementModel{"m": replicaModel(10*placementGiB, 2)}, nil, 1)
+	s.placement.cfg.MaxQueuedRequestsPerModel = 3
+	first, second := reqCh("m"), reqCh("m")
+	first.Sequence, second.Sequence = 1, 2
+	s.OnRequest(first)
+	completeReplicaLoad(t, s, f, "m")
+	s.OnRequest(second)
+	if s.active[ReplicaKey("m")] == nil {
+		t.Fatal("replica did not start")
+	}
+	grants := len(f.grants)
+	// The primary has been chosen as an eviction victim and is being stopped.
+	s.placement.stoppingVictims["m"] = true
+	s.OnServeDone(ServeDoneEvent{ModelID: "m"})
+	if len(f.grants) != grants {
+		t.Fatalf("waiter granted to an instance being stopped: %+v", f.grants[grants:])
+	}
+	if sw := s.active[ReplicaKey("m")]; sw == nil || len(sw.waiters) != 1 || sw.waiters[0].Respond != second.Respond {
+		t.Fatal("waiter left the starting replica")
+	}
+}

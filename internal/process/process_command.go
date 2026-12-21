@@ -180,6 +180,9 @@ type ProcessCommand struct {
 	// ready. Cleared at the start of each doStart; nil until detection
 	// succeeds.
 	detected atomic.Pointer[capcompat.Info]
+	// detectedMinGen is the placement generation of the current start; a
+	// detection from an earlier start is dropped even after detected is reset.
+	detectedMinGen atomic.Uint64
 }
 
 // CurrentPID returns the active command PID for driver-side GPU accounting.
@@ -540,6 +543,7 @@ func (p *ProcessCommand) resolveAbortGrace(abortGrace *atomic.Int64) time.Durati
 }
 
 func (p *ProcessCommand) doStart(startCtx context.Context, healthCheckTimeout time.Duration, placement *GPUPlacement, abortGrace *atomic.Int64) startResult {
+	p.detectedMinGen.Store(placementGeneration(placement))
 	p.detected.Store(nil)
 	if p.config.Proxy == "" {
 		return startResult{err: fmt.Errorf("upstream proxy missing")}
@@ -995,6 +999,9 @@ func placementGeneration(placement *GPUPlacement) uint64 {
 // storeDetected keeps the newest detection: a result from an earlier start
 // that finishes late must not replace one from the current start.
 func (p *ProcessCommand) storeDetected(info *capcompat.Info) {
+	if info.Generation < p.detectedMinGen.Load() {
+		return
+	}
 	for {
 		current := p.detected.Load()
 		if current != nil && current.Generation > info.Generation {
