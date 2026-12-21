@@ -213,7 +213,7 @@ minus `memory.reserved`) from the driver. Omit an individual `capacityMiB` to
 auto-detect that GPU's capacity while keeping an explicit GPU selection. A
 written `capacityMiB` remains an operator override. Runtime placement measures
 memory used by other GPU processes and subtracts it from each fresh budget;
-when the driver sample is missing or stale, new loads on that GPU are blocked.
+a failed or stale driver sample can block new loads on that GPU.
 Placement never falls back to CPU when driver detection or GPU admission fails.
 The following complete example uses fictional UUIDs and explicit budgets;
 replace the UUIDs, model path and budgets for your hardware:
