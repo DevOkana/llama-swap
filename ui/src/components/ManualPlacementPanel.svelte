@@ -53,6 +53,7 @@
   const requestExplanation = (reason: string | undefined) => {
     reason ??= "";
     const value = reason.toLowerCase();
+    if (value.includes("saturated")) return "Waiting for a free slot on a running copy of the model.";
     if (value.includes("capacity") || value.includes("gpu")) return "Waiting for enough GPU memory to become available.";
     if (value.includes("load") || value.includes("starting")) return "Waiting for the selected model to finish loading.";
     if (value.includes("drain") || value.includes("request")) return "Waiting for active requests on a model being moved to finish.";
@@ -286,7 +287,7 @@
               {@const readout = gpuReadouts[gpu.uuid]}
               <article class="rounded-lg border p-3 text-sm">
                 <h4 class="font-semibold" title={gpu.uuid}>GPU {index}{#if readout} · {readout.name}{#if readout.temperature !== undefined} · {readout.temperature.toFixed(0)} °C{/if}{/if}</h4>
-                <p class="text-muted-foreground">{gpu.usedBytes != null ? gib(gpu.usedBytes) : "Usage unavailable"} used{gpu.capacityBytes != null ? ` of ${gib(gpu.capacityBytes)}` : ""}</p>
+                <p class="text-muted-foreground">{gpu.usedBytes != null ? gib(gpu.usedBytes) : "Usage unavailable"} used{gpu.capacityBytes != null ? ` of ${gib(gpu.capacityBytes)}` : ""}{gpu.externalBytes ? ` · ${gib(gpu.externalBytes)} by other processes` : ""}</p>
                 {#if residents.length}
                   <ul class="mt-1 space-y-1">{#each residents as instance (`${instance.model}:${instance.id}`)}<li class="break-all">{instance.model} · {instance.active > 0 ? "working" : instance.state === "loading" ? "loading" : "idle"} · {instance.active} active</li>{/each}</ul>
                 {:else}<p class="text-muted-foreground">No model resident</p>{/if}

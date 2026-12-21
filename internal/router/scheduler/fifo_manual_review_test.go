@@ -540,3 +540,12 @@ func TestPlacement_UnloadCancelsOnlyTargetPendingMove(t *testing.T) {
 		t.Fatalf("unload retained target resident: %+v", r)
 	}
 }
+
+func TestFIFO_PlacementWaitReasonOmitsEmptyDetail(t *testing.T) {
+	if got := (Decision{Reason: ReasonCompatibleSaturated}).waitReason(); got != "compatible-saturated" {
+		t.Fatalf("waitReason = %q, want the bare reason", got)
+	}
+	if got := (Decision{Reason: ReasonCompatibleSaturated, Detail: "2/2 slots"}).waitReason(); got != "compatible-saturated: 2/2 slots" {
+		t.Fatalf("waitReason = %q, want reason and detail", got)
+	}
+}
