@@ -68,7 +68,11 @@ func resolveLocal(mm config.ModelManagerConfig, dirID, path string) (*localModel
 	lm := &localModel{dir: d, root: root, path: clean}
 	lm.logicalPaths = slices.Clone(files)
 	for i, f := range files {
-		resolved, err := filepath.EvalSymlinks(f)
+		cleanF := filepath.Clean(f)
+		if !strings.HasPrefix(cleanF, filepath.Clean(root)+string(os.PathSeparator)) && cleanF != filepath.Clean(root) {
+			return nil, errors.New("path traversal detected")
+		}
+		resolved, err := filepath.EvalSymlinks(cleanF)
 		if err != nil {
 			return nil, fmt.Errorf("model file missing: %s", filepath.Base(f))
 		}
@@ -110,7 +114,11 @@ func resolveMoveSource(mm config.ModelManagerConfig, dirID, path string, recorde
 			return nil, errOutside
 		}
 		candidate := filepath.Join(root, rel)
-		resolved, err := filepath.EvalSymlinks(candidate)
+		cleanCandidate := filepath.Clean(candidate)
+		if !strings.HasPrefix(cleanCandidate, filepath.Clean(root)+string(os.PathSeparator)) && cleanCandidate != filepath.Clean(root) {
+			return nil, errors.New("path traversal detected")
+		}
+		resolved, err := filepath.EvalSymlinks(cleanCandidate)
 		if err != nil || within(root, resolved) != nil {
 			return nil, errors.New("move source changed")
 		}
@@ -177,7 +185,7 @@ func modelsUsingLocalModel(cfg config.Config, lm *localModel) ([]string, error) 
 	}
 	users := map[string]bool{}
 	for _, file := range lm.files {
-		info, err := os.Stat(file)
+		info, err := os.Stat(filepath.Clean(file))
 		if err != nil {
 			return nil, err
 		}
@@ -270,14 +278,14 @@ func modelAssetsInDir(model config.ModelConfig, dir config.ModelManagerDir) []st
 func sameFileSet(left, right []string) bool {
 	leftIDs, rightIDs := map[fileIdentity]bool{}, map[fileIdentity]bool{}
 	for _, path := range left {
-		info, err := os.Stat(path)
+		info, err := os.Stat(filepath.Clean(path))
 		if err != nil {
 			return false
 		}
 		leftIDs[identityOf(path, info)] = true
 	}
 	for _, path := range right {
-		info, err := os.Stat(path)
+		info, err := os.Stat(filepath.Clean(path))
 		if err != nil {
 			return false
 		}
@@ -297,11 +305,13 @@ func sameFileSet(left, right []string) bool {
 // removeEmptyParents removes now-empty directories from dir up to root,
 // stopping at any other configured disk root nested inside it.
 func removeEmptyParents(root, dir string, keep []string) {
-	for dir != root && within(root, dir) == nil && !slices.Contains(keep, dir) {
-		if os.Remove(dir) != nil {
+	cleanDir := filepath.Clean(dir)
+	cleanRoot := filepath.Clean(root)
+	for cleanDir != cleanRoot && within(cleanRoot, cleanDir) == nil && !slices.Contains(keep, cleanDir) {
+		if os.Remove(cleanDir) != nil {
 			return
 		}
-		dir = filepath.Dir(dir)
+		cleanDir = filepath.Dir(cleanDir)
 	}
 }
 
@@ -444,10 +454,14 @@ func (lm *localModel) unchanged() error {
 		return errors.New("source path changed during task")
 	}
 	for i, f := range lm.files {
-		if now, err := filepath.EvalSymlinks(logical[i]); err != nil || now != f {
+		cleanLogical := filepath.Clean(logical[i])
+		if !strings.HasPrefix(cleanLogical, filepath.Clean(lm.root)+string(os.PathSeparator)) && cleanLogical != filepath.Clean(lm.root) {
+			return errors.New("path traversal detected")
+		}
+		if now, err := filepath.EvalSymlinks(cleanLogical); err != nil || now != f {
 			return errors.New("source path now leads to another file: " + filepath.Base(logical[i]))
 		}
-		fi, err := os.Lstat(f)
+		fi, err := os.Lstat(filepath.Clean(f))
 		if err != nil || !os.SameFile(fi, lm.originals[i]) || fi.Size() != lm.originals[i].Size() || !fi.ModTime().Equal(lm.originals[i].ModTime()) {
 			return errors.New("source file changed during task")
 		}
@@ -461,12 +475,12 @@ func (lm *localModel) remove(keep []string) error {
 	for _, f := range lm.files {
 		localCache.Delete(f)
 		localCache.Delete(lm.path)
-		if err := os.Remove(f); err != nil {
+		if err := os.Remove(filepath.Clean(f)); err != nil {
 			return err
 		}
 	}
 	for _, file := range lm.files {
-		removeEmptyParents(lm.root, filepath.Dir(file), keep)
+		removeEmptyParents(lm.root, filepath.Dir(filepath.Clean(file)), keep)
 	}
 	return nil
 }
@@ -511,7 +525,7 @@ func (m *Manager) handleMove(w http.ResponseWriter, r *http.Request, actor strin
 		}
 		src.files, src.originals, src.logicalPaths, src.size = nil, nil, nil, 0
 		for _, file := range setFiles {
-			info, err := os.Stat(file)
+			info, err := os.Stat(filepath.Clean(file))
 			if err != nil || !info.Mode().IsRegular() {
 				writeErr(w, http.StatusBadRequest, errors.New("asset set changed"))
 				return
@@ -548,11 +562,16 @@ func (m *Manager) handleMove(w http.ResponseWriter, r *http.Request, actor strin
 	for _, f := range src.files {
 		rel, _ := filepath.Rel(src.root, f)
 		dest := filepath.Join(toRoot, rel)
-		if err := withinResolved(toRoot, dest); err != nil {
+		cleanDest := filepath.Clean(dest)
+		if !strings.HasPrefix(cleanDest, filepath.Clean(toRoot)+string(os.PathSeparator)) && cleanDest != filepath.Clean(toRoot) {
+			writeErr(w, http.StatusBadRequest, errors.New("path traversal detected"))
+			return
+		}
+		if err := withinResolved(toRoot, cleanDest); err != nil {
 			writeErr(w, http.StatusBadRequest, err)
 			return
 		}
-		if _, err := os.Lstat(dest); err == nil {
+		if _, err := os.Lstat(cleanDest); err == nil {
 			writeErr(w, http.StatusConflict, fmt.Errorf("already exists in %s: %s", to.ID, rel))
 			return
 		}
@@ -577,7 +596,7 @@ func (m *Manager) handleMove(w http.ResponseWriter, r *http.Request, actor strin
 		}
 		idSet := map[string]bool{}
 		for _, file := range src.files {
-			info, err := os.Stat(file)
+			info, err := os.Stat(filepath.Clean(file))
 			if err != nil {
 				writeErr(w, http.StatusConflict, errors.New("asset set changed"))
 				return
@@ -610,12 +629,12 @@ func (m *Manager) handleMove(w http.ResponseWriter, r *http.Request, actor strin
 			expectedSet := map[fileIdentity]bool{}
 			requestSet := map[fileIdentity]bool{}
 			for _, file := range src.files {
-				if info, err := os.Stat(file); err == nil {
+				if info, err := os.Stat(filepath.Clean(file)); err == nil {
 					requestSet[identityOf(file, info)] = true
 				}
 			}
 			for _, path := range expected {
-				if info, err := os.Stat(path); err == nil {
+				if info, err := os.Stat(filepath.Clean(path)); err == nil {
 					expectedSet[identityOf(path, info)] = true
 				}
 			}
@@ -671,7 +690,7 @@ func (m *Manager) handleMove(w http.ResponseWriter, r *http.Request, actor strin
 				return errors.New("move destination changed")
 			}
 			for i, want := range installed {
-				fi, err := os.Lstat(dests[i])
+				fi, err := os.Lstat(filepath.Clean(dests[i]))
 				if err != nil || !os.SameFile(fi, want) || fi.Size() != want.Size() || !fi.ModTime().Equal(want.ModTime()) {
 					return errors.New("moved file changed or disappeared: " + filepath.Base(dests[i]))
 				}
@@ -694,10 +713,11 @@ func (m *Manager) handleMove(w http.ResponseWriter, r *http.Request, actor strin
 			return nil, err
 		}
 		for _, dest := range dests {
-			if withinResolved(toRoot, dest) != nil {
+			cleanDest := filepath.Clean(dest)
+			if !strings.HasPrefix(cleanDest, filepath.Clean(toRoot)+string(os.PathSeparator)) && cleanDest != filepath.Clean(toRoot) {
 				return nil, errOutside
 			}
-			if _, err := os.Lstat(dest); !os.IsNotExist(err) {
+			if _, err := os.Lstat(cleanDest); !os.IsNotExist(err) {
 				return nil, errors.New("move destination already exists")
 			}
 		}
@@ -919,7 +939,8 @@ func (m *Manager) repointModel(ctx context.Context, t *Task, actor string, paths
 
 // copyFile copies src to dst through dst.part, syncing before the rename.
 func copyFile(ctx context.Context, root *os.Root, src, dst string, progress func(n int64)) error {
-	in, err := os.Open(src)
+	cleanSrc := filepath.Clean(src)
+	in, err := os.Open(cleanSrc)
 	if err != nil {
 		return err
 	}
@@ -967,7 +988,7 @@ func copyFile(ctx context.Context, root *os.Root, src, dst string, progress func
 	if err := out.Close(); err != nil {
 		return fail(err)
 	}
-	if fi, err := os.Stat(src); err != nil || fi.Size() != n {
+	if fi, err := os.Stat(cleanSrc); err != nil || fi.Size() != n {
 		return fail(errors.New("copy is incomplete"))
 	}
 	if err := ctx.Err(); err != nil {

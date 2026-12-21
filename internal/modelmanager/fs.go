@@ -52,6 +52,10 @@ func pathIn(dir config.ModelManagerDir, rel string) (string, error) {
 		return "", err
 	}
 	p := filepath.Join(root, filepath.FromSlash(rel))
+	cleanPath := filepath.Clean(p)
+	if !strings.HasPrefix(cleanPath, filepath.Clean(root)+string(os.PathSeparator)) && cleanPath != filepath.Clean(root) {
+		return "", errors.New("path traversal detected")
+	}
 	if err := withinResolved(root, p); err != nil {
 		return "", err
 	}
@@ -253,7 +257,7 @@ func registeredByUsage(cfg config.Config, path string, used map[fileIdentity][]s
 			seen[id] = true
 		}
 	}
-	if info, err := os.Stat(path); err == nil {
+	if info, err := os.Stat(filepath.Clean(path)); err == nil {
 		for _, id := range used[identityOf(path, info)] {
 			if !seen[id] {
 				ids = append(ids, id)
@@ -316,13 +320,14 @@ func fileArgs(cmd, path string) []string { return matchPath(commandArgs(cmd), pa
 func matchPath(args []pathArg, path string) []string {
 	var fi os.FileInfo
 	var out []string
+	cleanPath := filepath.Clean(path)
 	for _, arg := range args {
-		if filepath.Clean(arg.abs) == filepath.Clean(path) {
+		if filepath.Clean(arg.abs) == cleanPath {
 			out = append(out, arg.raw)
 			continue
 		}
 		if fi == nil {
-			fi, _ = os.Stat(path)
+			fi, _ = os.Stat(cleanPath)
 		}
 		if other, err := os.Stat(arg.abs); err == nil && fi != nil && os.SameFile(fi, other) {
 			out = append(out, arg.raw)
@@ -348,15 +353,16 @@ func usesDirectory(mc config.ModelConfig, dir string) bool {
 // existingDir returns path or its nearest existing parent: the filesystem a
 // file created under path lands on, which may be a mount below a disk's root.
 func existingDir(path string) string {
+	cleanPath := filepath.Clean(path)
 	for {
-		if _, err := os.Stat(path); err == nil {
-			return path
+		if _, err := os.Stat(cleanPath); err == nil {
+			return cleanPath
 		}
-		parent := filepath.Dir(path)
-		if parent == path {
-			return path
+		parent := filepath.Dir(cleanPath)
+		if parent == cleanPath {
+			return cleanPath
 		}
-		path = parent
+		cleanPath = parent
 	}
 }
 
