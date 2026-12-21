@@ -22,8 +22,12 @@ func testVersions(t *testing.T) []int {
 
 	nums := make([]int, 0, len(names))
 	for _, file := range names {
+		// Versions() only lists numbered notes; other names (for example a
+		// pre-release such as v0.1.0-rc.1.md) are skipped the same way here.
 		n, err := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(file, "v"), ".md"))
-		require.NoError(t, err, file)
+		if err != nil {
+			continue
+		}
 		nums = append(nums, n)
 	}
 	sort.Ints(nums)
