@@ -1,4 +1,4 @@
-# Manual placement API (M1)
+# Manual placement API
 
 All endpoints below exist only when `routing.router.use: capacity` and
 `routing.router.settings.capacity.placement` are configured. They use the
@@ -12,8 +12,8 @@ GPU selectors are stable configured UUIDs, never CUDA indices.
 - `models`: each configured model's current desired `mode` and GPU UUID set,
   plus `splitGPUs` when its memory vector supports a split policy.
 - `gpus`: UUID, configured capacity, scheduler used bytes, claim/reservation
-  bytes, effective remaining bytes, optional utilization (`null` when unknown),
-  and whether the utilization sample is fresh.
+  bytes, effective remaining bytes, external memory, memory freshness and
+  availability; utilization can be `null` when unknown.
 - `instances`: model, physical instance ID, role (`primary`, `replica`, or
   `split`), state, active count, concurrency slots, GPU UUIDs and DRAINING.
 - `requests`: stable request ID, revision, model, optional User-Agent client,
@@ -21,7 +21,10 @@ GPU selectors are stable configured UUIDs, never CUDA indices.
 - `moves`: operator initiated reloads and their requested GPU sets, with state
   `pending`, `draining` or `loading`.
 
-This is a read-only snapshot and does not reserve capacity.
+This is a read-only snapshot and does not reserve capacity. Driver samples
+are estimates; a missing or stale sample blocks new placement on the affected
+GPU. A compatible ready instance with a free slot is considered before new
+capacity admission, subject to GPU health and request compatibility.
 
 ## Model policy
 
