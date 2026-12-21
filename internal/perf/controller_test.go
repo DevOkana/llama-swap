@@ -392,11 +392,15 @@ func TestController_MergesGPUReadingsByUUID(t *testing.T) {
 	}}
 	c := newTestController(t, alwaysOn, first, second)
 	c.Start()
-	require.Eventually(t, func() bool { return first.calls.Load() > 0 && second.calls.Load() > 0 }, time.Second, time.Millisecond)
-
-	c.mu.Lock()
-	merged := c.mergeLocked(time.Now())
-	c.mu.Unlock()
+	// A collector call counts before its readings are stored, so wait for
+	// both readings to reach the merged view, not for the calls.
+	var merged []Metric
+	require.Eventually(t, func() bool {
+		c.mu.Lock()
+		merged = c.mergeLocked(time.Now())
+		c.mu.Unlock()
+		return first.calls.Load() > 0 && second.calls.Load() > 0 && GPUUtilizationByUUID(merged)[gpuUUID0].Percent == 80
+	}, time.Second, time.Millisecond)
 	require.Len(t, merged, 1, "same physical GPU should produce one metric in history")
 	if got := GPUUtilizationByUUID(merged); !assert.Equal(t, map[string]GPUUtilization{
 		gpuUUID0: {Percent: 80, SampledAt: gpuSampleTime.Add(time.Second)},
