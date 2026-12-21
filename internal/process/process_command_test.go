@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mostlygeek/llama-swap/internal/capcompat"
 	"github.com/mostlygeek/llama-swap/internal/config"
 	"github.com/mostlygeek/llama-swap/internal/logmon"
 )
@@ -1002,5 +1003,18 @@ func TestProcessCommand_ResolveAbortGrace(t *testing.T) {
 				t.Errorf("resolveAbortGrace() = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestProcessCommand_LateDetectionFromEarlierStartIsIgnored(t *testing.T) {
+	p := &ProcessCommand{}
+	p.storeDetected(&capcompat.Info{Generation: 2, Upstream: "new"})
+	p.storeDetected(&capcompat.Info{Generation: 1, Upstream: "old"})
+	if got := p.detected.Load(); got == nil || got.Upstream != "new" {
+		t.Fatalf("detected = %+v, want the generation-2 result", got)
+	}
+	p.storeDetected(&capcompat.Info{Generation: 2, Upstream: "same"})
+	if got := p.detected.Load(); got.Upstream != "same" {
+		t.Fatalf("same-generation detection not stored: %+v", got)
 	}
 }
