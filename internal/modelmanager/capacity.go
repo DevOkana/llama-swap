@@ -261,43 +261,43 @@ func modelAssetFiles(command string, dirs []config.ModelManagerDir) ([]string, i
 			}
 		}
 	}
-		for _, folder := range folders {
-			for _, dir := range dirs {
-				if dir.Kind != "assets" {
-					continue
-				}
-				root, err := filepath.EvalSymlinks(dir.Path)
-				if err != nil {
-					continue
-				}
-				path := folder
-				if !filepath.IsAbs(path) {
-					path = filepath.Join(root, path)
-				}
-				cleanPath := filepath.Clean(path)
-				if !strings.HasPrefix(cleanPath, filepath.Clean(root)+string(os.PathSeparator)) && cleanPath != filepath.Clean(root) {
-					continue
-				}
-				resolved, err := filepath.EvalSymlinks(cleanPath)
-				if err != nil || within(root, resolved) != nil {
-					continue
-				}
-				_ = filepath.WalkDir(resolved, func(path string, entry os.DirEntry, walkErr error) error {
-					if walkErr != nil || entry.IsDir() {
-						return nil
-					}
-					target, err := filepath.EvalSymlinks(path)
-					if err != nil || within(root, target) != nil {
-						return nil
-					}
-					fi, err := os.Stat(target)
-					if err == nil && fi.Mode().IsRegular() {
-						files[target] = fi.Size()
-					}
-					return nil
-				})
+	for _, folder := range folders {
+		for _, dir := range dirs {
+			if dir.Kind != "assets" {
+				continue
 			}
+			root, err := filepath.EvalSymlinks(dir.Path)
+			if err != nil {
+				continue
+			}
+			path := folder
+			if !filepath.IsAbs(path) {
+				path = filepath.Join(root, path)
+			}
+			cleanPath := filepath.Clean(path)
+			if !strings.HasPrefix(cleanPath, filepath.Clean(root)+string(os.PathSeparator)) && cleanPath != filepath.Clean(root) {
+				continue
+			}
+			resolved, err := filepath.EvalSymlinks(cleanPath)
+			if err != nil || within(root, resolved) != nil {
+				continue
+			}
+			_ = filepath.WalkDir(resolved, func(path string, entry os.DirEntry, walkErr error) error {
+				if walkErr != nil || entry.IsDir() {
+					return nil
+				}
+				target, err := filepath.EvalSymlinks(path)
+				if err != nil || within(root, target) != nil {
+					return nil
+				}
+				fi, err := os.Stat(target)
+				if err == nil && fi.Mode().IsRegular() {
+					files[target] = fi.Size()
+				}
+				return nil
+			})
 		}
+	}
 	paths := slices.Sorted(maps.Keys(files))
 	var total int64
 	for _, path := range paths {

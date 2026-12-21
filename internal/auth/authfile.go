@@ -70,8 +70,8 @@ type authFileKey struct {
 // The key is kept only as its bcrypt hash. grants is compiled once per
 // load and shared by every request the key allows, so it must not change.
 type authFileEntry struct {
-	name string
-	hash []byte
+	name   string
+	hash   []byte
 	grants *grant.Bag
 }
 
