@@ -7,6 +7,7 @@ func TestFIFO_QueuedRequestUsesPrimaryWhileReplicaStarts(t *testing.T) {
 	s, _ := newReplicaFIFO(t, f, map[string]PlacementModel{"m": replicaModel(10*placementGiB, 2)}, nil, 1)
 	s.placement.cfg.MaxQueuedRequestsPerModel = 3
 	first, second, third := reqCh("m"), reqCh("m"), reqCh("m")
+	first.Sequence, second.Sequence, third.Sequence = 1, 2, 3
 	s.OnRequest(first)
 	completeReplicaLoad(t, s, f, "m")
 	s.OnRequest(second)
@@ -17,16 +18,21 @@ func TestFIFO_QueuedRequestUsesPrimaryWhileReplicaStarts(t *testing.T) {
 	if len(s.queued) != 1 || s.queued[0].Respond != third.Respond {
 		t.Fatalf("third request not queued: %+v", s.queued)
 	}
+	// The primary frees first: the oldest waiting request takes it, even
+	// though it was waiting for the starting replica.
 	s.OnServeDone(ServeDoneEvent{ModelID: "m"})
-	if len(s.queued) != 0 || s.inFlight["m"] != 1 || lastGrant(t, f).req.Respond != third.Respond {
-		t.Fatalf("primary did not serve queued request: queue=%v grants=%+v", s.queued, f.grants)
+	if s.inFlight["m"] != 1 || lastGrant(t, f).req.Respond != second.Respond {
+		t.Fatalf("primary did not take the oldest waiting request: queue=%v grants=%+v", s.queued, f.grants)
 	}
 	if s.active[ReplicaKey("m")] == nil || f.served(ReplicaKey("m")) != 0 {
 		t.Fatal("replica was served or stopped before ready")
 	}
 	completeReplicaLoad(t, s, f, ReplicaKey("m"))
-	if f.served(ReplicaKey("m")) != 1 || lastGrant(t, f).req.Respond != second.Respond {
-		t.Fatalf("replica did not serve original request: %+v", f.grants)
+	if f.served(ReplicaKey("m")) != 1 || lastGrant(t, f).req.Respond != third.Respond {
+		t.Fatalf("replica did not serve the next request: %+v", f.grants)
+	}
+	if len(s.queued) != 0 {
+		t.Fatalf("requests left queued: %v", s.queued)
 	}
 }
 
