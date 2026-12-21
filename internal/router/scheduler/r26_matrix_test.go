@@ -48,3 +48,20 @@ func TestFIFO_CompetingModelsReserveGPUOnce(t *testing.T) {
 		t.Fatalf("both models started: %+v", f.starts)
 	}
 }
+
+func TestFIFO_DisableReplicaPolicyPreservesActiveRequests(t *testing.T) {
+	s, f, _ := elasticFixture(t, 2, 1, 1)
+	elasticLoadPair(t, s, f)
+	model := s.placement.cfg.Models["m"]
+	model.MaxReplicas = 0
+	s.placement.cfg.Models["m"] = model
+	s.OnRequest(reqCh("m"))
+	if len(f.starts) != 2 || len(f.stops) != 0 || s.inFlight["m"] != 1 || s.inFlight[ReplicaKey("m")] != 1 {
+		t.Fatalf("active copies disturbed: starts=%v stops=%v active=%v", f.starts, f.stops, s.inFlight)
+	}
+	s.OnServeDone(ServeDoneEvent{ModelID: ReplicaKey("m")})
+	s.OnServeDone(ServeDoneEvent{ModelID: "m"})
+	if len(f.starts) != 2 || len(f.stops) != 0 {
+		t.Fatalf("disabled policy started or stopped a copy: starts=%v stops=%v", f.starts, f.stops)
+	}
+}
