@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
-	"runtime"
 	"slices"
 	"sort"
 	"strconv"
@@ -889,11 +888,6 @@ func groupMap(root map[string]any) map[string]any {
 	return root
 }
 func launchPath(path string) string {
-	if runtime.GOOS == "windows" {
-		return "\"" + path + "\""
-	}
-	if strings.ContainsAny(path, " \t'\"\\") {
-		return "\"" + strings.NewReplacer("\\", "\\\\", "\"", "\\\"").Replace(path) + "\""
-	}
-	return path
+	quoted, _ := json.Marshal(path)
+	return string(quoted)
 }
