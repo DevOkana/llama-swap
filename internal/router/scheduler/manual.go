@@ -223,6 +223,14 @@ func (s *FIFO) PlacementStatus() (ManualPlacementStatus, error) {
 	return out, nil
 }
 
+// waitReason is the reason a pending request shows in the placement status.
+func (d Decision) waitReason() string {
+	if d.Detail == "" {
+		return string(d.Reason)
+	}
+	return string(d.Reason) + ": " + d.Detail
+}
+
 func (s *FIFO) updateManualRequest(req HandlerReq, state, destination, reason string) {
 	if s.placement == nil || req.RequestID == "" {
 		return

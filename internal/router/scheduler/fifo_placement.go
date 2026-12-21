@@ -529,7 +529,7 @@ func (s *FIFO) placementClaimNeedFor(req HandlerReq, now time.Time) map[string]i
 		if decision.Action == ActionReuse {
 			destination = decision.Instance
 		}
-		s.updateManualRequest(req, "pending", destination, string(decision.Reason)+": "+decision.Detail)
+		s.updateManualRequest(req, "pending", destination, decision.waitReason())
 	}
 	if !inventoryOK || !claimableWait(decision) {
 		return nil
@@ -2417,7 +2417,7 @@ func (s *FIFO) drainQueuePlacement() {
 			if decision.Action == ActionReuse {
 				destination = decision.Instance
 			}
-			s.updateManualRequest(req, "pending", destination, string(decision.Reason)+": "+decision.Detail)
+			s.updateManualRequest(req, "pending", destination, decision.waitReason())
 		}
 		if !inventoryOK {
 			s.armPlacementRetry(now)
