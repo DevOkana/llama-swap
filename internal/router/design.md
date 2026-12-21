@@ -25,7 +25,7 @@ pieces:
 | ------------------- | ------------------------------ | ------------------------------- |
 | Process machinery   | `baseRouter`                   | `internal/router/base.go`       |
 | Scheduling strategy | `scheduler.Scheduler` (`FIFO`) | `internal/router/scheduler/`    |
-| Eviction policy     | `scheduler.Swapper`            | `groupSwapper`, `matrixSwapper` |
+| Eviction policy     | `scheduler.Swapper`            | `groupSwapper`, `matrixSwapper`, `capacitySwapper` |
 
 `baseRouter` keeps the channels, run loop, process lifecycle, and shutdown
 teardown, and exposes the side-effects a scheduler needs through the
@@ -37,7 +37,9 @@ to evict", and knows nothing about queues, channels, or processes.
 Because the seams are interfaces, you can replace the scheduling strategy
 without touching process management, or write a new eviction policy without
 touching either. `FIFO` is the first and currently only `Scheduler`;
-`groupSwapper` and `matrixSwapper` are the two `Swapper`s.
+`groupSwapper`, `matrixSwapper` and the declared-pool `capacitySwapper`
+implement `Swapper`. GPU placement instead enables FIFO placement and uses
+`PhysicalPlanner` with per-GPU snapshots and reservations.
 
 ## Key concepts
 
@@ -260,7 +262,14 @@ This closure is the single point where the three pieces meet: it binds a
 specific `Swapper` (`swapper`) and a specific `Scheduler` (`FIFO`) to the
 `baseRouter`'s `Effects` (`eff`).
 
-**The swapper is a separate type from the concrete router.** There are currently two router implementations router.Group and router.Matrix. Each of these has a custom swapper that implements scheduler.Swapper for custom eviction logic. This decoupling of responsibilities makes it easy to implement custom swapping strategies.
+**The swapper is a separate type from the concrete router.** `Group`, `Matrix`
+and `Capacity` share `baseRouter` and FIFO. The capacity router supports both
+declared resource pools and opt-in per-GPU placement. In placement mode,
+`PhysicalPlanner` selects reuse, load, wait or rejection from a snapshot of
+GPU budgets, instances and reservations; policy, replicas and context
+transitions are managed by FIFO. Driver sampling and GPU health feed that
+snapshot. Placement eviction uses asynchronous process stopping when the
+effects implementation supports it, with a synchronous fallback.
 
 ### The events
 

@@ -120,10 +120,12 @@ acceso al gestor usa su propio permiso y la clave no se incluye en el prompt.
 ## 8. Recarga y diagnóstico
 
 La recarga bloquea temporalmente la entrada de nuevas peticiones mientras
-drena las activas, sustituye el servidor y detiene los procesos anteriores
-antes de ejecutar las precargas del nuevo. El seguimiento del hash evita la
-recarga redundante de contenido idéntico. La identidad `clientIP` de actividad
-usa la dirección directa `RemoteAddr`, no `X-Forwarded-For`.
+drena las activas, hasta el plazo de apagado; después sustituye el servidor y
+detiene los procesos anteriores antes de ejecutar las precargas del nuevo. El
+seguimiento del hash evita eventos redundantes con contenido idéntico. El campo
+`clientIP` del log usa la dirección directa `RemoteAddr`, no `X-Forwarded-For`.
+La fuente de actividad puede mostrar cabeceras reenviadas con el prefijo `xff:`;
+esos datos pueden ser falsificados y no son la identidad del cliente.
 
 Consulta `/api/placement`, los logs y el estado del driver si una carga queda
 encolada. La disponibilidad de hardware y los permisos del driver no se
