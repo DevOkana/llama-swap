@@ -2781,6 +2781,17 @@ func (s *FIFO) reclaimStartingWaiter(physical, logical string) {
 	if s.inFlight[physical] >= s.instanceCapacity(logical, physical) {
 		return
 	}
+	// The inventory is read live: a GPU can go offline before the scheduler
+	// has handled the event that retires its instances.
+	gpus, ok := s.placement.gpuSnapshot()
+	if !ok {
+		return
+	}
+	for i, bytes := range resident.vector {
+		if bytes > 0 && (i >= len(gpus) || gpus[i].Offline) {
+			return
+		}
+	}
 	var swap *activeSwap
 	index := -1
 	for key, sw := range s.active {

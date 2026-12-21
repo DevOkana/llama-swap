@@ -71,3 +71,32 @@ func TestFIFO_DisableReplicaPolicyPreservesActiveRequests(t *testing.T) {
 		t.Fatalf("disabled policy started or stopped a copy: starts=%v stops=%v", f.starts, f.stops)
 	}
 }
+
+func TestFIFO_FreedSlotOnOfflineGPUDoesNotTakeReplicaWaiter(t *testing.T) {
+	f := newFakePlacementEffects(fifoReplicaGPUs(placementNow, 2))
+	s, _ := newReplicaFIFO(t, f, map[string]PlacementModel{"m": replicaModel(10*placementGiB, 2)}, nil, 1)
+	s.placement.cfg.MaxQueuedRequestsPerModel = 3
+	first, second := reqCh("m"), reqCh("m")
+	first.Sequence, second.Sequence = 1, 2
+	s.OnRequest(first)
+	completeReplicaLoad(t, s, f, "m")
+	s.OnRequest(second)
+	if s.active[ReplicaKey("m")] == nil {
+		t.Fatal("replica did not start")
+	}
+	grants := len(f.grants)
+	// The primary's GPU is confirmed offline, but the scheduler has not yet
+	// handled the inventory event when the primary frees its slot.
+	for i, bytes := range s.placement.residents["m"].vector {
+		if bytes > 0 {
+			f.gpus[i].Offline = true
+		}
+	}
+	s.OnServeDone(ServeDoneEvent{ModelID: "m"})
+	if len(f.grants) != grants {
+		t.Fatalf("waiter granted to an instance on an offline GPU: %+v", f.grants[grants:])
+	}
+	if sw := s.active[ReplicaKey("m")]; sw == nil || len(sw.waiters) != 1 || sw.waiters[0].Respond != second.Respond {
+		t.Fatal("waiter left the starting replica")
+	}
+}
