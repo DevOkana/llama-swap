@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mostlygeek/llama-swap/internal/childenv"
 	"github.com/mostlygeek/llama-swap/internal/config"
 	"github.com/mostlygeek/llama-swap/internal/perf"
 )
@@ -42,7 +43,7 @@ func (r *RocmSmi) Collect(ctx context.Context) ([]perf.Metric, error) {
 
 	ctx, cancel := context.WithTimeout(ctx, rocmSmiTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, bin,
+	out, err := childenv.CommandContext(ctx, bin,
 		"-i", "-P", "--showmaxpower", "-t", "-f", "-u", "--showmemuse",
 		"--showmeminfo", "vram",
 		"--showproductname", "--showbus", "--csv",

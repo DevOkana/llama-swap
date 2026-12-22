@@ -6,18 +6,18 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/mostlygeek/llama-swap/internal/childenv"
 	"github.com/shirou/gopsutil/v4/host"
 )
 
 var appleArchitecturePattern = regexp.MustCompile(`(?i)\bApple\s+M\d+`)
 
 func detectPlatform(ctx context.Context, snapshot *HardwareSnapshot) ([]detectedAccelerator, error) {
-	output, err := exec.CommandContext(ctx, "system_profiler", "-json", "SPHardwareDataType", "SPDisplaysDataType").Output()
+	output, err := childenv.CommandContext(ctx, "system_profiler", "-json", "SPHardwareDataType", "SPDisplaysDataType").Output()
 	if err != nil {
 		return nil, fmt.Errorf("running system_profiler: %w", err)
 	}
@@ -25,7 +25,7 @@ func detectPlatform(ctx context.Context, snapshot *HardwareSnapshot) ([]detected
 }
 
 func detectEnvironment(ctx context.Context, _ *host.InfoStat) ExecutionEnvironment {
-	output, err := exec.CommandContext(ctx, "sysctl", "-n", "kern.hv_vmm_present").Output()
+	output, err := childenv.CommandContext(ctx, "sysctl", "-n", "kern.hv_vmm_present").Output()
 	if err != nil {
 		return ExecutionEnvironment{Kind: "unknown"}
 	}

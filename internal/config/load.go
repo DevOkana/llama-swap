@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mostlygeek/llama-swap/internal/childenv"
 	"github.com/mostlygeek/llama-swap/internal/hw"
 	"gopkg.in/yaml.v3"
 )
@@ -22,12 +23,15 @@ func LoadConfigFromReader(r io.Reader) (Config, error) {
 	return loadConfigFromReader(r, true, nil)
 }
 
-func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback *PlacementConfig) (Config, error) {
+func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback *PlacementConfig, sources ...envSource) (Config, error) {
 	data, err := io.ReadAll(r)
 	if err != nil {
 		return Config{}, err
 	}
 	yamlStr := string(data)
+	if len(sources) == 0 {
+		sources = []envSource{readEnvSource(yamlStr)}
+	}
 
 	// Phase 1: Substitute all ${env.VAR} macros at string level
 	// This is safe because env values are simple strings without YAML formatting
@@ -74,6 +78,8 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 		modelConfig.Macros = macroConfig.Models[modelID].Macros
 		config.Models[modelID] = modelConfig
 	}
+
+	config.setChildCredentials(sources)
 
 	if config.HealthCheckTimeout < 15 {
 		config.HealthCheckTimeout = 15
@@ -247,7 +253,7 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 			unresolvedAutomaticPlacement := false
 			if rs.Capacity != nil && rs.Capacity.Placement != nil {
 				if resolveAutomaticPlacement {
-					if err := ResolveAutomaticPlacementGPUs(rs.Capacity.Placement); err != nil {
+					if err := resolveAutomaticPlacementGPUs(childenv.WithCredentials(context.Background(), config.childCredentials), rs.Capacity.Placement); err != nil {
 						return Config{}, fmt.Errorf("routing.router.settings.capacity.placement: %w", err)
 					}
 				} else {
@@ -408,13 +414,17 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 // ResolveAutomaticPlacementGPUs fills only omitted GPU entries and capacities
 // from a current driver reading. Explicit operator values remain authoritative.
 func ResolveAutomaticPlacementGPUs(placement *PlacementConfig) error {
+	return resolveAutomaticPlacementGPUs(context.Background(), placement)
+}
+
+func resolveAutomaticPlacementGPUs(parent context.Context, placement *PlacementConfig) error {
 	if placement == nil {
 		return nil
 	}
 	if !automaticPlacementNeedsDetection(placement) {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
 	detected, err := placementDriverQuery(ctx)
 	if err != nil {

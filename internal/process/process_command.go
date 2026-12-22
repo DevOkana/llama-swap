@@ -638,10 +638,11 @@ func (p *ProcessCommand) doStart(startCtx context.Context, healthCheckTimeout ti
 	cmd := exec.CommandContext(cmdCtx, args[0], args[1:]...)
 	cmd.Stderr = p.processLogger
 	cmd.Stdout = p.processLogger
+	inherited := p.config.ChildEnvironment(cmd.Environ())
 	if placement != nil {
-		cmd.Env = buildPlacedEnv(cmd.Environ(), p.config.Env, placement)
+		cmd.Env = buildPlacedEnv(inherited, p.config.Env, placement)
 	} else {
-		cmd.Env = append(cmd.Environ(), p.config.Env...)
+		cmd.Env = append(inherited, p.config.Env...)
 	}
 	cmd.Cancel = func() error { return p.sendStopSignal(cmd) }
 	cmd.WaitDelay = p.waitDelay

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mostlygeek/llama-swap/internal/childenv"
 	"github.com/mostlygeek/llama-swap/internal/config"
 	"github.com/mostlygeek/llama-swap/internal/perf"
 )
@@ -68,7 +69,7 @@ func (n *NvidiaSmi) Stream(ctx context.Context, every time.Duration, emit func([
 	}
 
 	loop := max(1, int(every.Seconds()))
-	cmd := exec.CommandContext(ctx, bin,
+	cmd := childenv.CommandContext(ctx, bin,
 		"--query-gpu="+strings.Join(nvidiaSmiFields, ","),
 		"--format=csv,noheader,nounits",
 		"--loop", strconv.Itoa(loop),
@@ -121,7 +122,7 @@ func (n *NvidiaSmi) Stream(ctx context.Context, every time.Duration, emit func([
 // readNvidiaBusIDs returns the PCI bus ID of every GPU keyed by UUID. A GPU
 // without one maps to "".
 func readNvidiaBusIDs(ctx context.Context, bin string) (map[string]string, error) {
-	out, err := exec.CommandContext(ctx, bin,
+	out, err := childenv.CommandContext(ctx, bin,
 		"--query-gpu=uuid,pci.bus_id",
 		"--format=csv,noheader,nounits",
 	).Output()

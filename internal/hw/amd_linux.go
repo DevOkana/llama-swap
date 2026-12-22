@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/mostlygeek/llama-swap/internal/childenv"
 )
 
 func detectAMD(ctx context.Context) []detectedAccelerator {
@@ -34,10 +36,10 @@ func detectROCm(ctx context.Context) ([]detectedAccelerator, error) {
 		return nil, err
 	}
 	args := []string{"-i", "--showmeminfo", "vram", "--showproductname", "--showdriverversion", "--showmaxpower", "--showbus", "--csv"}
-	output, err := exec.CommandContext(ctx, "rocm-smi", args...).Output()
+	output, err := childenv.CommandContext(ctx, "rocm-smi", args...).Output()
 	if err != nil {
 		fallback := []string{"-i", "--showmeminfo", "vram", "--showproductname", "--showbus", "--csv"}
-		output, err = exec.CommandContext(ctx, "rocm-smi", fallback...).Output()
+		output, err = childenv.CommandContext(ctx, "rocm-smi", fallback...).Output()
 	}
 	if err != nil {
 		return nil, fmt.Errorf("querying rocm-smi: %w", err)

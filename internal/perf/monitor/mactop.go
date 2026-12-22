@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mostlygeek/llama-swap/internal/childenv"
 	"github.com/mostlygeek/llama-swap/internal/config"
 	"github.com/mostlygeek/llama-swap/internal/perf"
 )
@@ -50,7 +51,7 @@ func (m *Mactop) Stream(ctx context.Context, every time.Duration, emit func([]pe
 
 	// mactop samples power over the interval, so give it at least a second.
 	intervalMs := max(1000, int(every.Milliseconds()))
-	cmd := exec.CommandContext(ctx, bin, "--headless", "--format", "json", "--interval", strconv.Itoa(intervalMs))
+	cmd := childenv.CommandContext(ctx, bin, "--headless", "--format", "json", "--interval", strconv.Itoa(intervalMs))
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	stdout, err := cmd.StdoutPipe()

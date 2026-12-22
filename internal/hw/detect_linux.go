@@ -14,6 +14,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/mostlygeek/llama-swap/internal/childenv"
 	"github.com/shirou/gopsutil/v4/host"
 )
 
@@ -64,7 +65,7 @@ func detectEnvironment(ctx context.Context, info *host.InfoStat) ExecutionEnviro
 		return ExecutionEnvironment{Kind: "container", Name: stringPtr("Docker")}
 	}
 	if path, err := exec.LookPath("systemd-detect-virt"); err == nil {
-		command := exec.CommandContext(ctx, path)
+		command := childenv.CommandContext(ctx, path)
 		output, commandErr := command.Output()
 		name := strings.TrimSpace(string(output))
 		if commandErr == nil && name != "" && name != "none" {
