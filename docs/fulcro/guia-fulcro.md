@@ -74,12 +74,14 @@ mezcla ni pierde contexto: solo obliga a leerlo otra vez. Para evitarlo:
 ```yaml
 models:
   example:
-    cmd: 'llama-server --model /path/to/model.gguf --port ${PORT} -np 4 --kv-unified -c 131072'
+    cmd: 'llama-server --model /path/to/model.gguf --port ${PORT} -np 4 -c 131072'
     concurrencyLimit: 2
 ```
 
-  Con `--kv-unified` las ranuras comparten la memoria de contexto. Comprueba
-  que el modelo cabe con el nuevo valor de `-np`.
+  Cada ranura recibe `-c` dividido entre `-np`: aquí, 32768 tokens. Con
+  `--kv-unified` comparten toda la memoria de contexto, pero cada petición se
+  vuelve más lenta cuanto más contexto guardan las demás, aunque estén en
+  reposo. Mídelo con conversaciones de tamaño real antes de usarlo.
 
 ### Un modelo, varios nombres
 
