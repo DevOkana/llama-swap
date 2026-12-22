@@ -83,8 +83,8 @@ func TestEditor(t *testing.T) {
 	if a.Name != "Example" || a.UnloadAfter != 42 || a.Capabilities.Context != 8192 || !a.Capabilities.Tools || !strings.Contains(a.Cmd, "-ngl 22") || a.Env[0] != "TOKEN=private-value" || !slices.Contains(a.Aliases, "chat") {
 		t.Fatalf("bad edit %+v", a)
 	}
-	params, _, _ := a.Filters.SanitizedSetParamsByID("chat")
-	if kwargs, ok := params["chat_template_kwargs"].(map[string]any); !ok || kwargs["enable_thinking"] != false {
+	params, _, soft := a.Filters.SanitizedSetParamsByID("chat")
+	if key := "chat_template_kwargs.enable_thinking"; params[key] != false || !soft[key] {
 		t.Fatalf("reasoning-off alias params = %#v", params)
 	}
 	backups, _ := filepath.Glob(path + ".bak-manager-*")

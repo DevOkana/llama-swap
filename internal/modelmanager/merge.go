@@ -113,14 +113,10 @@ func mergeModelParams(canonical config.ModelConfig, ids []string, cfg config.Con
 		names := append([]string{id}, model.Aliases...)
 		for _, name := range names {
 			if mode == "on" || mode == "off" {
-				params := mapsCloneAny(filters.SetParamsByID[name])
-				kwargs, ok := params["chat_template_kwargs"].(map[string]any)
-				if params["chat_template_kwargs"] != nil && !ok {
+				params, ok := withThinkingDefault(filters.SetParamsByID[name], mode == "on")
+				if !ok {
 					return config.ModelFilters{}, nil, fmt.Errorf("request settings for %q use an unsupported chat_template_kwargs value", name)
 				}
-				kwargs = mapsCloneAny(kwargs)
-				kwargs["enable_thinking"] = mode == "on"
-				params["chat_template_kwargs"] = kwargs
 				filters.SetParamsByID[name] = params
 				modes[name] = mode
 			}
@@ -130,6 +126,41 @@ func mergeModelParams(canonical config.ModelConfig, ids []string, cfg config.Con
 		filters.SetParamsByID = nil
 	}
 	return filters, modes, nil
+}
+
+// thinkingDefault applies only when the request does not choose for itself, so
+// a client can still turn reasoning on or off under any name.
+const thinkingDefault = "chat_template_kwargs.enable_thinking?"
+
+// withThinkingDefault replaces any fixed choice in params with a default one.
+// It reports false when chat_template_kwargs is not a mapping.
+func withThinkingDefault(params map[string]any, on bool) (map[string]any, bool) {
+	params, ok := withoutThinking(params)
+	if ok {
+		params[thinkingDefault] = on
+	}
+	return params, ok
+}
+
+func withoutThinking(params map[string]any) (map[string]any, bool) {
+	params = mapsCloneAny(params)
+	delete(params, thinkingDefault)
+	if fixed, exists := params["chat_template_kwargs"]; exists {
+		kwargs, ok := fixed.(map[string]any)
+		if !ok {
+			return params, false
+		}
+		delete(kwargs, "enable_thinking")
+		if len(kwargs) == 0 {
+			delete(params, "chat_template_kwargs")
+		}
+	}
+	return params, true
+}
+
+func thinkingOff(params map[string]any) bool {
+	kwargs, _ := params["chat_template_kwargs"].(map[string]any)
+	return params[thinkingDefault] == false || kwargs["enable_thinking"] == false
 }
 
 func mapsCloneAny(source map[string]any) map[string]any {

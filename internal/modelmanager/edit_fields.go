@@ -58,7 +58,7 @@ func newEditForm(id string, raw []byte, n *yaml.Node, cfg config.Config, groups 
 	}
 	var reasoningOff []string
 	for alias, params := range cfg.Models[id].Filters.SetParamsByID {
-		if kwargs, ok := params["chat_template_kwargs"].(map[string]any); ok && kwargs["enable_thinking"] == false {
+		if thinkingOff(params) {
 			reasoningOff = append(reasoningOff, alias)
 		}
 	}
@@ -338,13 +338,8 @@ func (f editForm) patch(raw []byte, n *yaml.Node, cfg config.Config, groups map[
 			if alias == "" || newOff[alias] {
 				continue
 			}
-			params := mapsCloneAny(set[alias])
-			kwargs, ok := params["chat_template_kwargs"].(map[string]any)
-			if ok && kwargs["enable_thinking"] == false {
-				delete(kwargs, "enable_thinking")
-				if len(kwargs) == 0 {
-					delete(params, "chat_template_kwargs")
-				}
+			if thinkingOff(set[alias]) {
+				params, _ := withoutThinking(set[alias])
 				if len(params) == 0 {
 					delete(set, alias)
 				} else {
@@ -353,14 +348,10 @@ func (f editForm) patch(raw []byte, n *yaml.Node, cfg config.Config, groups map[
 			}
 		}
 		for alias := range newOff {
-			params := mapsCloneAny(set[alias])
-			kwargs, ok := params["chat_template_kwargs"].(map[string]any)
-			if params["chat_template_kwargs"] != nil && !ok {
+			params, ok := withThinkingDefault(set[alias], false)
+			if !ok {
 				return nil, errors.New("unsupported chat_template_kwargs in alias settings")
 			}
-			kwargs = mapsCloneAny(kwargs)
-			kwargs["enable_thinking"] = false
-			params["chat_template_kwargs"] = kwargs
 			set[alias] = params
 		}
 		filters := cfg.Models[f.ID].Filters

@@ -700,7 +700,7 @@ func insertModel(raw []byte, p *RegisterPlan, note string) ([]byte, string, erro
 	if len(p.ReasoningOffAliases) > 0 {
 		modelText += mi + "  filters:\n" + mi + "    setParamsByID:\n"
 		for _, alias := range p.ReasoningOffAliases {
-			modelText += mi + "      " + quote(alias) + ":\n" + mi + "        chat_template_kwargs:\n" + mi + "          enable_thinking: false\n"
+			modelText += mi + "      " + quote(alias) + ":\n" + mi + "        " + quote(thinkingDefault) + ": false\n"
 		}
 	}
 	if p.PlacementSingleMiB > 0 {
@@ -778,7 +778,7 @@ func insertModel(raw []byte, p *RegisterPlan, note string) ([]byte, string, erro
 	if len(p.ReasoningOffAliases) > 0 {
 		set := map[string]any{}
 		for _, alias := range p.ReasoningOffAliases {
-			set[alias] = map[string]any{"chat_template_kwargs": map[string]any{"enable_thinking": false}}
+			set[alias] = map[string]any{thinkingDefault: false}
 		}
 		wantModel["filters"] = map[string]any{"setParamsByID": set}
 	}

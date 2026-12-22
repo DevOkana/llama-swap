@@ -589,9 +589,8 @@ func TestModelManager_RegisterPreviewApply(t *testing.T) {
 	if !slices.Equal(model.Aliases, []string{"new-model-thinking-off"}) {
 		t.Fatalf("aliases=%v", model.Aliases)
 	}
-	params, _, _ := model.Filters.SanitizedSetParamsByID("new-model-thinking-off")
-	kwargs, ok := params["chat_template_kwargs"].(map[string]any)
-	if !ok || kwargs["enable_thinking"] != false {
+	params, _, soft := model.Filters.SanitizedSetParamsByID("new-model-thinking-off")
+	if key := "chat_template_kwargs.enable_thinking"; params[key] != false || !soft[key] {
 		t.Fatalf("reasoning override missing: %#v", params)
 	}
 	backups, _ := filepath.Glob(cfgPath + ".bak-manager-*")
@@ -697,9 +696,8 @@ models:
 			t.Fatalf("merged alias %s resolves to %q, found=%v", alias, owner, ok)
 		}
 	}
-	params, _, _ := merged.Models["qwen-on"].Filters.SanitizedSetParamsByID("qwen-off")
-	kwargs, ok := params["chat_template_kwargs"].(map[string]any)
-	if !ok || kwargs["enable_thinking"] != false {
+	params, _, soft := merged.Models["qwen-on"].Filters.SanitizedSetParamsByID("qwen-off")
+	if key := "chat_template_kwargs.enable_thinking"; params[key] != false || !soft[key] {
 		t.Fatalf("reasoning off params: %#v", params)
 	}
 	if owner, ok := merged.RealModelName("qwen-off"); !ok || owner != "qwen-on" {
