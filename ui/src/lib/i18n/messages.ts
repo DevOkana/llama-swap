@@ -28,6 +28,9 @@ export const messages = {
   "settings.build_information": { en: "Build Information", es: "Información de la versión" },
   "settings.event_stream": { en: "Event Stream", es: "Conexión de eventos" },
   "settings.version": { en: "Version", es: "Versión" },
+  "settingstemplates.identity_group": { en: "Identity and command", es: "Identificación y comando" },
+  "settingstemplates.model_defaults_group": { en: "Model defaults", es: "Valores del modelo" },
+  "settingstemplates.context_group": { en: "Context and cache", es: "Contexto y caché" },
   "settings.commit_hash": { en: "Commit Hash", es: "Hash de commit" },
   "settings.build_date": { en: "Build Date", es: "Fecha de compilación" },
 
@@ -740,6 +743,13 @@ export const messages = {
   "settingsgroups.add": { en: "Add", es: "Añadir" },
   // Zona: settingstemplates
   "settingstemplates.templates": { en: "Templates", es: "Plantillas" },
+  "settingstemplates.purpose": { en: "Starting values used when registering a new model; changing a template does not change models already registered.", es: "Valores de arranque con los que se rellena un modelo nuevo al registrarlo; cambiarla no toca los modelos ya registrados." },
+  "settingstemplates.name_help": { en: "Identifies this template; edit it in the configuration file.", es: "Identifica la plantilla; se modifica en el archivo de configuración." },
+  "settingstemplates.group_help": { en: "Group assigned to a new model.", es: "Grupo asignado al modelo nuevo." },
+  "settingstemplates.command_help": { en: "Base launch command; edit it in the configuration file.", es: "Comando base de arranque; se modifica en el archivo de configuración." },
+  "settingstemplates.ttl_help": { en: "Seconds before an idle model is unloaded; 0 disables the timeout.", es: "Segundos antes de descargar un modelo inactivo; 0 desactiva el límite." },
+  "settingstemplates.max_help": { en: "Upper limit for the automatically selected context size.", es: "Límite superior del tamaño de contexto elegido automáticamente." },
+  "settingstemplates.kv_help": { en: "KV cache types available when registering a model.", es: "Tipos de caché KV disponibles al registrar un modelo." },
   "settingstemplates.add_or_remove_templates_and_edit_launch_commands_in_the_configuration_": { en: "Add or remove templates and edit launch commands in the configuration file.", es: "Añade o elimina plantillas y edita los comandos de arranque en el archivo de configuración." },
   "settingstemplates.automatic_context": { en: "Automatic context", es: "Contexto automático" },
   "settingstemplates.template_name": { en: "Template name", es: "Nombre de la plantilla" },
