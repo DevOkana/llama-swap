@@ -58,6 +58,45 @@ mayor por GPU y firma efectiva de proceso. Los slots publicados toman el último
 `-np` o `--parallel` positivo del comando expandido; si no hay uno válido, usan
 el límite de concurrencia del modelo o el valor de respaldo.
 
+### Conversaciones y copias
+
+Cada petición lleva su conversación completa, así que cambiar de GPU nunca
+mezcla ni pierde contexto: solo obliga a leerlo otra vez. Para evitarlo:
+
+- El router reconoce una conversación por cómo empieza y la devuelve a la copia
+  y a la ranura que la atendió. Si esa copia está ocupada, espera solo mientras
+  cueste menos que volver a leer, según los tiempos medidos.
+- Una ranura recuerda una conversación. Si hay más conversaciones a la vez que
+  ranuras, alguna se vuelve a leer.
+- Para recordar más sin atender más a la vez, sube las ranuras y limita las
+  peticiones simultáneas:
+
+```yaml
+models:
+  example:
+    cmd: 'llama-server --model /path/to/model.gguf --port ${PORT} -np 4 --kv-unified -c 131072'
+    concurrencyLimit: 2
+```
+
+  Con `--kv-unified` las ranuras comparten la memoria de contexto. Comprueba
+  que el modelo cabe con el nuevo valor de `-np`.
+
+### Un modelo, varios nombres
+
+Registra una sola vez cada fichero. Dos registros del mismo GGUF ocupan dos GPU
+y no dejan sitio a la segunda copia. Un nombre adicional puede cambiar los
+valores por defecto; con `?`, la petición puede elegir otro:
+
+```yaml
+    filters:
+      setParamsByID:
+        example-rapido:
+          chat_template_kwargs.enable_thinking?: false
+```
+
+El cliente activa o desactiva el razonamiento con
+`"chat_template_kwargs": {"enable_thinking": true}`.
+
 ## 5. Configuración de ejemplo
 
 Los UUID siguientes son ficticios; sustitúyelos por los del equipo. Las
