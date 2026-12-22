@@ -708,6 +708,8 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.handleRoutingGet(w, cfg, r.URL.Query().Get("suggest") == "gpu")
 	case r.Method == http.MethodPost && path == "/routing":
 		m.handleRoutingPost(w, r, actor)
+	case (r.Method == http.MethodGet || r.Method == http.MethodPost) && path == "/backups":
+		m.handleConfigBackups(w, r, actor)
 	case r.Method == http.MethodGet && path == "/settings":
 		m.handleSettingsGet(w, cfg)
 	case r.Method == http.MethodPost && path == "/settings":

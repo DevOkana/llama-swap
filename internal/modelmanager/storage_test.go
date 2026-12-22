@@ -69,7 +69,7 @@ func TestModelManager_StorageInventoryIsReadOnlyAndListsAllLeftoverKinds(t *test
 	defer openUnused.Close()
 	cfgPath := filepath.Join(cfgDir, "config.yaml")
 	for i := 0; i < 12; i++ {
-		backup := cfgPath + ".bak-manager-old-" + strconv.Itoa(i)
+		backup := cfgPath + ".bak-manager-20260101-120000-" + strconv.Itoa(i)
 		if err := os.WriteFile(backup, []byte("old"), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -78,7 +78,7 @@ func TestModelManager_StorageInventoryIsReadOnlyAndListsAllLeftoverKinds(t *test
 			t.Fatal(err)
 		}
 	}
-	recent := cfgPath + ".bak-manager-recent"
+	recent := cfgPath + ".bak-manager-20260102-120000-123"
 	if err := os.WriteFile(recent, []byte("recent"), 0600); err != nil {
 		t.Fatal(err)
 	}

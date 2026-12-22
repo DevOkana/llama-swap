@@ -17,6 +17,7 @@ import {
 } from "./managerRouting";
 
 type Part = "models" | "router";
+export type ConfigBackup = { id: string; name: string; size: number; modifiedAt: string; latest: boolean };
 
 export class SettingsStore extends ManagerSession {
   response = $state.raw<SettingsResponse>();
@@ -41,6 +42,10 @@ export class SettingsStore extends ManagerSession {
   confirmingPart = $state<Part | "">("");
   placementRuntime = $state.raw<RoutingResponse["placementRuntime"]>(null);
   placementRuntimeError = $state("");
+  backups = $state<ConfigBackup[]>([]);
+  backupsLoading = $state(false);
+  backupsLoaded = $state(false);
+  backupsError = $state("");
   storageDevices = $state<StorageDevice[]>([]);
   storageItems = $state<StorageItem[]>([]);
   storageLoaded = $state(false);
@@ -101,6 +106,9 @@ export class SettingsStore extends ManagerSession {
     this.placementRuntimeError = "";
     this.confirming = false;
     this.confirmingPart = "";
+    this.backups = [];
+    this.backupsLoaded = false;
+    this.backupsError = "";
     this.storageDevices = [];
     this.storageItems = [];
     this.storageLoaded = false;
@@ -155,6 +163,35 @@ export class SettingsStore extends ManagerSession {
     }
     this.conflict = settingsConflict || routingConflict;
     void this.loadStorage();
+  }
+
+  async loadBackups() {
+    if (this.backupsLoading) return;
+    this.backupsLoading = true;
+    this.backupsError = "";
+    try {
+      const response = await this.api<{ backups: ConfigBackup[] }>("backups");
+      this.backups = response.backups ?? [];
+      this.backupsLoaded = true;
+    } catch (error) {
+      this.backupsError = t("backups.load_error");
+      if (error instanceof ManagerError && [401, 403].includes(error.status)) this.fail(error);
+    } finally { this.backupsLoading = false; }
+  }
+
+  async deleteBackups(ids: string[]) {
+    if (!ids.length || this.backupsLoading) return false;
+    this.backupsLoading = true;
+    this.backupsError = "";
+    try {
+      await this.api("backups", { ids });
+    } catch (error) {
+      this.backupsError = t("backups.delete_error");
+      if (error instanceof ManagerError && [401, 403].includes(error.status)) this.fail(error);
+      return false;
+    } finally { this.backupsLoading = false; }
+    await this.loadBackups();
+    return true;
   }
 
   async loadStorage() {

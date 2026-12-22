@@ -16,6 +16,7 @@
   import StartupFlags from "./StartupFlags.svelte";
   import Message from "./Message.svelte";
   import StoragePanel from "./StoragePanel.svelte";
+  import ConfigBackups from "./ConfigBackups.svelte";
 
   const m = new SettingsStore();
   provideManagerSession(m);
@@ -120,6 +121,7 @@
 {/if}
 </div>
 <StoragePanel {m} />
+{#if m.response}<ConfigBackups {m} />{/if}
 {#if m.response && m.draft}
   <section class="min-w-0 space-y-3 rounded-lg border p-4 text-sm" aria-label={t("settingscard.advanced_model_manager_settings")}>
     <h4 class="text-sm font-semibold text-muted-foreground">{t("settingscard.advanced")}</h4>

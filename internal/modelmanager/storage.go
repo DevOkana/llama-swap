@@ -315,20 +315,21 @@ func (m *Manager) storageItems(ctx context.Context, cfg config.Config, files []s
 		}
 	}
 
-	if m.configPath != "" {
-		backups, _ := filepath.Glob(m.configPath + ".bak-manager-*")
-		sort.Slice(backups, func(i, j int) bool {
-			a, _ := os.Stat(backups[i])
-			b, _ := os.Stat(backups[j])
-			return a != nil && b != nil && a.ModTime().After(b.ModTime())
-		})
-		for i, path := range backups {
-			file, err := storageFileAt(path)
-			if err != nil || i < 10 || time.Since(file.info.ModTime()) <= 7*24*time.Hour {
+	if root, base, err := m.openBackupRoot(); err == nil {
+		backups, _ := configBackups(root, base)
+		for i, backup := range backups {
+			if i < 10 || time.Since(backup.ModifiedAt) <= 7*24*time.Hour {
 				continue
 			}
+			path := filepath.Join(root.Name(), backup.Name)
+			info, err := root.Lstat(backup.Name)
+			if err != nil || !info.Mode().IsRegular() {
+				continue
+			}
+			file := storageFile{path: path, info: info, id: identityOf(path, info), dev: filesystemID(info, path)}
 			add(file, "config_backup", "", false)
 		}
+		root.Close()
 	}
 	for _, file := range files {
 		if managerTempFile(file) {
