@@ -52,6 +52,11 @@
   let visiblePolicies = $derived((status?.models ?? []).filter((model) => showAllPolicies || status?.instances.some((instance) => instance.model === model.model)));
   const waitTexts: Record<string, string> = {
     "compatible-saturated": "Waiting for a free slot on a running copy of the model.",
+    "replica-below-threshold": "Waiting for more queued requests to reach the replica threshold.",
+    "replica-insufficient-savings": "Waiting because the estimated time savings are too small to start a second copy.",
+    "replica-no-empty-gpu": "Waiting for an empty, eligible GPU for a second copy.",
+    "replica-queue-threshold": "The queue threshold permits a second copy.",
+    "replica-eta-savings": "Estimated time savings permit a second copy.",
     "compatible-committed": "Waiting for the selected model to finish loading.",
     "compatible-loading": "Waiting for the selected model to finish loading.",
     "external-pressure": "Waiting for GPU memory held by other processes.",

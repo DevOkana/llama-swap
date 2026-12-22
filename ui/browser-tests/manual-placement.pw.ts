@@ -216,3 +216,25 @@ test("Playground separates model policy and Auto, scopes overrides to one chat, 
   await expect(page.getByLabel("Target GPU").locator("option").nth(0)).toHaveText(`GPU 0 · ${gpuShort}`);
   await expect(page.getByLabel("Target GPU").locator("option").nth(0)).toHaveAttribute("title", gpus[0]);
 });
+
+test("pending replica requests show readable admission reasons", async ({ page }) => {
+  const reasons = [
+    ["replica-below-threshold", "Waiting for more queued requests to reach the replica threshold."],
+    ["replica-insufficient-savings", "Waiting because the estimated time savings are too small to start a second copy."],
+    ["replica-no-empty-gpu", "Waiting for an empty, eligible GPU for a second copy."],
+    ["replica-queue-threshold", "The queue threshold permits a second copy."],
+    ["replica-eta-savings", "Estimated time savings permit a second copy."],
+  ];
+  const state = fixture();
+  await page.route("**/api/performance", (route) => route.fulfill({ json: { enabled: false } }));
+  await mockStatus(page, () => ({
+    ...state,
+    requests: reasons.map(([reasonCode], index) => ({
+      ...state.requests[0], id: `replica-wait-${index}`, reasonCode, reason: reasonCode,
+    })),
+  }));
+  await page.goto("/browser-tests/manual-placement.html");
+  for (const [, explanation] of reasons) {
+    await expect(page.getByText(explanation)).toBeVisible();
+  }
+});

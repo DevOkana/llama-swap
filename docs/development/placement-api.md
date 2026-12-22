@@ -16,12 +16,28 @@ GPU selectors are stable configured UUIDs, never CUDA indices.
   availability; utilization can be `null` when unknown.
 - `instances`: model, physical instance ID, role (`primary`, `replica`, or
   `split`), state, active count, concurrency slots, GPU UUIDs and DRAINING.
+  A replica can also carry `reasonCode` identifying its admission policy.
 - `requests`: stable request ID, revision, model, optional User-Agent client,
   state, predicted/actual destination and decision reason; a pending request also
   carries `reasonCode`, the stable scheduler reason (for example
   `compatible-saturated`) that clients should match instead of the text.
 - `moves`: operator initiated reloads and their requested GPU sets, with state
   `pending`, `draining` or `loading`.
+
+Replica placement adds the following stable reason codes.
+
+| `reasonCode` | Meaning |
+| --- | --- |
+| `replica-below-threshold` | The waiting request count is below the configured queue threshold, and timing samples are unavailable. |
+| `replica-insufficient-savings` | The queue override does not apply and measured ETA savings do not exceed the configured minimum. |
+| `replica-no-empty-gpu` | No eligible empty GPU is available for the second copy. |
+| `replica-queue-threshold` | The waiting request count reached the configured threshold and permits a second copy. |
+| `replica-eta-savings` | Estimated ETA savings exceed the configured minimum and permit a second copy. |
+
+The first three codes describe pending requests. The last two identify the
+admission policy on the replica instance and may appear in pending placement
+decisions. Clients should retain the server-provided `reason` as a fallback
+for unrecognized request codes.
 
 This is a read-only snapshot and does not reserve capacity. Driver samples
 are estimates; a missing or stale sample blocks new placement on the affected
