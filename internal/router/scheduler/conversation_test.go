@@ -211,3 +211,42 @@ func TestConversation_ManualInstanceWins(t *testing.T) {
 		t.Fatalf("served by %s after moving to %s", got.model, other)
 	}
 }
+
+// A backend may keep more slots than it serves at once: the spare ones hold
+// contexts, so eight conversations fit in two copies serving two each.
+func TestConversation_SpareSlotsRememberMore(t *testing.T) {
+	r := newConversationRig(t)
+	for _, key := range []string{"m", ReplicaKey("m")} {
+		r.s.setVerifiedSlots(r.s.placement.residents[key], 4)
+		r.s.placement.residents[key].slots = nil
+	}
+	type place struct {
+		copy string
+		slot int
+	}
+	home, seen := map[uint64]place{}, map[place]bool{}
+	for turn := 0; turn < 3; turn++ {
+		for c := uint64(1); c <= 8; c++ {
+			grant := r.served(r.ask(c))
+			at := place{grant.model, grant.req.Slot}
+			if turn == 0 {
+				if at.slot == NoSlot || seen[at] {
+					t.Fatalf("conversation %d overwrote another at %+v", c, at)
+				}
+				seen[at], home[c] = true, at
+			} else if at != home[c] {
+				t.Fatalf("turn %d: conversation %d went to %+v, its context is at %+v", turn, c, at, home[c])
+			}
+			*r.now = r.now.Add(time.Second)
+			r.finish(grant)
+		}
+	}
+	for i, id := range []string{r.ask(11), r.ask(12), r.ask(13), r.ask(14)} {
+		if r.grant(id) == nil {
+			t.Fatalf("request %d should fit the serving limit", i)
+		}
+	}
+	if r.grant(r.ask(15)) != nil {
+		t.Fatal("spare slots must not raise how many requests are served at once")
+	}
+}
