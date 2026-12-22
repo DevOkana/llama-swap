@@ -113,22 +113,28 @@
     <div class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))]">
       {#each m.storageDevices as device (device.identity)}
         {@const total = Math.max(1, device.totalBytes)}
+        {@const segments = [
+          { label: t("storagepanel.in_use"), bytes: device.inUseBytes, color: "bg-primary" },
+          { label: t("storagepanel.unused_models"), bytes: device.unconfiguredBytes, color: "bg-sky-500" },
+          { label: t("storagepanel.leftovers"), bytes: device.leftoverBytes, color: "bg-amber-500" },
+          { label: t("storagepanel.other"), bytes: device.otherBytes, color: "bg-slate-400" },
+          { label: t("storagepanel.free"), bytes: device.freeBytes, color: "bg-emerald-500" },
+        ]}
         <article class="min-w-0 space-y-2 rounded-md border p-3">
           <div class="flex items-center gap-2 font-medium" title={device.identity}><HardDrive class="size-4 shrink-0" />{device.paths[0] ?? t("storagepanel.local_storage")}</div>
           {#if device.error}
             <p class="text-destructive">{device.error}</p>
           {:else}
             <div class="flex h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={t("storagepanel.disk_usage_for", { disk: device.paths[0] ?? device.identity })}>
-              <span class="bg-primary" style={`width:${device.inUseBytes / total * 100}%`}></span>
-              <span class="bg-sky-500" style={`width:${device.unconfiguredBytes / total * 100}%`}></span>
-              <span class="bg-amber-500" style={`width:${device.leftoverBytes / total * 100}%`}></span>
-              <span class="bg-slate-400" style={`width:${device.otherBytes / total * 100}%`}></span>
-              <span class="bg-emerald-500" style={`width:${device.freeBytes / total * 100}%`}></span>
+              {#each segments as segment (segment.color)}
+                <span class={segment.color} style={`width:${segment.bytes / total * 100}%`}></span>
+              {/each}
             </div>
             <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-              <span>{t("storagepanel.in_use")} {bytes(device.inUseBytes)}</span><span>{t("storagepanel.free")} {bytes(device.freeBytes)}</span>
-              <span>{t("storagepanel.unused_models")} {bytes(device.unconfiguredBytes)}</span><span>{t("storagepanel.leftovers")} {bytes(device.leftoverBytes)}</span>
-              <span>{t("storagepanel.other")} {bytes(device.otherBytes)}</span><span>{t("storagepanel.total")} {bytes(device.totalBytes)}</span>
+              {#each segments as segment (segment.color)}
+                <span class="flex items-baseline gap-1.5"><span class={`size-2 shrink-0 rounded-full ${segment.color}`} aria-hidden="true"></span><span class="tabular-nums">{segment.label} {bytes(segment.bytes)}</span></span>
+              {/each}
+              <span class="pl-3.5 tabular-nums">{t("storagepanel.total")} {bytes(device.totalBytes)}</span>
             </div>
             {#each device.paths.slice(1) as path}<p class="break-all text-xs text-muted-foreground">{path}</p>{/each}
           {/if}
