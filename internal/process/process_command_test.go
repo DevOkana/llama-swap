@@ -566,9 +566,7 @@ func TestProcessCommand_DisablePassthroughAuth(t *testing.T) {
 // which panics with http.ErrAbortHandler — the wrapped handlerFn must recover
 // and log the disconnect.
 //
-// Requests are issued through an httptest.NewServer wrapping the process so
-// the panic actually fires (httputil only panics on copy errors when the
-// request carries http.ServerContextKey, which a real server sets).
+// The request carries http.ServerContextKey so httputil panics on copy errors.
 //
 // see: https://github.com/golang/go/issues/23643
 func TestProcessCommand_ReverseProxyPanicIsRecovered(t *testing.T) {
@@ -617,25 +615,23 @@ func TestProcessCommand_ReverseProxyPanicIsRecovered(t *testing.T) {
 
 	_ = runAsync(t, p)
 
-	// Wrap p in an httptest server so requests get http.ServerContextKey
-	// automatically — that is what makes httputil.ReverseProxy raise the panic.
-	front := httptest.NewServer(p)
-	t.Cleanup(front.Close)
+	// Set ServerContextKey as net/http would, so the reverse proxy raises
+	// ErrAbortHandler on the incomplete body.
+	req := httptest.NewRequest(http.MethodGet, "/disconnect", nil)
+	req = req.WithContext(context.WithValue(req.Context(), http.ServerContextKey, &http.Server{}))
+	rec := newMarkerRecorder()
+	p.ServeHTTP(rec, req)
 
-	resp, err := http.Get(front.URL + "/disconnect")
-	if err == nil {
-		resp.Body.Close()
+	if rec.marked != http.StatusBadGateway {
+		t.Errorf("recorded status = %d, want 502", rec.marked)
 	}
-
-	const want = "recovered from upstream disconnection"
-	deadline := time.Now().Add(testReturnTimeout)
-	for time.Now().Before(deadline) {
-		if strings.Contains(logBuf.String(), want) {
-			return
-		}
-		time.Sleep(testLogPollInterval)
+	if wire := rec.ResponseWriter.(*httptest.ResponseRecorder).Code; wire != http.StatusOK {
+		t.Errorf("wire status = %d, want 200", wire)
 	}
-	t.Errorf("expected proxy log to contain %q; got:\n%s", want, logBuf.String())
+	const want = "upstream disconnected during response"
+	if !strings.Contains(logBuf.String(), want) {
+		t.Errorf("expected proxy log to contain %q; got:\n%s", want, logBuf.String())
+	}
 }
 
 // syncBuffer is a concurrent-safe bytes.Buffer for capturing logmon output.

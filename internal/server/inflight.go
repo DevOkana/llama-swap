@@ -374,6 +374,14 @@ func (w *inflightResponseWriter) MarkStatus(code int) {
 	}
 }
 
+func (w *inflightResponseWriter) MarkResponseAbort(status int, message string) {
+	if marker, ok := w.ResponseWriter.(swaputil.ResponseAbortMarker); ok {
+		marker.MarkResponseAbort(status, message)
+	} else {
+		w.MarkStatus(status)
+	}
+}
+
 // WroteHeader reports whether a response status reached the client.
 func (w *inflightResponseWriter) WroteHeader() bool { return w.wroteHeader }
 

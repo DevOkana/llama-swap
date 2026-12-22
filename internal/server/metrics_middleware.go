@@ -88,18 +88,25 @@ func CreateMetricsMiddleware(mm *metricsMonitor, cfg config.Config) chain.Middle
 			if websocket {
 				recorder.realtime = newRealtimeSession()
 			}
+			completed := false
+			defer func() {
+				if !completed && recorder.abortMessage == "" {
+					return
+				}
+				// A request abandoned before any response was written must not be
+				// filed as a successful (empty-body) metric. See #1029.
+				swaputil.MarkClientClosed(recorder, r)
+				if websocket && recorder.Status() == http.StatusSwitchingProtocols {
+					mm.recordRealtime(data.ModelID, task, r, recorder)
+					return
+				}
+				// A refused upgrade (model failed to start, upstream error) is an
+				// ordinary failed request.
+				mm.record(data.ModelID, task, r, recorder, cf, reqBody, reqHeaders)
+			}()
 			// For a websocket this returns when the session ends.
 			next.ServeHTTP(recorder, r)
-			// A request abandoned before any response was written must not be
-			// filed as a successful (empty-body) metric. See #1029.
-			swaputil.MarkClientClosed(recorder, r)
-			if websocket && recorder.Status() == http.StatusSwitchingProtocols {
-				mm.recordRealtime(data.ModelID, task, r, recorder)
-				return
-			}
-			// A refused upgrade (model failed to start, upstream error) is an
-			// ordinary failed request.
-			mm.record(data.ModelID, task, r, recorder, cf, reqBody, reqHeaders)
+			completed = true
 		})
 	}
 }

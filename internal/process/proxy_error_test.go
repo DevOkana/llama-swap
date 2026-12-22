@@ -163,4 +163,22 @@ func TestProcessCommand_ProxyErrorHandler(t *testing.T) {
 			t.Errorf("status = %d, want %d", rec.status, http.StatusOK)
 		}
 	})
+
+	t.Run("cancel before upstream headers after loading stream", func(t *testing.T) {
+		logger := logmon.NewWriter(io.Discard)
+		handler := newProxyErrorHandler("m", logger)
+		ctx, cancel := context.WithCancel(context.Background())
+		r := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil).
+			WithContext(swaputil.WithLoadingResponse(ctx))
+		rec := newMarkerRecorder()
+		rec.Write([]byte("data: {}\n\n"))
+		cancel()
+		handler(rec, r, context.Canceled)
+		if rec.status != swaputil.StatusClientClosedRequest {
+			t.Errorf("status = %d, want 499", rec.status)
+		}
+		if wire := rec.ResponseWriter.(*httptest.ResponseRecorder).Code; wire != http.StatusOK {
+			t.Errorf("wire status = %d, want 200", wire)
+		}
+	})
 }

@@ -1107,12 +1107,20 @@ func (b *baseRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	var resp scheduler.HandlerResp
 	select {
 	case resp = <-hr.Respond:
+		if lw != nil && resp.Err != nil && swaputil.ClientContext(req.Context()).Err() != nil {
+			finishLoading(nil)
+			swaputil.MarkResponseAbort(w, req)
+			return
+		}
 		// Pass the dispatch error in so it is framed into the stream before
 		// release fences the writer; a nil error just ends the stream.
 		finishLoading(resp.Err)
 	case <-req.Context().Done():
 		// The client is gone, so there is nobody to report to.
 		finishLoading(nil)
+		if lw != nil {
+			swaputil.MarkResponseAbort(w, req)
+		}
 		// Notify the scheduler so it can prune this request from its queue
 		// and swap waiters. Without this, a queued request whose client left
 		// would sit in the scheduler until drainQueue eventually starts a
@@ -1132,6 +1140,9 @@ func (b *baseRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	if resp.Err != nil {
 		reportError(resp.Err)
 		return
+	}
+	if lw != nil {
+		req = req.WithContext(swaputil.WithLoadingResponse(req.Context()))
 	}
 	resp.HandleFunc(w, req)
 }

@@ -55,7 +55,13 @@ func newProxyErrorHandler(id string, proxyLogger *logmon.Monitor) func(http.Resp
 		// UI, or shutdown) still has a client waiting, and must be answered —
 		// otherwise net/http finalizes it as an empty 200, telling the caller
 		// the request succeeded.
-		if swaputil.MarkClientClosed(w, r) || swaputil.ResponseStarted(w) {
+		if swaputil.MarkClientClosed(w, r) {
+			return
+		}
+		if swaputil.ResponseStarted(w) {
+			if swaputil.LoadingResponse(r.Context()) && r.Context().Err() != nil {
+				swaputil.MarkResponseAbort(w, r)
+			}
 			return
 		}
 		w.WriteHeader(http.StatusBadGateway)
@@ -608,7 +614,12 @@ func (p *ProcessCommand) doStart(startCtx context.Context, healthCheckTimeout ti
 		defer func() {
 			if rec := recover(); rec != nil {
 				if rec == http.ErrAbortHandler {
-					p.proxyLogger.Infof("<%s> recovered from upstream disconnection during streaming", p.id)
+					message, upstreamFailure := swaputil.MarkResponseAbort(w, r)
+					if !upstreamFailure {
+						p.proxyLogger.Debugf("<%s> %s", p.id, message)
+					} else {
+						p.proxyLogger.Warnf("<%s> %s", p.id, message)
+					}
 				} else {
 					p.proxyLogger.Warnf("<%s> recovered from panic: %v", p.id, rec)
 				}
