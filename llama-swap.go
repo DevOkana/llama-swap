@@ -522,7 +522,10 @@ func main() {
 
 		drainDeadline := time.Now().Add(shutdownTimeout)
 		drainCtx, cancelDrain := context.WithDeadline(context.Background(), drainDeadline)
-		drained := requestGate.beginDrain(drainCtx)
+		activeMu.RLock()
+		retiring := activeSrv
+		activeMu.RUnlock()
+		drained := requestGate.drainForReload(drainCtx, retiring.CloseStreams)
 		cancelDrain()
 		if !drained {
 			proxyLog.Warnf("in-flight requests did not drain within %v; stopping the old server", shutdownTimeout)

@@ -42,11 +42,26 @@ func (g *requestDrainGate) enter(ctx context.Context) (func(), error) {
 	}
 }
 
-func (g *requestDrainGate) beginDrain(ctx context.Context) bool {
+// hold makes new requests wait for endDrain without waiting for the active ones.
+func (g *requestDrainGate) hold() {
 	g.mu.Lock()
 	g.draining = true
 	g.signalLocked()
 	g.mu.Unlock()
+}
+
+// drainForReload waits for the old server's active requests to finish. Event
+// streams never finish on their own, so one open UI tab would otherwise block
+// every request until ctx expires. New requests are held first: a client that
+// reconnects its stream at once must reach the next server, not the old one.
+func (g *requestDrainGate) drainForReload(ctx context.Context, closeStreams func()) bool {
+	g.hold()
+	closeStreams()
+	return g.beginDrain(ctx)
+}
+
+func (g *requestDrainGate) beginDrain(ctx context.Context) bool {
+	g.hold()
 	for {
 		g.mu.Lock()
 		if g.active == 0 {
