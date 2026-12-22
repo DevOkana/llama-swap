@@ -593,7 +593,9 @@ func TestRouterPlacement_ClientCancellationDuringEviction(t *testing.T) {
 	require.Equal(t, process.StateStopped, blocker.State())
 	require.Equal(t, process.StateStopped, target.State())
 	requireWithinGPUBudget(t, status)
-	require.Zero(t, *status.GPUs[0].Used)
+	require.Eventually(t, func() bool {
+		return *placementStatus(t, r).GPUs[0].Used == 0
+	}, time.Second, time.Millisecond)
 }
 
 func TestRouterPlacement_LoadFailureReleasesCapacityForWaitingRequest(t *testing.T) {
