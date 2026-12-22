@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { t } from "$lib/i18n/index.svelte.js";
+  import { t, getLocale, setLocale, type Locale } from "$lib/i18n/index.svelte.js";
   import type { Component, ComponentType, SvelteComponent } from "svelte";
   import Router, { replace } from "svelte-spa-router";
   import { wrap } from "svelte-spa-router/wrap";
@@ -280,6 +280,15 @@
               </Select.Root>
             </div>
           {/if}
+          <select
+            aria-label={t("settings.language")}
+            class="bg-background text-foreground max-w-20 rounded border px-1 py-1 text-xs"
+            value={getLocale()}
+            onchange={(event) => setLocale(event.currentTarget.value as Locale)}
+          >
+            <option value="en">English</option>
+            <option value="es">Español</option>
+          </select>
           {#if $versionInfo.version !== "unknown"}
             <a
               href="#/settings"
