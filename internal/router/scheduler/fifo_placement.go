@@ -2781,6 +2781,10 @@ func (s *FIFO) reclaimStartingWaiter(physical, logical string) {
 	if s.inFlight[physical] >= s.instanceCapacity(logical, physical) {
 		return
 	}
+	// Same rule as the normal grant path: an eviction victim takes no new work.
+	if s.placementVictimizes(physical) {
+		return
+	}
 	// The inventory is read live: a GPU can go offline before the scheduler
 	// has handled the event that retires its instances.
 	gpus, ok := s.placement.gpuSnapshot()

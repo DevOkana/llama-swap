@@ -1018,3 +1018,19 @@ func TestProcessCommand_LateDetectionFromEarlierStartIsIgnored(t *testing.T) {
 		t.Fatalf("same-generation detection not stored: %+v", got)
 	}
 }
+
+func TestProcessCommand_LateDetectionAfterResetIsIgnored(t *testing.T) {
+	p := &ProcessCommand{}
+	p.storeDetected(&capcompat.Info{Generation: 1, Upstream: "old"})
+	// A new start with generation 2 resets the cache before its own detection.
+	p.detectedMinGen.Store(2)
+	p.detected.Store(nil)
+	p.storeDetected(&capcompat.Info{Generation: 1, Upstream: "late"})
+	if got := p.detected.Load(); got != nil {
+		t.Fatalf("late generation-1 detection stored after reset: %+v", got)
+	}
+	p.storeDetected(&capcompat.Info{Generation: 2, Upstream: "new"})
+	if got := p.detected.Load(); got == nil || got.Upstream != "new" {
+		t.Fatalf("detected = %+v, want the generation-2 result", got)
+	}
+}
