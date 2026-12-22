@@ -662,3 +662,80 @@ routing:
 		t.Fatal("config changed")
 	}
 }
+
+func TestEditPlacement_ReplicaSettings(t *testing.T) {
+	_, _, raw, _ := newPlacementEditManager(t)
+	cfg, err := config.LoadConfigFromReader(strings.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	changes := map[string]string{"placement.maxReplicas": "2", "placement.replicaQueueThreshold": "4", "placement.replicaTTLSeconds": "0", "placement.replicaMinSavingsSeconds": "5"}
+	out, err := editPlacement([]byte(raw), "a", cfg, changes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []string{"replicaQueueThreshold: 4", "replicaTTLSeconds: 0", "replicaMinSavingsSeconds: 5"} {
+		if !strings.Contains(string(out), value) {
+			t.Fatalf("missing %s: %s", value, out)
+		}
+	}
+	updated, err := config.LoadConfigFromReader(strings.NewReader(string(out)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err = editPlacement(out, "a", updated, map[string]string{"placement.singleMiB": "8100"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []string{"replicaQueueThreshold: 4", "replicaTTLSeconds: 0", "replicaMinSavingsSeconds: 5"} {
+		if !strings.Contains(string(out), value) {
+			t.Fatalf("lost %s: %s", value, out)
+		}
+	}
+}
+
+func TestEditPlacement_ReplicaSettingsPreviewApply(t *testing.T) {
+	m, path, raw, _ := newPlacementEditManager(t)
+	for _, field := range []string{"replicaQueueThreshold", "replicaTTLSeconds", "replicaMinSavingsSeconds"} {
+		for _, invalid := range []string{"-1", "1.5", "bad"} {
+			req := editRequest{ID: "a", Base: sha([]byte(raw)), Changes: map[string]string{"placement.maxReplicas": "2", "placement." + field: invalid}}
+			w, _ := previewEdit(t, m, req)
+			if w.Code != http.StatusBadRequest {
+				t.Fatalf("%s=%s: %d %s", field, invalid, w.Code, w.Body)
+			}
+		}
+	}
+	req := editRequest{ID: "a", Base: sha([]byte(raw)), Changes: map[string]string{"placement.maxReplicas": "2", "placement.replicaQueueThreshold": "4", "placement.replicaTTLSeconds": "0", "placement.replicaMinSavingsSeconds": "5"}}
+	w, req := previewEdit(t, m, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("preview: %d %s", w.Code, w.Body)
+	}
+	w = call(m, "POST", "/api/manager/edit/apply", "secret", req, nil)
+	if w.Code != http.StatusAccepted {
+		t.Fatalf("apply: %d %s", w.Code, w.Body)
+	}
+	waitEditTask(t, m, w)
+	form := editFormOf(t, m, "a")
+	for key, want := range req.Changes {
+		if form.Values[key] != want {
+			t.Fatalf("%s = %s want %s", key, form.Values[key], want)
+		}
+	}
+	saved, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req = editRequest{ID: "a", Base: sha(saved), Changes: map[string]string{"placement.replicaQueueThreshold": "auto"}}
+	w, req = previewEdit(t, m, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("automatic preview: %d %s", w.Code, w.Body)
+	}
+	w = call(m, "POST", "/api/manager/edit/apply", "secret", req, nil)
+	if w.Code != http.StatusAccepted {
+		t.Fatalf("automatic apply: %d %s", w.Code, w.Body)
+	}
+	waitEditTask(t, m, w)
+	if got := editFormOf(t, m, "a").Values["placement.replicaQueueThreshold"]; got != "auto" {
+		t.Fatalf("automatic = %s", got)
+	}
+}

@@ -1,4 +1,7 @@
+export type ReplicaSetting = { value?: number; source: "manual" | "measured" | "detected" | "pending" | "automatic" };
+
 export type EditForm = {
+  replicaSettings?: Record<string, ReplicaSetting>;
   id: string;
   base: string;
   values: Record<string, string>;
@@ -40,6 +43,9 @@ export const labels: Record<string, string> = {
 export const placement = {
   single: "placement.singleMiB",
   replicas: "placement.maxReplicas",
+  queue: "placement.replicaQueueThreshold",
+  replicaTTL: "placement.replicaTTLSeconds",
+  savings: "placement.replicaMinSavingsSeconds",
   protected: "placement.protected",
   policyMode: "placement.policy.mode",
   policyGpus: "placement.policy.gpus",
@@ -49,6 +55,9 @@ export const placement = {
 export const placementLabels: Record<string, string> = {
   [placement.single]: "Single-GPU memory (MiB)",
   [placement.replicas]: "Simultaneous copies",
+  [placement.queue]: "Waiting requests before a second copy",
+  [placement.replicaTTL]: "Unload the copy after idle (seconds)",
+  [placement.savings]: "Minimum saving (seconds)",
   [placement.protected]: "Eviction protection",
   [placement.policyMode]: "Default GPU policy",
   [placement.policyGpus]: "Policy GPU UUIDs (comma-separated)",
@@ -89,6 +98,7 @@ export function displayValue(key: string, value: string) {
   if (key === "unlisted") return value === "true" ? "Unlisted" : "Listed";
   if (key === "ttl" && value === "-1") return "Global timeout";
   if (key === "ttl" && value === "0") return "Never unload";
+  if (replicaFields.includes(key) && value === "auto") return "Automatic";
   if (key === placement.single) return value === "0" ? "Disabled" : mib(value);
   if (key === placement.replicas) return { "0": "Default (one copy)", "1": "One copy", "2": "Up to two copies" }[value] ?? value;
   if (key === placement.protected) return value === "true" ? "Protected" : "Not protected";
@@ -98,6 +108,14 @@ export function displayValue(key: string, value: string) {
   return value || (key === "projector" || key === "group" ? "None" : "Default");
 }
 
+export const replicaFields = [placement.queue, placement.replicaTTL, placement.savings] as readonly string[];
+
+export function replicaEffective(setting?: ReplicaSetting) {
+  if (setting?.source === "measured" && setting.value === undefined) return "Not worthwhile at current speeds";
+  return setting?.source !== "pending" && setting?.value !== undefined
+    ? `${setting.value} (${setting.source})` : "Pending measurement";
+}
+
 export function changedFields(original: Record<string, string>, draft: Record<string, string>) {
-  return Object.fromEntries(Object.entries(draft).filter(([key, value]) => value !== original[key]));
+  return Object.fromEntries(Object.entries(draft).filter(([key, value]) => value !== original[key] && (draft[placement.replicas] === "2" || !replicaFields.includes(key))));
 }

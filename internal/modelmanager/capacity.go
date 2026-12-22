@@ -34,27 +34,29 @@ const (
 )
 
 type modelCapacity struct {
-	SuggestedFlags     []string         `json:"suggestedFlags,omitempty"`
-	SuggestedVRAM      int64            `json:"suggestedVramMiB,omitempty"`
-	SuggestedRAM       int64            `json:"suggestedRamMiB,omitempty"`
-	LazyMiB            int64            `json:"lazyMiB,omitempty"`
-	ID                 string           `json:"id"`
-	Group              string           `json:"group"`
-	VRAMMiB            int64            `json:"vramMiB"`
-	RAMMiB             int64            `json:"ramMiB"`
-	Current            map[string]int64 `json:"current"`
-	EvictCost          int64            `json:"evictCost"`
-	CPUMiB             int64            `json:"cpuMiB"` // weights and KV cache the command leaves on the CPU
-	TTL                int              `json:"ttl"`    // as written in the file; -1 = globalTTL
-	Ctx                int              `json:"ctx"`
-	KVType             string           `json:"kvType"`
-	Note               string           `json:"note,omitempty"` // why it could not be estimated
-	Estimated          bool             `json:"estimated"`
-	ModelFiles         []string         `json:"files,omitempty"`
-	AssetBytes         int64            `json:"assetBytes,omitempty"`
-	PlacementSingleMiB int64            `json:"placementSingleMiB,omitempty"`
-	SuggestedSingleMiB int64            `json:"suggestedSingleMiB,omitempty"`
-	PlacementSplitMiB  map[string]int64 `json:"placementSplitMiB,omitempty"`
+	SuggestedFlags        []string         `json:"suggestedFlags,omitempty"`
+	SuggestedVRAM         int64            `json:"suggestedVramMiB,omitempty"`
+	SuggestedRAM          int64            `json:"suggestedRamMiB,omitempty"`
+	LazyMiB               int64            `json:"lazyMiB,omitempty"`
+	ID                    string           `json:"id"`
+	Group                 string           `json:"group"`
+	VRAMMiB               int64            `json:"vramMiB"`
+	RAMMiB                int64            `json:"ramMiB"`
+	Current               map[string]int64 `json:"current"`
+	EvictCost             int64            `json:"evictCost"`
+	CPUMiB                int64            `json:"cpuMiB"` // weights and KV cache the command leaves on the CPU
+	TTL                   int              `json:"ttl"`    // as written in the file; -1 = globalTTL
+	Ctx                   int              `json:"ctx"`
+	KVType                string           `json:"kvType"`
+	Note                  string           `json:"note,omitempty"` // why it could not be estimated
+	Estimated             bool             `json:"estimated"`
+	ModelFiles            []string         `json:"files,omitempty"`
+	AssetBytes            int64            `json:"assetBytes,omitempty"`
+	MaxReplicas           int              `json:"maxReplicas"`
+	ReplicaQueueThreshold *int             `json:"replicaQueueThreshold,omitempty"`
+	PlacementSingleMiB    int64            `json:"placementSingleMiB,omitempty"`
+	SuggestedSingleMiB    int64            `json:"suggestedSingleMiB,omitempty"`
+	PlacementSplitMiB     map[string]int64 `json:"placementSplitMiB,omitempty"`
 }
 
 // launchArgs reads what the estimate needs from a llama-server command.
@@ -157,6 +159,10 @@ func (m *Manager) capacities(cfg config.Config, raw []byte, suggest bool, vram, 
 	for id, mc := range cfg.Models {
 		c := modelCapacity{ID: id, Group: groupOf[id], Current: mc.Capacities, EvictCost: mc.EvictCost, TTL: -1}
 		if mc.Placement != nil {
+			c.MaxReplicas = mc.Placement.MaxReplicas
+			if mc.Placement.ReplicaQueueExplicitZero || mc.Placement.ReplicaQueueThreshold > 0 {
+				c.ReplicaQueueThreshold = &mc.Placement.ReplicaQueueThreshold
+			}
 			c.PlacementSingleMiB = mc.Placement.SingleMiB
 			c.PlacementSplitMiB = mc.Placement.SplitMiB
 		}

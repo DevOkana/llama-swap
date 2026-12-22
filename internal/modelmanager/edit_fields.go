@@ -39,7 +39,7 @@ func editTemplates(root *yaml.Node, mm config.ModelManagerConfig) map[string]str
 func newEditForm(id string, raw []byte, n *yaml.Node, cfg config.Config, groups map[string]groupSpec, templates map[string]string, listProjectors bool) editForm {
 	v := map[string]string{"ttl": "-1", "name": "", "description": "", "unlisted": "false", "concurrencyLimit": "0", "evictCost": "0"}
 	choices := map[string][]string{"unlisted": {"false", "true"}}
-	f := editForm{id, sha(raw), v, choices, nil}
+	f := editForm{ID: id, Base: sha(raw), Values: v, Choices: choices}
 	for k := range v {
 		if a := child(n, k); a != nil {
 			if a.Kind != yaml.ScalarNode || strings.Contains(a.Value, "${") {

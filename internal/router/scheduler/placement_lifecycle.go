@@ -276,8 +276,15 @@ func (s *FIFO) ttlDeadline(resident *placementResident) (time.Time, bool) {
 // residentTTL lets an explicitly configured replica timeout override the
 // model timeout. A zero replica timeout inherits the model's normal TTL.
 func (s *FIFO) residentTTL(model PlacementModel, resident *placementResident) time.Duration {
-	if resident != nil && resident.key == ReplicaKey(resident.logicalID) && model.ReplicaTTL > 0 {
-		return model.ReplicaTTL
+	if resident != nil && resident.key == ReplicaKey(resident.logicalID) {
+		if model.ReplicaTTLAuto {
+			if timing := s.placement.timings[resident.logicalID]; timing.loads > 0 && timing.load > 0 {
+				return timing.load
+			}
+		}
+		if model.ReplicaTTL > 0 {
+			return model.ReplicaTTL
+		}
 	}
 	return model.TTL
 }

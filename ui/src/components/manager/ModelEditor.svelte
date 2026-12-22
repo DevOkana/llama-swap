@@ -12,6 +12,8 @@
     hasPlacement,
     placement,
     placementGpus,
+    replicaFields,
+    replicaEffective,
     sections,
     type EditForm,
     type EditReview,
@@ -24,6 +26,7 @@
   const changes = $derived(changedFields(form.values, draft));
   const count = $derived(Object.keys(changes).length);
   let review = $state<EditReview>();
+  const replicaInvalid = $derived(draft[placement.replicas] === "2" && replicaFields.some(key => key in draft && draft[key] !== "auto" && !/^(0|[1-9][0-9]*)$/.test(draft[key])));
   let confirmDivergent = $state(false);
   function close() {
     if (!m.loading && (!count || confirm("Discard unsaved changes?"))) {
@@ -61,6 +64,9 @@
           <p>Memory estimate unavailable. Check hardware limits before loading.</p>
         {/if}
         {#if review.memory !== undefined}<p>Review any manual capacity reservations in Settings after saving.</p>{/if}
+        {#if placement.replicas in changes || replicaFields.some(key => key in changes)}
+          <p role="alert" class="rounded-md border border-amber-500 p-3">This change is applied once no model is loaded. Unload the running models to apply it now.</p>
+        {/if}
         <p class="text-muted-foreground">The task waits until no models are loaded and no requests are active, then backs up the configuration and reloads it. You can cancel while waiting.</p>
       {:else}
         {#if form.divergent?.length}
@@ -171,6 +177,16 @@
                 </label>
               {/if}
             </div>
+            {#if draft[placement.replicas] === "2"}
+              <p class="placement-hint">The second copy starts only on an empty GPU and never unloads other models.</p>
+              {#each [placement.queue, placement.replicaTTL] as key}
+                {@render replicaField(key)}
+              {/each}
+              <details>
+                <summary>Advanced</summary>
+                {@render replicaField(placement.savings)}
+              </details>
+            {/if}
             {#if placementGpus(form.values).length}
               <div class="grid min-w-0 gap-2">
                 <span class="placement-heading">Split memory per GPU</span>
@@ -200,12 +216,31 @@
         {:else}
           <Button variant="ghost" disabled={m.loading || !count} onclick={() => { draft = { ...form.values }; m.error = ""; }}>Reset</Button>
           <Button variant="outline" disabled={m.loading} onclick={close}>Cancel</Button>
-          <Button disabled={m.loading || !count || !!form.divergent?.length && !confirmDivergent} onclick={() => m.reviewEdit(changes, confirmDivergent, (r) => review = r)}>Review changes ({count})</Button>
+          <Button disabled={m.loading || !count || replicaInvalid || !!form.divergent?.length && !confirmDivergent} onclick={() => m.reviewEdit(changes, confirmDivergent, (r) => review = r)}>Review changes ({count})</Button>
         {/if}
       </div>
     </div>
   </Dialog.Content>
 </Dialog.Root>
+
+{#snippet replicaField(key: string)}
+  {#if key in form.values}
+    <label class="placement-row grid gap-1">
+      <span>{fieldLabel(key)}</span>
+      <select aria-label={fieldLabel(key) + " mode"} value={draft[key] === "auto" ? "auto" : "manual"} onchange={(e) => draft[key] = e.currentTarget.value === "auto" ? "auto" : ""}>
+        <option value="auto">Automatic</option>
+        <option value="manual">Manual</option>
+      </select>
+      {#if draft[key] === "auto"}
+        <span class="placement-hint">{key === placement.savings ? "Any positive measured saving (load time included)" : form.values[key] === "auto" ? replicaEffective(form.replicaSettings?.[key]) : "Pending measurement" }{#if key === placement.replicaTTL && form.replicaSettings?.[key]?.source !== "measured"} · Inherits model idle timeout until measured{/if}</span>
+        {#if key === placement.queue}<span class="placement-hint">Uses measured ETA savings when available; detected primary slots are used while timing samples are pending.</span>{/if}
+      {:else}
+        <Input aria-label={fieldLabel(key)} class="placement-input" type="text" inputmode="numeric" bind:value={draft[key]} />
+        <span class="placement-hint">Manual{key === placement.queue ? " · 0 uses estimated savings" : key === placement.replicaTTL ? " · 0 inherits model idle timeout" : ""}</span>
+      {/if}
+    </label>
+  {/if}
+{/snippet}
 
 <style>
   .placement {

@@ -98,11 +98,17 @@ type ManualPlacementStatus struct {
 	Moves     []ManualMoveStatus     `json:"moves"`
 }
 
+type ReplicaSettingStatus struct {
+	Value  *float64 `json:"value,omitempty"`
+	Source string   `json:"source"`
+}
+
 type ManualModelStatus struct {
-	Model     string   `json:"model"`
-	Mode      string   `json:"mode"`
-	GPUs      []string `json:"gpus"`
-	SplitGPUs []string `json:"splitGPUs"`
+	ReplicaSettings map[string]ReplicaSettingStatus `json:"replicaSettings,omitempty"`
+	Model           string                          `json:"model"`
+	Mode            string                          `json:"mode"`
+	GPUs            []string                        `json:"gpus"`
+	SplitGPUs       []string                        `json:"splitGPUs"`
 }
 
 type ManualMoveStatus struct {
@@ -212,7 +218,29 @@ func (s *FIFO) PlacementStatus() (ManualPlacementStatus, error) {
 			}
 		}
 		policyGPUs := append([]string{}, model.Policy.GPUs...)
-		out.Models = append(out.Models, ManualModelStatus{Model: modelID, Mode: mode, GPUs: policyGPUs, SplitGPUs: splitGPUs})
+		settings := map[string]ReplicaSettingStatus{}
+		if model.MaxReplicas == 2 {
+			setting := func(value float64, source string) ReplicaSettingStatus {
+				return ReplicaSettingStatus{Value: &value, Source: source}
+			}
+			queue := setting(float64(model.ReplicaQueueThreshold), "manual")
+			if model.ReplicaQueueAuto {
+				queue = s.automaticReplicaThreshold(modelID)
+			}
+			ttl := setting(model.ReplicaTTL.Seconds(), "manual")
+			if model.ReplicaTTLAuto {
+				ttl = setting(model.TTL.Seconds(), "pending")
+				if timing := s.placement.timings[modelID]; timing.loads > 0 && timing.load > 0 {
+					ttl = setting(timing.load.Seconds(), "measured")
+				}
+			}
+			savings := setting(model.ReplicaMinSavings.Seconds(), "manual")
+			if model.ReplicaMinSavings == 0 && !model.ReplicaSavingsExplicitZero {
+				savings = setting(0, "automatic")
+			}
+			settings = map[string]ReplicaSettingStatus{"placement.replicaQueueThreshold": queue, "placement.replicaTTLSeconds": ttl, "placement.replicaMinSavingsSeconds": savings}
+		}
+		out.Models = append(out.Models, ManualModelStatus{ReplicaSettings: settings, Model: modelID, Mode: mode, GPUs: policyGPUs, SplitGPUs: splitGPUs})
 	}
 	for _, req := range s.placement.manualRequests {
 		if req.State == "pending" && req.Destination == "" {

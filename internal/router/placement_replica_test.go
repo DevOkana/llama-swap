@@ -155,7 +155,7 @@ func TestRouterPlacement_ReplicaEndToEnd(t *testing.T) {
 	f := newFakeLlamaServer(t)
 	launches := filepath.Join(t.TempDir(), "launches.txt")
 	model := config.ModelConfig{
-		Placement:        &config.ModelPlacement{SingleMiB: 8000, MaxReplicas: 2, ReplicaQueueThreshold: 1},
+		Placement:        &config.ModelPlacement{SingleMiB: 8000, MaxReplicas: 2, ReplicaQueueThreshold: 1, ReplicaTTLExplicitZero: true},
 		ConcurrencyLimit: 1,
 		Aliases:          []string{"m-alias"},
 	}

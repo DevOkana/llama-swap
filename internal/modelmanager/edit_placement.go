@@ -10,9 +10,11 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/mostlygeek/llama-swap/internal/config"
 	"gopkg.in/yaml.v3"
@@ -32,7 +34,10 @@ func samePlacement(a, b *config.ModelPlacement) bool {
 		return a == b
 	}
 	return a.SingleMiB == b.SingleMiB && a.MaxReplicas == b.MaxReplicas &&
-		a.Protected == b.Protected && maps.Equal(a.SplitMiB, b.SplitMiB) && sameManualPolicy(a.Policy, b.Policy)
+		a.ReplicaQueueThreshold == b.ReplicaQueueThreshold && a.ReplicaTTLSeconds == b.ReplicaTTLSeconds &&
+		a.ReplicaMinSavingsSeconds == b.ReplicaMinSavingsSeconds && a.ReplicaQueueExplicitZero == b.ReplicaQueueExplicitZero &&
+		a.ReplicaTTLExplicitZero == b.ReplicaTTLExplicitZero && a.ReplicaSavingsExplicitZero == b.ReplicaSavingsExplicitZero &&
+		a.MaxContextTokens == b.MaxContextTokens && a.Protected == b.Protected && maps.Equal(a.SplitMiB, b.SplitMiB) && sameManualPolicy(a.Policy, b.Policy)
 }
 
 func sameManualPolicy(a, b *config.ManualPlacementPolicy) bool {
@@ -83,6 +88,21 @@ func addPlacementFields(f *editForm, id string, n *yaml.Node, cfg config.Config)
 	}
 	f.Values[placementPrefix+"singleMiB"] = strconv.FormatInt(p.SingleMiB, 10)
 	f.Values[placementPrefix+"maxReplicas"] = strconv.Itoa(p.MaxReplicas)
+	for _, setting := range []struct {
+		name   string
+		value  int
+		manual bool
+	}{
+		{"replicaQueueThreshold", p.ReplicaQueueThreshold, p.ReplicaQueueExplicitZero},
+		{"replicaTTLSeconds", p.ReplicaTTLSeconds, p.ReplicaTTLExplicitZero},
+		{"replicaMinSavingsSeconds", p.ReplicaMinSavingsSeconds, p.ReplicaSavingsExplicitZero},
+	} {
+		value := "auto"
+		if setting.manual || setting.value != 0 {
+			value = strconv.Itoa(setting.value)
+		}
+		f.Values[placementPrefix+setting.name] = value
+	}
 	f.Values[placementPrefix+"protected"] = strconv.FormatBool(p.Protected)
 	policyMode := "auto"
 	var policyGPUs []string
@@ -141,6 +161,16 @@ func placementChange(cfg config.Config, key, value string) error {
 	case rest == "maxReplicas":
 		if !slices.Contains([]string{"0", "1", "2"}, value) {
 			return errors.New("placement.maxReplicas must be 0, 1 or 2")
+		}
+	case rest == "replicaQueueThreshold" || rest == "replicaTTLSeconds" || rest == "replicaMinSavingsSeconds":
+		if value != "auto" {
+			n, ok := placementAmount(value)
+			if !ok || int64(int(n)) != n {
+				return fmt.Errorf("%s must be auto or a nonnegative whole number", key)
+			}
+			if rest != "replicaQueueThreshold" && n > math.MaxInt64/int64(time.Second) {
+				return fmt.Errorf("%s exceeds the maximum representable duration", key)
+			}
 		}
 	case rest == "protected":
 		if value != "false" && value != "true" {
@@ -247,6 +277,19 @@ func editPlacement(raw []byte, id string, cfg config.Config, changes map[string]
 			continue
 		}
 		set(field.key, field.tag, value)
+	}
+	for _, name := range []string{"replicaTTLSeconds", "replicaMinSavingsSeconds", "replicaQueueThreshold"} {
+		if value, changed := changes[placementPrefix+name]; changed {
+			replicas := child(node, "maxReplicas")
+			if replicas == nil || replicas.Value != "2" {
+				return nil, fmt.Errorf("placement.%s requires placement.maxReplicas: 2", name)
+			}
+			if value == "auto" {
+				drop(node, name)
+			} else {
+				set(name, "!!int", value)
+			}
+		}
 	}
 	if replicas, changed := changes[placementPrefix+"maxReplicas"]; changed && replicas != "2" {
 		for _, name := range []string{"replicaTTLSeconds", "replicaMinSavingsSeconds", "replicaQueueThreshold"} {

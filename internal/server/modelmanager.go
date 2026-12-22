@@ -94,5 +94,5 @@ func (s *Server) ModelManagerPlacementStatus() (map[string]any, bool) {
 	if err != nil {
 		return nil, false
 	}
-	return map[string]any{"gpus": status.GPUs, "instances": status.Instances}, true
+	return map[string]any{"gpus": status.GPUs, "instances": status.Instances, "models": status.Models}, true
 }

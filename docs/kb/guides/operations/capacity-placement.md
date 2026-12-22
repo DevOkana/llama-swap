@@ -44,10 +44,17 @@ available, it waits by default. A positive `replicaQueueThreshold` permits
 a copy as soon as that many requests are waiting for the logical model,
 including aliases and `setParamsByID` names. Active and cancelled requests
 are excluded. Below the threshold the measured ETA policy applies. Zero
-disables the queue override.
+disables the queue override. An omitted or `auto` threshold now uses measured ETA savings alone once load and service timings are available.
+Before both timings are measured, detected primary slots from `/props` serve
+as the queue threshold. If neither source is available, the copy waits.
+The editor shows the smallest waiting queue that would permit a copy with a
+full primary, or indicates that a copy is not worthwhile at current speeds. Automatic minimum saving accepts any
+positive measured saving, including load time in the ETA.
 Service durations are measured per completed inference request. The model's
 `ttl` controls idle unloading for both primary and replica instances unless a
-positive `replicaTTLSeconds` overrides the replica. An omitted model `ttl`
+positive `replicaTTLSeconds` overrides the replica. An omitted or `auto`
+replica TTL uses the measured model load duration, falling back to model TTL
+until measured. Explicit zero continues to inherit model TTL. An omitted model `ttl`
 inherits `globalTTL`; `unloadTimeout` sets the graceful stop limit and defaults
 to the global `unloadTimeout`.
 

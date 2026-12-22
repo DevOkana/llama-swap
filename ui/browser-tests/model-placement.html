@@ -19,17 +19,22 @@
         ? {
             id: "legacy-model",
             base: "sha",
+            replicaSettings: { "placement.replicaQueueThreshold": {value: 4, source: "detected"} },
             values: { name: "Legacy model", ttl: "-1", unlisted: "false" },
             choices: { unlisted: ["false", "true"] },
           }
         : {
             id: "placement-model",
             base: "sha",
+            replicaSettings: { "placement.replicaQueueThreshold": {value: 4, source: "detected"} },
             values: {
               name: "Placement model",
               ttl: "-1",
               "placement.singleMiB": "12000",
               "placement.maxReplicas": "0",
+              "placement.replicaQueueThreshold": "auto",
+              "placement.replicaTTLSeconds": "auto",
+              "placement.replicaMinSavingsSeconds": "auto",
               "placement.protected": "false",
               "placement.policy.mode": "auto",
               "placement.policy.gpus": "",
