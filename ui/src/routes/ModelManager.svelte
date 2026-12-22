@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "$lib/i18n/index.svelte.js";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
+  import { querystring, replace } from "svelte-spa-router";
   import { KeyRound, Lock, RefreshCw } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
@@ -17,6 +18,19 @@
 
   const m = provideManager(new ManagerStore());
   onMount(() => m.mount());
+
+  let linked = $state("");
+  // "#/manager?edit=<model>" opens that model's settings once signed in.
+  $effect(() => {
+    const id = new URLSearchParams($querystring).get("edit");
+    if (!id || !m.status || m.loading) return;
+    untrack(() => {
+      m.tab = "registered";
+      linked = id;
+      void replace("/manager");
+      void m.edit(id);
+    });
+  });
 </script>
 
 <div class="space-y-4 p-2 pt-6 text-sm tabular-nums">
@@ -62,4 +76,4 @@
   {/if}
 </div>
 {#if m.login}<LoginDialog />{/if}
-{#if m.editor}{#key m.editor}<ModelEditor form={m.editor} />{/key}{/if}
+{#if m.editor}{#key m.editor}<ModelEditor form={m.editor} startAtCopies={linked === m.editor.id} />{/key}{/if}

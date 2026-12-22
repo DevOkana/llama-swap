@@ -4,6 +4,9 @@
   import { onMount } from "svelte";
   import { fetchPerformance } from "../stores/api";
   import { Button } from "$lib/components/ui/button";
+  import * as Card from "$lib/components/ui/card/index.js";
+  import Tag from "./Tag.svelte";
+  import { ChevronDown, CircuitBoard, Copy } from "@lucide/svelte";
   import {
     applyPlacementMove,
     cancelPlacementMove,
@@ -48,10 +51,41 @@
     const index = status?.gpus.findIndex((gpu) => gpu.uuid === uuid) ?? -1;
     return index < 0 ? shortGPU(uuid) : `GPU ${index} · ${shortGPU(uuid)}`;
   };
+  const gpuName = (uuid: string) => {
+    const index = status?.gpus.findIndex((gpu) => gpu.uuid === uuid) ?? -1;
+    return index < 0 ? shortGPU(uuid) : `GPU ${index}`;
+  };
   const instanceState = (instance: { draining: boolean; state: string; active: number }) =>
     instance.draining ? t("manualplacementpanel.draining") : instance.state === "loading" ? t("manualplacementpanel.loading") : instance.active > 0 ? t("manualplacementpanel.active_alt") : stateLabel(instance.state).toUpperCase();
   let activeRequests = $derived(status?.requests.filter((request) => request.state === "active" || request.state === "pending") ?? []);
-  let visiblePolicies = $derived((status?.models ?? []).filter((model) => showAllPolicies || status?.instances.some((instance) => instance.model === model.model)));
+  const hasCopies = (model: ManualModelPlacement) => model.replicaSettings?.["placement.replicaQueueThreshold"] !== undefined;
+  let visiblePolicies = $derived((status?.models ?? []).filter((model) => showAllPolicies || hasCopies(model) || status?.instances.some((instance) => instance.model === model.model)));
+  let policiesOpen = $state(true);
+  let pendingCount = $derived(activeRequests.filter((request) => request.state === "pending").length);
+  // One line per model and reason: ten requests waiting for the same thing are one fact.
+  let waitingGroups = $derived.by(() => {
+    const groups = new Map<string, { model: string; text: string; count: number }>();
+    for (const request of activeRequests) {
+      if (request.state !== "pending") continue;
+      const text = requestExplanation(request);
+      const key = `${request.model}\n${text}`;
+      const group = groups.get(key);
+      if (group) group.count++;
+      else groups.set(key, { model: request.model, text, count: 1 });
+    }
+    return [...groups.values()];
+  });
+  const usedPercent = (gpu: { usedBytes: number | null; capacityBytes: number | null }) =>
+    gpu.usedBytes == null || !gpu.capacityBytes ? 0 : Math.min(100, (100 * gpu.usedBytes) / gpu.capacityBytes);
+  function copyLabel(model: ManualModelPlacement): string {
+    const setting = model.replicaSettings?.["placement.replicaQueueThreshold"];
+    if (!setting) return t("manualplacementpanel.copy_off");
+    if (setting.source === "manual") {
+      return setting.value ? t("manualplacementpanel.copy_from_waiting", { count: setting.value }) : t("manualplacementpanel.copy_by_savings");
+    }
+    if (setting.value !== undefined) return t("manualplacementpanel.copy_auto_from_waiting", { count: setting.value });
+    return setting.source === "measured" ? t("manualplacementpanel.copy_auto_not_worthwhile") : t("manualplacementpanel.copy_auto_pending");
+  }
   const waitTexts: Record<string, string> = $derived({
     "compatible-saturated": t("manualplacementpanel.waiting_for_a_free_slot_on_a_running_copy_of_the_model"),
     "replica-below-threshold": t("manualplacementpanel.waiting_for_more_queued_requests_to_reach_the_replica_threshold"),
@@ -262,8 +296,8 @@
           <div class="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
             {#each status.gpus as gpu (gpu.uuid)}
               {@const residents = status.instances.filter((instance) => instance.gpus.includes(gpu.uuid))}
-              <article class="min-w-0 rounded-lg border p-4">
-                <h4 class="truncate font-medium" title={gpu.uuid}>{gpuLabel(gpu.uuid)}</h4>
+              <Card.Root class="min-w-0 gap-0 p-4">
+                <h4 class="truncate pb-0 text-sm font-medium" title={gpu.uuid}>{gpuLabel(gpu.uuid)}</h4>
                 <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
                   <dt class="text-muted-foreground">{t("manualplacementpanel.vram_capacity")}</dt><dd>{gib(gpu.capacityBytes)}</dd>
                   <dt class="text-muted-foreground">{t("manualplacementpanel.used")}</dt><dd>{gib(gpu.usedBytes)}</dd>
@@ -274,7 +308,7 @@
                   <dd>{gpu.loadPercent == null ? t("manualplacementpanel.unknown") : `${gpu.loadPercent.toFixed(1)}% · ${gpu.fresh ? t("manualplacementpanel.fresh") : t("manualplacementpanel.stale")}`}</dd>
                 </dl>
                 {#if gpu.unavailableReason}<p role="status" class="mt-2 text-sm text-destructive">{t("manualplacementpanel.gpu_unavailable")} {gpu.unavailableReason}{t("manualplacementpanel.new_loads_are_blocked")}</p>{/if}
-                <h5 class="mt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("manualplacementpanel.resident_instances")}</h5>
+                <h5 class="mt-4 pb-0 text-xs font-medium text-muted-foreground">{t("manualplacementpanel.resident_instances")}</h5>
                 {#if residents.length === 0}<p class="mt-1 text-sm text-muted-foreground">{t("manualplacementpanel.none")}</p>{:else}
                   <ul class="mt-1 space-y-1 text-sm">
                     {#each residents as instance (`${instance.model}:${instance.id}`)}
@@ -282,53 +316,104 @@
                     {/each}
                   </ul>
                 {/if}
-              </article>
+              </Card.Root>
             {/each}
           </div>
         {/if}
       </section>
     {:else}
-      <section class="space-y-4" aria-labelledby="placement-controls-title">
-        <div><h3 id="placement-controls-title" class="text-lg font-semibold">{t("manualplacementpanel.manual_gpu_placement")}</h3><p class="text-sm text-muted-foreground">{t("manualplacementpanel.policy_changes_take_effect_at_runtime_to_keep_them_after_restart_save_")}</p></div>
+      <section class="flex flex-col gap-3 sm:gap-4" aria-label={t("manualplacementpanel.manual_gpu_placement")}>
+        <Card.Root class="shrink-0 gap-0 overflow-hidden py-0">
+          <Card.Header class="shrink-0 border-b px-3 py-2.5 sm:px-4">
+            <div class="flex items-center gap-2">
+              <CircuitBoard class="size-4 shrink-0" aria-hidden="true" />
+              <Card.Title class="text-sm">{t("manualplacementpanel.graphics_cards")}</Card.Title>
+              <span class="text-muted-foreground text-xs">{status.gpus.length}</span>
+              {#if pendingCount}<Tag class="bg-warning/15 text-foreground ml-auto">{t("manualplacementpanel.waiting_count", { count: pendingCount })}</Tag>{/if}
+            </div>
+          </Card.Header>
+          <Card.Content class="p-0">
+            {#if status.gpus.length === 0}
+              <p class="text-muted-foreground px-3 py-6 text-center text-sm sm:px-4">{t("manualplacementpanel.no_gpu_devices_reported")}</p>
+            {:else}
+              <div class="bg-border grid gap-px sm:grid-cols-2" role="group" aria-label={t("manualplacementpanel.gpu_model_status")}>
+                {#each status.gpus as gpu, index (gpu.uuid)}
+                  {@const residents = status.instances.filter((instance) => instance.gpus.includes(gpu.uuid))}
+                  {@const readout = gpuReadouts[gpu.uuid]}
+                  <article class="bg-card min-w-0 space-y-3 p-3 text-sm sm:p-4">
+                    <div class="space-y-1.5">
+                      <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+                        <h4 class="pb-0 text-sm font-medium" title={gpu.uuid}>GPU {index}{#if readout}<span class="text-muted-foreground font-normal"> {readout.name}{#if readout.temperature !== undefined}, {readout.temperature.toFixed(0)} °C{/if}</span>{/if}</h4>
+                        <span class="text-muted-foreground text-xs tabular-nums">{gpu.usedBytes != null ? gib(gpu.usedBytes) : t("manualplacementpanel.usage_unavailable")}{gpu.capacityBytes != null ? t("manualplacementpanel.of_capacity", { total: gib(gpu.capacityBytes) }) : ""}{gpu.externalBytes ? t("manualplacementpanel.by_other_processes", { used: gib(gpu.externalBytes) }) : ""}</span>
+                      </div>
+                      <div class="bg-muted h-1.5 overflow-hidden rounded-full" aria-hidden="true"><div class="bg-foreground/60 h-full transition-[width] duration-500 motion-reduce:transition-none" style:width="{usedPercent(gpu)}%"></div></div>
+                      {#if gpu.unavailableReason}<p role="status" class="text-destructive text-xs">{t("manualplacementpanel.gpu_unavailable")} {gpu.unavailableReason}{t("manualplacementpanel.new_loads_are_blocked")}</p>{/if}
+                    </div>
+                    {#if residents.length}
+                      <ul class="space-y-2.5">
+                        {#each residents as instance (`${instance.model}:${instance.id}`)}
+                          <li class="space-y-1.5">
+                            <div class="flex items-start gap-2">
+                              <a class="min-w-0 flex-1 font-medium break-all hover:underline" href={"#/models/" + encodeURIComponent(instance.model)}>{instance.model}</a>
+                              {#if instance.role === "replica"}<Tag class="bg-primary/15 text-foreground shrink-0">{t("manualplacementpanel.second_copy")}</Tag>{/if}
+                            </div>
+                            <div class="flex items-center gap-2">
+                              {#if instance.slots > 0 && instance.slots <= 16}
+                                <span class="flex flex-1 gap-1" aria-hidden="true">
+                                  {#each { length: instance.slots } as _, slot}
+                                    <span class={`h-2 max-w-16 flex-1 rounded-sm ${instance.state === "loading" ? "bg-warning/50 animate-pulse motion-reduce:animate-none" : slot < instance.active ? "bg-primary" : "bg-muted"}`}></span>
+                                  {/each}
+                                </span>
+                              {/if}
+                              <span class="text-muted-foreground ml-auto text-xs tabular-nums">
+                                {#if instance.draining}{t("manualplacementpanel.state_draining")}{:else if instance.state === "loading"}{t("manualplacementpanel.loading_state")}{:else}{t("manualplacementpanel.slots_in_use", { active: instance.active, slots: instance.slots })}{/if}
+                              </span>
+                            </div>
+                          </li>
+                        {/each}
+                      </ul>
+                    {:else}
+                      <p class="text-muted-foreground">{t("manualplacementpanel.free_card")}</p>
+                    {/if}
+                  </article>
+                {/each}
+              </div>
+              {#if waitingGroups.length}
+                <section class="border-t px-3 py-2.5 sm:px-4" aria-label={t("manualplacementpanel.gpu_request_queue")}>
+                  <ul class="space-y-1.5 text-sm">
+                    {#each waitingGroups as group (`${group.model}:${group.text}`)}
+                      <li class="flex items-baseline gap-3">
+                        <span class="w-6 shrink-0 text-right font-medium tabular-nums">{group.count}</span>
+                        <span class="min-w-0"><span class="font-medium break-all">{group.model}</span> <span class="text-muted-foreground">{group.text}</span></span>
+                      </li>
+                    {/each}
+                  </ul>
+                </section>
+              {/if}
+            {/if}
+          </Card.Content>
+        </Card.Root>
 
-        {#if view === "models" && status.gpus.length}
-          <section aria-label={t("manualplacementpanel.gpu_model_status")} class="grid gap-2 sm:grid-cols-2">
-            {#each status.gpus as gpu, index (gpu.uuid)}
-              {@const residents = status.instances.filter((instance) => instance.gpus.includes(gpu.uuid))}
-              {@const readout = gpuReadouts[gpu.uuid]}
-              <article class="rounded-lg border p-3 text-sm">
-                <h4 class="font-semibold" title={gpu.uuid}>GPU {index}{#if readout} · {readout.name}{#if readout.temperature !== undefined} · {readout.temperature.toFixed(0)} °C{/if}{/if}</h4>
-                <p class="text-muted-foreground">{gpu.usedBytes != null ? gib(gpu.usedBytes) : t("manualplacementpanel.usage_unavailable")} {t("manualplacementpanel.used_2")}{gpu.capacityBytes != null ? t("manualplacementpanel.of_capacity", { total: gib(gpu.capacityBytes) }) : ""}{gpu.externalBytes ? t("manualplacementpanel.by_other_processes", { used: gib(gpu.externalBytes) }) : ""}</p>
-                {#if residents.length}
-                  <ul class="mt-1 space-y-1">{#each residents as instance (`${instance.model}:${instance.id}`)}<li class="break-all">{instance.model} · {instance.active > 0 ? t("manualplacementpanel.working") : instance.state === "loading" ? t("manualplacementpanel.loading_state") : t("manualplacementpanel.idle")} · {instance.active} {t("manualplacementpanel.active")}</li>{/each}</ul>
-                {:else}<p class="text-muted-foreground">{t("manualplacementpanel.no_model_resident")}</p>{/if}
-              </article>
-            {/each}
-          </section>
-          {#if activeRequests.some((request) => request.state === "pending")}
-            <section aria-label={t("manualplacementpanel.gpu_request_queue")} class="rounded-lg border p-3 text-sm">
-              <h4 class="font-semibold">{t("manualplacementpanel.waiting_requests")}</h4>
-              <ul class="mt-1 space-y-1">{#each activeRequests.filter((request) => request.state === "pending") as request (request.id)}<li><span class="font-medium">{request.model}</span>: {requestExplanation(request)}</li>{/each}</ul>
-            </section>
-          {/if}
-        {/if}
-
-        <details open class="rounded-lg border">
-          <summary class="cursor-pointer px-4 py-3 font-semibold">{t("manualplacementpanel.model_policies")}{status.models.length})</summary>
-          {#if view === "models" && status.models.some((model) => !status?.instances.some((instance) => instance.model === model.model))}
-            <label class="mx-4 mb-2 flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={showAllPolicies} />{t("manualplacementpanel.show_models_without_a_resident_instance")}</label>
-          {/if}
+        <Card.Root class="shrink-0 gap-0 overflow-hidden py-0">
+          <Card.Header class="shrink-0 border-b px-3 py-2.5 sm:px-4">
+            <button type="button" class="flex w-full cursor-pointer items-center gap-2" onclick={() => policiesOpen = !policiesOpen} aria-expanded={policiesOpen}>
+              <Card.Title class="text-sm">{t("manualplacementpanel.distribution_by_model")}</Card.Title>
+              <span class="text-muted-foreground text-xs">{status.models.length}</span>
+              <ChevronDown class={`text-muted-foreground ml-auto size-4 shrink-0 transition-transform ${policiesOpen ? "" : "-rotate-90"}`} aria-hidden="true" />
+            </button>
+          </Card.Header>
+          {#if policiesOpen}<Card.Content class="p-0">
           {#if status.models.length === 0}
-            <p class="px-4 pb-4 text-sm text-muted-foreground">{t("manualplacementpanel.no_configured_local_models_are_available_for_placement_control")}</p>
+            <p class="text-muted-foreground px-3 py-6 text-center text-sm sm:px-4">{t("manualplacementpanel.no_configured_local_models_are_available_for_placement_control")}</p>
           {:else}
             <div role="table" aria-label={t("manualplacementpanel.model_placement_policies")} class="divide-y">
-              <div role="row" class="hidden grid-cols-[minmax(8rem,1fr)_minmax(12rem,1.3fr)_minmax(12rem,1.3fr)_auto] gap-3 bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground sm:grid">
-                <div role="columnheader">{t("manualplacementpanel.model")}</div><div role="columnheader">{t("manualplacementpanel.desired_policy")}</div><div role="columnheader">{t("manualplacementpanel.effective_placement")}</div><div role="columnheader">{t("manualplacementpanel.move")}</div>
+              <div role="row" class="bg-muted/30 text-muted-foreground hidden sm:grid-cols-[minmax(9rem,1.2fr)_minmax(10rem,1fr)_minmax(9rem,1fr)_minmax(9rem,1fr)_9rem] gap-3 px-4 py-1.5 text-xs sm:grid">
+                <div role="columnheader">{t("manualplacementpanel.model")}</div><div role="columnheader">{t("manualplacementpanel.desired_policy")}</div><div role="columnheader">{t("manualplacementpanel.effective_placement")}</div><div role="columnheader">{t("manualplacementpanel.second_copy")}</div><div role="columnheader">{t("manualplacementpanel.move")}</div>
               </div>
               {#each visiblePolicies as model (model.model)}
                 {@const live = status.instances.filter((instance) => instance.model === model.model)}
                 {@const impact = impacts[model.model]}
-                <div role="row" class="grid gap-3 px-4 py-3 sm:grid-cols-[minmax(8rem,1fr)_minmax(12rem,1.3fr)_minmax(12rem,1.3fr)_auto] sm:items-center">
+                <div role="row" class="hover:bg-muted/50 grid gap-3 px-3 py-2.5 sm:px-4 sm:grid-cols-[minmax(9rem,1.2fr)_minmax(10rem,1fr)_minmax(9rem,1fr)_minmax(9rem,1fr)_9rem] sm:items-center">
                   <div role="cell" class="min-w-0"><span class="mb-1 block text-xs text-muted-foreground sm:hidden">{t("manualplacementpanel.model")}</span><span class="break-all font-medium">{model.model}</span></div>
                   <div role="cell" class="min-w-0">
                     <label class="grid gap-1 text-sm"><span class="text-xs text-muted-foreground sm:hidden">{t("manualplacementpanel.desired_policy")}</span>
@@ -343,13 +428,18 @@
                     </label>
                   </div>
                   <div role="cell" class="min-w-0 text-sm"><span class="mb-1 block text-xs text-muted-foreground sm:hidden">{t("manualplacementpanel.effective_placement")}</span>
-                    {#if live.length}{#each live as instance, i (`${instance.model}:${instance.id}`)}{#if i}<br />{/if}<span title={instance.gpus.join(", ")}>{instance.id} · {instance.gpus.map(gpuLabel).join(", ")}</span> · {instanceState(instance)}{/each}{:else}<span class="text-muted-foreground">{t("manualplacementpanel.no_resident_instance")}</span>{/if}
+                    {#if live.length}{#each live as instance (`${instance.model}:${instance.id}`)}<span class="block" title={`${instance.id} · ${instance.gpus.join(", ")}`}>{instance.gpus.map(gpuName).join(" + ")} <span class="text-muted-foreground">{instance.active > 0 ? t("manualplacementpanel.working") : instance.state === "loading" ? t("manualplacementpanel.loading_state") : t("manualplacementpanel.idle")}</span></span>{/each}{:else}<span class="text-muted-foreground">{t("manualplacementpanel.no_resident_instance")}</span>{/if}
+                  </div>
+                  <div role="cell" class="min-w-0 text-sm"><span class="text-muted-foreground mb-1 block text-xs sm:hidden">{t("manualplacementpanel.second_copy")}</span>
+                    <a class="hover:bg-muted -mx-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1" href={"#/manager?edit=" + encodeURIComponent(model.model)} aria-label={t("manualplacementpanel.configure_second_copy", { model: model.model })} title={t("manualplacementpanel.configure_second_copy", { model: model.model })}>
+                      <Copy class={`size-3.5 shrink-0 ${hasCopies(model) ? "text-primary" : "text-muted-foreground"}`} aria-hidden="true" /><span class="underline decoration-dotted underline-offset-4">{copyLabel(model)}</span>
+                    </a>
                   </div>
                   <div role="cell" class="flex flex-wrap items-center gap-2"><span class="w-full text-xs text-muted-foreground sm:hidden">{t("manualplacementpanel.move")}</span>
                     {#if model.mode !== "auto" && model.gpus.length}<Button variant="outline" size="sm" disabled={busy !== ""} onclick={() => previewMove(model)}>{t("manualplacementpanel.preview_move")}</Button>{:else}<span class="text-xs text-muted-foreground">{t("manualplacementpanel.auto_placement")}</span>{/if}
                   </div>
                   {#if impact}
-                    <div class="rounded-md bg-muted/50 p-3 text-sm sm:col-span-4" aria-live="polite">
+                    <div class="rounded-md bg-muted/50 p-3 text-sm sm:col-span-5" aria-live="polite">
                       <p>{t("manualplacementpanel.preview_target")} {impactTargets[model.model]?.map(gpuLabel).join(", ") || t("manualplacementpanel.unknown")}</p>
                       <p>{t("manualplacementpanel.plan")} {String(impact.planAction ?? "unknown")} · {String(impact.planReason ?? "")}</p>
                       <p>{t("manualplacementpanel.active_requests")} {String(impact.activeRequests ?? "unknown")} {t("manualplacementpanel.victims")} {Array.isArray(impact.victims) ? impact.victims.join(", ") || "none" : "unknown"}</p>
@@ -364,13 +454,20 @@
                 </div>
               {/each}
             </div>
+            <div class="text-muted-foreground flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t px-3 py-2.5 text-xs sm:px-4">
+              <p class="max-w-prose">{t("manualplacementpanel.policy_note")}</p>
+              {#if status.models.some((model) => !hasCopies(model) && !status?.instances.some((instance) => instance.model === model.model))}
+                <label class="flex items-center gap-2"><input type="checkbox" class="accent-primary" bind:checked={showAllPolicies} />{t("manualplacementpanel.show_models_without_a_resident_instance")}</label>
+              {/if}
+            </div>
           {/if}
-        </details>
+          </Card.Content>{/if}
+        </Card.Root>
 
         {#if status.moves.length || activeRequests.length}
         {#if status.moves.length}
-          <section aria-labelledby="pending-moves-title" class="rounded-lg border p-4">
-            <h4 id="pending-moves-title" class="font-semibold">{t("manualplacementpanel.pending_moves")}</h4>
+          <section aria-labelledby="pending-moves-title" class="bg-card ring-foreground/10 rounded-xl p-4 text-sm ring-1">
+            <h4 id="pending-moves-title" class="pb-0 text-sm font-medium">{t("manualplacementpanel.pending_moves")}</h4>
             <ul class="mt-2 space-y-2">
               {#each status.moves as move (move.model)}
                 <li class="flex flex-wrap items-center justify-between gap-2 text-sm"><span title={move.gpus.join(", ")}>{move.model} · {stateLabel(move.state)} · {move.gpus.map(gpuLabel).join(", ")}</span><Button size="sm" variant="outline" disabled={busy !== ""} onclick={() => cancelMove(move.model)}>{t("manualplacementpanel.cancel_move")}</Button></li>
@@ -379,8 +476,8 @@
           </section>
         {/if}
 
-        {#if activeRequests.length}<section class="rounded-lg border p-4" aria-labelledby="placement-queue-title">
-          <h4 id="placement-queue-title" class="font-semibold">{t("manualplacementpanel.active_and_pending_requests")}</h4>
+        {#if activeRequests.length}<section class="bg-card ring-foreground/10 rounded-xl p-4 text-sm ring-1" aria-labelledby="placement-queue-title">
+          <h4 id="placement-queue-title" class="pb-0 text-sm font-medium">{t("manualplacementpanel.active_and_pending_requests")}</h4>
           {#if activeRequests.length > 0}
             <div class="mt-3 overflow-x-auto">
               <table class="w-full min-w-[760px] text-left text-sm">
@@ -392,7 +489,7 @@
                       <td class="max-w-56 p-2"><div class="break-all font-medium">{request.model}</div><div class="text-xs text-muted-foreground">{request.id} · r{request.revision}</div></td>
                       <td class="max-w-48 break-all p-2">{request.client || t("manualplacementpanel.unknown")}</td>
                       <td class="max-w-56 break-all p-2">{instance ? `${instance.id} · ${instance.gpus.map(gpuLabel).join(", ")}` : request.destination || t("manualplacementpanel.unknown")}</td>
-                      <td class="max-w-56 p-2">{stateLabel(request.state)}<div class="text-xs text-muted-foreground">{request.reason || "—"}</div></td>
+                      <td class="max-w-56 p-2">{stateLabel(request.state)}</td>
                       <td class="p-2">
                         {#if request.state === "pending"}
                           <select class="h-8 max-w-56 rounded-md border bg-background px-2" aria-label={t("manualplacementpanel.new_destination_for", { id: request.id })} value={requestTargets[request.id] ?? ""} disabled={busy !== ""} onchange={(event) => requestTargets = { ...requestTargets, [request.id]: event.currentTarget.value }}>

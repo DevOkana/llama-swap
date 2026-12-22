@@ -226,6 +226,7 @@ export interface ManualModelPlacement {
   mode: "auto" | "prefer" | "force" | "split";
   gpus: string[];
   splitGPUs: string[];
+  replicaSettings?: Record<string, { value?: number; source: string }>;
 }
 
 export interface ManualPlacementGPU {

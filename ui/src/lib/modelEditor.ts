@@ -105,19 +105,13 @@ export function displayValue(key: string, value: string) {
   if (key === placement.single) return value === "0" ? t("modeleditor.disabled") : mib(value);
   if (key === placement.replicas) return { "0": t("modeleditor.default_one_copy"), "1": t("modeleditor.one_copy"), "2": t("modeleditor.up_to_two_copies") }[value] ?? value;
   if (key === placement.protected) return value === "true" ? t("modeleditor.protected") : t("modeleditor.not_protected");
-  if (key === placement.policyMode) return value || "auto";
+  if (key === placement.policyMode) return { auto: t("modeleditor.policy_auto"), prefer: t("modeleditor.policy_prefer"), force: t("modeleditor.policy_force"), split: t("modeleditor.policy_split") }[value || "auto"] ?? value;
   if (key === placement.policyGpus) return value || t("modeleditor.none");
   if (key.startsWith(placement.split)) return value === "0" ? t("modeleditor.not_used") : mib(value);
   return value || (key === "projector" || key === "group" ? t("modeleditor.none") : t("modeleditor.default_2"));
 }
 
 export const replicaFields = [placement.queue, placement.replicaTTL, placement.savings] as readonly string[];
-
-export function replicaEffective(setting?: ReplicaSetting) {
-  if (setting?.source === "measured" && setting.value === undefined) return t("modeleditor.not_worthwhile_at_current_speeds");
-  return setting?.source !== "pending" && setting?.value !== undefined
-    ? `${setting.value} (${setting.source})` : t("modeleditor.pending_measurement_2");
-}
 
 export function changedFields(original: Record<string, string>, draft: Record<string, string>) {
   return Object.fromEntries(Object.entries(draft).filter(([key, value]) => value !== original[key] && (draft[placement.replicas] === "2" || !replicaFields.includes(key))));

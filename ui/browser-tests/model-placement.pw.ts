@@ -28,7 +28,7 @@ test.describe("desktop", () => {
 
   test("placement fields fit and keep full GPU identities", async ({ page }) => {
     await page.goto("/browser-tests/model-placement.html");
-    const fieldset = page.getByRole("group", { name: "GPU placement" });
+    const fieldset = page.getByRole("group", { name: "GPU and memory" });
     await expectNoHorizontalOverflow(fieldset);
     await expect(fieldset.getByText(`GPU ${gpu0}`)).toBeVisible();
     await expect(fieldset.getByLabel(/Single-GPU memory/)).toHaveAttribute("type", "text");
@@ -40,23 +40,23 @@ test.describe("mobile 390px", () => {
 
   test("placement fields fit without horizontal overflow", async ({ page }) => {
     await page.goto("/browser-tests/model-placement.html");
-    await expectNoHorizontalOverflow(page.getByRole("group", { name: "GPU placement" }));
+    await expectNoHorizontalOverflow(page.getByRole("group", { name: "GPU and memory" }));
   });
 });
 
 test("edits and review keep placement values as strings", async ({ page }) => {
   await page.goto("/browser-tests/model-placement.html");
-  const fieldset = page.getByRole("group", { name: "GPU placement" });
+  const fieldset = page.getByRole("group", { name: "GPU and memory" });
   const single = fieldset.getByLabel(/Single-GPU memory/);
-  const replicas = fieldset.getByLabel(/Simultaneous copies/);
+  const secondCopy = page.getByRole("switch", { name: /Open a second copy/ });
   const protection = fieldset.getByLabel(/Eviction protection/);
   const splits = [gpu0, gpu1].map((gpu) => fieldset.locator("label").filter({ hasText: gpu }).locator("input"));
 
   await single.fill("8192");
-  await replicas.selectOption({ label: "Up to two copies" });
+  await secondCopy.click();
   await protection.selectOption({ label: "Protected" });
   await fieldset.getByLabel("Default GPU policy").selectOption("prefer");
-  await fieldset.getByLabel("Policy GPU UUIDs (comma-separated)").fill(gpu0);
+  await fieldset.getByRole("button", { name: "GPU 0" }).click();
   for (const split of splits) await split.fill("0");
 
   expect(await single.inputValue()).toBe("8192");
@@ -82,24 +82,39 @@ test("edits and review keep placement values as strings", async ({ page }) => {
 
 test("legacy models hide GPU placement fields", async ({ page }) => {
   await page.goto("/browser-tests/model-placement.html?legacy=1");
-  await expect(page.getByRole("group", { name: "GPU placement" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "GPU and memory" })).toHaveCount(0);
   await expect(page.getByText("Idle timeout (seconds)")).toBeVisible();
 });
 
 
 test("replica settings appear only for two copies and show automatic values", async ({ page }) => {
   await page.goto("/browser-tests/model-placement.html");
-  const mode = page.getByLabel("Waiting requests before a second copy mode");
-  await expect(mode).toHaveCount(0);
-  await page.getByLabel(/Simultaneous copies/).selectOption("2");
-  await expect(mode).toHaveValue("auto");
-  await expect(page.getByText("4 (detected)")).toBeVisible();
-  await mode.selectOption("manual");
-  await page.getByRole("textbox", { name: "Waiting requests before a second copy", exact: true }).fill("3");
-  await page.getByLabel(/Simultaneous copies/).selectOption("1");
-  await expect(mode).toHaveCount(0);
+  const secondCopy = page.getByRole("switch", { name: /Open a second copy/ });
+  const rule = page.getByRole("group", { name: "Waiting requests before a second copy" });
+  await expect(rule).toHaveCount(0);
+  await secondCopy.click();
+  await expect(rule.getByRole("radio", { name: "Automatic" })).toBeChecked();
+  await expect(rule.getByText("from 4 waiting", { exact: false })).toBeVisible();
+  await rule.getByText("With a number waiting").click();
+  await expect(page.getByRole("button", { name: /Review changes/ })).toBeDisabled();
+  await rule.getByRole("textbox").fill("3");
+  await expect(page.getByRole("button", { name: /Review changes/ })).toBeEnabled();
+  await secondCopy.click();
+  await expect(rule).toHaveCount(0);
+  await page.getByLabel(/Single-GPU memory/).fill("8192");
   await page.getByRole("button", { name: /Review changes/ }).click();
-  await expect(page.getByText(/This change is applied once no model is loaded/)).toBeVisible();
   const changes = JSON.parse((await page.getByTestId("changes").textContent()) ?? "{}");
   expect(changes["placement.replicaQueueThreshold"]).toBeUndefined();
+});
+
+test("a number of waiting requests is saved for the second copy", async ({ page }) => {
+  await page.goto("/browser-tests/model-placement.html");
+  await page.getByRole("switch", { name: /Open a second copy/ }).click();
+  const rule = page.getByRole("group", { name: "Waiting requests before a second copy" });
+  await rule.getByText("With a number waiting").click();
+  await rule.getByRole("textbox").fill("2");
+  await page.getByRole("button", { name: /Review changes/ }).click();
+  const changes = JSON.parse((await page.getByTestId("changes").textContent()) ?? "{}");
+  expect(changes["placement.maxReplicas"]).toBe("2");
+  expect(changes["placement.replicaQueueThreshold"]).toBe("2");
 });

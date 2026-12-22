@@ -8,20 +8,18 @@
   import {
     changedFields,
     displayValue,
-    fieldChoices,
     fieldLabel,
     hasPlacement,
     placement,
-    placementGpus,
     replicaFields,
-    replicaEffective,
     sections,
     type EditForm,
     type EditReview,
   } from "$lib/modelEditor";
   import Message from "./Message.svelte";
+  import PlacementFields from "./PlacementFields.svelte";
 
-  let { form }: { form: EditForm } = $props();
+  let { form, startAtCopies = false }: { form: EditForm; startAtCopies?: boolean } = $props();
   const m = useManager();
   let draft = $state(untrack(() => ({ ...form.values })));
   const changes = $derived(changedFields(form.values, draft));
@@ -29,6 +27,15 @@
   let review = $state<EditReview>();
   const replicaInvalid = $derived(draft[placement.replicas] === "2" && replicaFields.some(key => key in draft && draft[key] !== "auto" && !/^(0|[1-9][0-9]*)$/.test(draft[key])));
   let confirmDivergent = $state(false);
+  // The fields stay disabled until the form has loaded, so focus waits for that.
+  let focusPending = $state(untrack(() => startAtCopies));
+  $effect(() => {
+    if (!focusPending || m.loading) return;
+    focusPending = false;
+    const copies = document.getElementById("second-copy-switch");
+    copies?.focus({ preventScroll: true });
+    copies?.closest("fieldset")?.scrollIntoView({ block: "center" });
+  });
   function close() {
     if (!m.loading && (!count || confirm(t("modeleditor.discard_unsaved_changes")))) {
       m.error = "";
@@ -38,7 +45,7 @@
 </script>
 
 <Dialog.Root open={true} onOpenChange={(open) => { if (!open) close(); }}>
-  <Dialog.Content class="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-2xl">
+  <Dialog.Content onOpenAutoFocus={(event) => { if (startAtCopies) event.preventDefault(); }} class="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-2xl">
     <Dialog.Header class="pr-6">
       <Dialog.Title>{review ? t("modeleditor.review_changes_alt") : t("modeleditor.edit_model")}</Dialog.Title>
       <Dialog.Description class="font-mono wrap-anywhere">{form.id}</Dialog.Description>
@@ -115,96 +122,7 @@
           </fieldset>
         {/each}
         {#if hasPlacement(form.values)}
-          <fieldset disabled={m.loading} class="placement grid min-w-0 gap-3" aria-describedby="placement-help">
-            <legend class="placement-legend">{t("modeleditor.gpu_placement")}</legend>
-            <p id="placement-help" class="placement-help">
-              {t("modeleditor.a_single_copy_runs_on_one_gpu_with_two_copies_enabled_another_request_")}
-            </p>
-            {#if placement.policyMode in form.values}
-              <label class="placement-row grid min-w-0 gap-1">
-                <span>{fieldLabel(placement.policyMode)}</span>
-                <select class="placement-select" bind:value={draft[placement.policyMode]}>
-                  {#each fieldChoices(placement.policyMode, form.choices) ?? [] as option}
-                    <option value={option}>{displayValue(placement.policyMode, option)}</option>
-                  {/each}
-                </select>
-                <span class="placement-hint">{t("modeleditor.saved_with_model_settings_the_runtime_selector_applies_changes_without")}</span>
-              </label>
-            {/if}
-            {#if placement.policyGpus in form.values}
-              <label class="placement-row grid min-w-0 gap-1">
-                <span>{fieldLabel(placement.policyGpus)}</span>
-                <Input class="placement-input" bind:value={draft[placement.policyGpus]} placeholder="GPU-…" />
-                <span class="placement-hint">{t("modeleditor.use_the_complete_configured_split_gpu_set_for_split_mode")}</span>
-              </label>
-            {/if}
-            {#if placement.single in form.values}
-              <label class="placement-row grid min-w-0 gap-1">
-                <span>{fieldLabel(placement.single)}</span>
-                <span class="flex min-w-0 items-center gap-2">
-                  <Input class="placement-input" type="text" inputmode="numeric" pattern="[0-9]*" bind:value={draft[placement.single]} />
-                  <span class="placement-unit">MiB</span>
-                </span>
-                <span class="placement-hint">{t("modeleditor.label_0_disables_single_gpu_placement")}</span>
-              </label>
-            {/if}
-            <div class="grid min-w-0 gap-3 sm:grid-cols-2">
-              {#if placement.replicas in form.values}
-                <label class="placement-row grid min-w-0 gap-1">
-                  <span>{fieldLabel(placement.replicas)}</span>
-                  <select class="placement-select" bind:value={draft[placement.replicas]}>
-                    {#if !(fieldChoices(placement.replicas, form.choices) ?? []).includes(form.values[placement.replicas])}
-                      <option value={form.values[placement.replicas]}>{displayValue(placement.replicas, form.values[placement.replicas])}</option>
-                    {/if}
-                    {#each fieldChoices(placement.replicas, form.choices) ?? [] as option}
-                      <option value={option}>{displayValue(placement.replicas, option)}</option>
-                    {/each}
-                  </select>
-                  <span class="placement-hint">{t("modeleditor.a_second_copy_waits_for_an_idle_gpu")}</span>
-                </label>
-              {/if}
-              {#if placement.protected in form.values}
-                <label class="placement-row grid min-w-0 gap-1">
-                  <span>{fieldLabel(placement.protected)}</span>
-                  <select class="placement-select" bind:value={draft[placement.protected]}>
-                    {#if !(fieldChoices(placement.protected, form.choices) ?? []).includes(form.values[placement.protected])}
-                      <option value={form.values[placement.protected]}>{displayValue(placement.protected, form.values[placement.protected])}</option>
-                    {/if}
-                    {#each fieldChoices(placement.protected, form.choices) ?? [] as option}
-                      <option value={option}>{displayValue(placement.protected, option)}</option>
-                    {/each}
-                  </select>
-                  <span class="placement-hint">{t("modeleditor.protected_models_skip_automatic_eviction_and_idle_unload")}</span>
-                </label>
-              {/if}
-            </div>
-            {#if draft[placement.replicas] === "2"}
-              <p class="placement-hint">{t("modeleditor.the_second_copy_starts_only_on_an_empty_gpu_and_never_unloads_other_mo")}</p>
-              {#each [placement.queue, placement.replicaTTL] as key}
-                {@render replicaField(key)}
-              {/each}
-              <details>
-                <summary>{t("modeleditor.advanced")}</summary>
-                {@render replicaField(placement.savings)}
-              </details>
-            {/if}
-            {#if placementGpus(form.values).length}
-              <div class="grid min-w-0 gap-2">
-                <span class="placement-heading">{t("modeleditor.split_memory_per_gpu")}</span>
-                {#each placementGpus(form.values) as gpu}
-                  {@const key = placement.split + gpu}
-                  <label class="placement-row placement-gpu grid min-w-0 gap-1">
-                    <span class="placement-uuid">{fieldLabel(key)}</span>
-                    <span class="flex min-w-0 items-center gap-2">
-                      <Input class="placement-input" type="text" inputmode="numeric" pattern="[0-9]*" bind:value={draft[key]} />
-                      <span class="placement-unit">MiB</span>
-                    </span>
-                  </label>
-                {/each}
-                <span class="placement-hint">{t("modeleditor.label_0_means_this_gpu_does_not_participate_in_the_distributed_instance")}</span>
-              </div>
-            {/if}
-          </fieldset>
+          <PlacementFields {form} bind:draft disabled={m.loading} />
         {/if}
       {/if}
     </div>
@@ -223,124 +141,3 @@
     </div>
   </Dialog.Content>
 </Dialog.Root>
-
-{#snippet replicaField(key: string)}
-  {#if key in form.values}
-    <label class="placement-row grid gap-1">
-      <span>{fieldLabel(key)}</span>
-      <select aria-label={fieldLabel(key) + " mode"} value={draft[key] === "auto" ? "auto" : "manual"} onchange={(e) => draft[key] = e.currentTarget.value === "auto" ? "auto" : ""}>
-        <option value="auto">{t("modeleditor.automatic")}</option>
-        <option value="manual">{t("modeleditor.manual")}</option>
-      </select>
-      {#if draft[key] === "auto"}
-        <span class="placement-hint">{key === placement.savings ? t("modeleditor.any_positive_measured_saving_load_time_included") : form.values[key] === "auto" ? replicaEffective(form.replicaSettings?.[key]) : t("modeleditor.pending_measurement") }{#if key === placement.replicaTTL && form.replicaSettings?.[key]?.source !== "measured"} {t("modeleditor.inherits_model_idle_timeout_until_measured")}{/if}</span>
-        {#if key === placement.queue}<span class="placement-hint">{t("modeleditor.uses_measured_eta_savings_when_available_detected_primary_slots_are_us")}</span>{/if}
-      {:else}
-        <Input aria-label={fieldLabel(key)} class="placement-input" type="text" inputmode="numeric" bind:value={draft[key]} />
-        <span class="placement-hint">{t("modeleditor.manual")}{key === placement.queue ? t("modeleditor.zero_uses_estimated_savings") : key === placement.replicaTTL ? t("modeleditor.zero_inherits_model_idle_timeout") : ""}</span>
-      {/if}
-    </label>
-  {/if}
-{/snippet}
-
-<style>
-  .placement {
-    --placement-ink: #f4f4ec;
-    --placement-muted: #a6a69c;
-    --placement-line: #33342e;
-    --placement-accent: #00e676;
-    background: #0b0c0a;
-    color: var(--placement-ink);
-    color-scheme: dark;
-    border: 1px solid var(--placement-line);
-    border-radius: 0;
-    padding: 0.75rem;
-    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-variant-numeric: tabular-nums;
-    font-size: 0.75rem;
-    line-height: 1.5;
-  }
-
-  .placement-legend {
-    padding: 0 0.5rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  .placement-help {
-    color: var(--placement-muted);
-    max-width: 68ch;
-  }
-
-  .placement-heading {
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  .placement-row {
-    border-top: 1px solid var(--placement-line);
-    padding-top: 0.5rem;
-  }
-
-  .placement-gpu {
-    gap: 0.25rem;
-  }
-
-  .placement-uuid {
-    overflow-wrap: anywhere;
-    word-break: break-all;
-    color: var(--placement-ink);
-  }
-
-  .placement-hint {
-    color: var(--placement-muted);
-    font-size: 0.6875rem;
-  }
-
-  .placement-unit {
-    color: var(--placement-muted);
-    flex: none;
-    font-size: 0.6875rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-
-  .placement select {
-    width: 100%;
-    min-width: 0;
-    height: 2.25rem;
-    padding: 0 0.5rem;
-    color: var(--placement-ink);
-    background: #0b0c0a;
-    border: 1px solid var(--placement-line);
-    border-radius: 0;
-    font: inherit;
-  }
-
-  .placement :global(.placement-input) {
-    width: 100%;
-    min-width: 0;
-    height: 2.25rem;
-    color: var(--placement-ink);
-    background: #0b0c0a;
-    border: 1px solid var(--placement-line);
-    border-radius: 0;
-    font: inherit;
-    font-variant-numeric: tabular-nums;
-    box-shadow: none;
-  }
-
-  .placement select:focus-visible,
-  .placement :global(.placement-input):focus-visible {
-    outline: 1px solid var(--placement-accent);
-    outline-offset: 1px;
-    border-color: var(--placement-accent);
-    box-shadow: none;
-  }
-
-  .placement :global(.placement-input)::placeholder {
-    color: var(--placement-muted);
-  }
-</style>

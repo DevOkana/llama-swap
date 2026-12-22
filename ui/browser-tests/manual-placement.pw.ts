@@ -44,7 +44,7 @@ test("empty placement state is explicit and unknown metrics stay unknown", async
   const empty = { models: [], gpus: [], instances: [], requests: [], moves: [] };
   await mockStatus(page, () => empty);
   await page.goto("/browser-tests/manual-placement.html");
-  await expect(page.getByText("No GPU devices reported.")).toBeVisible();
+  await expect(page.getByText("No GPU devices reported.")).toHaveCount(2);
   await expect(page.getByText("No configured local models are available for placement control.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Active and pending requests" })).toHaveCount(0);
 });
@@ -237,4 +237,24 @@ test("pending replica requests show readable admission reasons", async ({ page }
   for (const [, explanation] of reasons) {
     await expect(page.getByText(explanation)).toBeVisible();
   }
+});
+
+test("the Models page shows who runs where and how each second copy opens", async ({ page }) => {
+  const state = fixture();
+  await page.route("**/api/performance", (route) => route.fulfill({ json: { enabled: false } }));
+  await mockStatus(page, () => ({
+    ...state,
+    models: [
+      { ...state.models[0], replicaSettings: { "placement.replicaQueueThreshold": { value: 2, source: "manual" } } },
+      state.models[1],
+    ],
+    instances: [{ ...state.instances[0], active: 1 }],
+  }));
+  await page.goto("/browser-tests/manual-placement.html");
+  const cards = page.getByRole("group", { name: "GPU model status" });
+  await expect(cards.getByText("1 of 2 slots in use")).toBeVisible();
+  await expect(cards.getByText("Second copy")).toBeVisible();
+  const setup = page.getByRole("link", { name: "Set up the second copy of m" });
+  await expect(setup).toHaveText("With 2 waiting");
+  await expect(setup).toHaveAttribute("href", "#/manager?edit=m");
 });
