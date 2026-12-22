@@ -738,3 +738,110 @@ func TestFIFO_Elastic_ReplicaEvictedBeforePrimary(t *testing.T) {
 		t.Fatalf("planner did not prefer the eligible replica: %+v", decision)
 	}
 }
+
+func TestFIFO_Elastic_QueueThresholdOverridesMeasuredETA(t *testing.T) {
+	s, f, _ := elasticFixture(t, 2, 1, 3)
+	s.placement.cfg.MaxQueuedRequestsPerModel = 10
+	s.placement.cfg.Aliases = map[string]string{"alias": "m"}
+	s.placement.timings["m"] = replicaTiming{load: time.Minute, service: time.Second, loads: 1, services: 1}
+	s.OnRequest(reqCh("m"))
+	completeReplicaLoad(t, s, f, "m")
+	s.OnRequest(reqCh("m"))
+	s.OnRequest(reqCh("alias"))
+	if len(f.starts) != 1 {
+		t.Fatal("replica below threshold")
+	}
+	s.OnRequest(reqCh("alias"))
+	if len(f.starts) != 2 || s.active[ReplicaKey("m")] == nil {
+		t.Fatal("threshold did not start replica")
+	}
+	for i := 0; i < 5; i++ {
+		s.OnRequest(reqCh("m"))
+	}
+	completeReplicaLoad(t, s, f, ReplicaKey("m"))
+	if len(f.starts) != 2 || f.served("m") != 1 || f.served(ReplicaKey("m")) != 1 {
+		t.Fatal("burst did not use both copies")
+	}
+}
+
+func TestFIFO_Elastic_QueueThresholdWaitAndTTL(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		threshold int
+		blocked   bool
+	}{
+		{"disabled", 0, false}, {"occupied", 2, true}, {"cancel-and-reuse", 2, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, f, clock := elasticFixture(t, 2, 1, tc.threshold)
+			s.placement.timings["m"] = replicaTiming{load: time.Minute, service: time.Second, loads: 1, services: 1}
+			m := s.placement.cfg.Models["m"]
+			m.ReplicaTTL = 10 * time.Second
+			s.placement.cfg.Models["m"] = m
+			f.stopConfirms = true
+			if tc.blocked {
+				f.gpus[0].Active = true
+				s.OnRequest(reqCh("other"))
+				f.gpus[0].Active = false
+				completeReplicaLoad(t, s, f, "other")
+			}
+			s.OnRequest(reqCh("m"))
+			completeReplicaLoad(t, s, f, "m")
+			before := len(f.starts)
+			a := reqCh("m")
+			a.RequestID = "waiting"
+			s.OnRequest(a)
+			if len(f.starts) != before {
+				t.Fatal("premature replica")
+			}
+			want := ReasonReplicaInsufficientSavings
+			if tc.blocked {
+				want = ReasonReplicaNoEmptyGPU
+			}
+			if got := s.placement.manualRequests[a.RequestID].ReasonCode; got != string(want) {
+				t.Fatalf("reason = %s, want %s", got, want)
+			}
+			s.OnCancel(a)
+			s.OnRequest(reqCh("m"))
+			if len(f.starts) != before {
+				t.Fatal("cancelled waiter counted")
+			}
+			s.OnRequest(reqCh("m"))
+			if tc.threshold == 0 || tc.blocked {
+				if len(f.starts) != before || len(f.stops) != 0 {
+					t.Fatal("replica started or evicted")
+				}
+				return
+			}
+			completeReplicaLoad(t, s, f, ReplicaKey("m"))
+			status, err := s.PlacementStatus()
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, inst := range status.Instances {
+				if inst.ID == ReplicaKey("m") && inst.ReasonCode != ReasonReplicaQueueThreshold {
+					t.Fatalf("replica reason = %s", inst.ReasonCode)
+				}
+			}
+			s.OnServeDone(ServeDoneEvent{ModelID: ReplicaKey("m")})
+			s.OnServeDone(ServeDoneEvent{ModelID: ReplicaKey("m")})
+			*clock = clock.Add(9 * time.Second)
+			s.OnPlacementTimer()
+			if len(f.stops) != 0 {
+				t.Fatal("replica stopped before TTL")
+			}
+			s.OnRequest(reqCh("m"))
+			s.OnServeDone(ServeDoneEvent{ModelID: ReplicaKey("m")})
+			*clock = clock.Add(9 * time.Second)
+			s.OnPlacementTimer()
+			if len(f.starts) != before+1 || len(f.stops) != 0 {
+				t.Fatal("replica churned during burst")
+			}
+			*clock = clock.Add(2 * time.Second)
+			s.OnPlacementTimer()
+			if len(f.stops) != 1 {
+				t.Fatal("replica did not expire after idle TTL")
+			}
+		})
+	}
+}

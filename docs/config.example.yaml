@@ -541,6 +541,14 @@ models:
     #   ram: 18000
     #   gpu0: 12000
 
+    # Optional GPU placement with capacity routing and two suitable GPUs.
+    # placement:
+    #   singleMiB: 18000
+    #   maxReplicas: 2
+    #   replicaMinSavingsSeconds: 2
+    #   replicaQueueThreshold: 4 # four waiting requests override ETA savings
+    #   replicaTTLSeconds: 300  # idle seconds before unloading the copy
+
     # evict_cost: manual eviction preference for the capacity router
     # - optional, default: 0; nonnegative integer; higher favors keeping resident
     # evict_cost: 10
