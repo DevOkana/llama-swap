@@ -351,8 +351,21 @@ func (r *Peer) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	stopShutdown := context.AfterFunc(r.shutdownCtx, cancel)
 	req = req.WithContext(ctx)
 
+	defer cancel()
+	defer stopShutdown()
+	defer func() {
+		if rec := recover(); rec != nil {
+			if rec == http.ErrAbortHandler {
+				message, upstreamFailure := swaputil.MarkResponseAbort(w, req)
+				if !upstreamFailure {
+					r.logger.Debugf("peer %s: %s", pp.peerID, message)
+				} else {
+					r.logger.Warnf("peer %s: %s", pp.peerID, message)
+				}
+			}
+			// Preserve net/http's termination of the incomplete peer response.
+			panic(rec)
+		}
+	}()
 	pp.reverseProxy.ServeHTTP(w, req)
-
-	stopShutdown()
-	cancel()
 }

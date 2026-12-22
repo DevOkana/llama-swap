@@ -128,6 +128,7 @@ var requestLogPathSkips = []string{"/wol-health", "/api/performance", "/metrics"
 // them. Flush is forwarded so streaming handlers (SSE) still work, and Hijack
 // is forwarded so httputil.ReverseProxy can upgrade websocket connections.
 type statusRecorder struct {
+	aborted bool
 	http.ResponseWriter
 	status      int
 	size        int
@@ -157,6 +158,11 @@ func (sr *statusRecorder) WriteHeader(code int) {
 // MarkStatus records code for the access log without writing to the client.
 // This is the outermost recorder, so there is nothing further to forward to.
 func (sr *statusRecorder) MarkStatus(code int) { sr.status = code }
+
+func (sr *statusRecorder) MarkResponseAbort(status int, message string) {
+	sr.aborted = true
+	sr.MarkStatus(status)
+}
 
 // WroteHeader reports whether a response status reached the client.
 func (sr *statusRecorder) WroteHeader() bool { return sr.wroteHeader }
@@ -226,20 +232,27 @@ func CreateRequestLogMiddleware(httplog *logmon.Monitor) chain.Middleware {
 			r = swaputil.WithClientContext(r)
 
 			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+			completed := false
+			defer func() {
+				if !completed && !rec.aborted {
+					return
+				}
+
+				// Cancellation branches (a client hanging up during a cold model
+				// load, for one) return without writing anything, which would
+				// otherwise be logged as the seeded 200. net/http cancels the
+				// request context when the client disconnects or when the
+				// top-level ServeHTTP returns; this middleware is inside that
+				// call, so a done context here means the client really left.
+				// Deriving it once covers every such branch, including ones added
+				// later. See #1029.
+				swaputil.MarkClientClosed(rec, r)
+
+				httplog.Infof("Request %s \"%s %s %s\" %d %d \"%s\" %v",
+					ip, method, path, proto, rec.status, rec.size, ua, time.Since(start))
+			}()
 			next.ServeHTTP(rec, r)
-
-			// Cancellation branches (a client hanging up during a cold model
-			// load, for one) return without writing anything, which would
-			// otherwise be logged as the seeded 200. net/http cancels the
-			// request context when the client disconnects or when the
-			// top-level ServeHTTP returns; this middleware is inside that
-			// call, so a done context here means the client really left.
-			// Deriving it once covers every such branch, including ones added
-			// later. See #1029.
-			swaputil.MarkClientClosed(rec, r)
-
-			httplog.Infof("Request %s \"%s %s %s\" %d %d \"%s\" %v",
-				ip, method, path, proto, rec.status, rec.size, ua, time.Since(start))
+			completed = true
 		})
 	}
 }

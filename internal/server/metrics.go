@@ -309,6 +309,23 @@ func (mp *metricsMonitor) recordRealtime(modelID string, task hint.Task, r *http
 }
 
 func (mp *metricsMonitor) record(modelID string, task hint.Task, r *http.Request, recorder *responseBodyCopier, cf captureFields, reqBody []byte, reqHeaders map[string]string) {
+	// A client may close as soon as the protocol's final event has arrived,
+	// while the upstream is still finishing the HTTP response.
+	var abortedBody []byte
+	wasAborted := recorder.abortMessage != ""
+	if wasAborted {
+		abortedBody = recorder.body.Bytes()
+		if encoding := recorder.Header().Get("Content-Encoding"); encoding != "" && len(abortedBody) > 0 {
+			// A truncated compressed stream can still yield complete SSE events.
+			abortedBody, _ = decompressBody(abortedBody, encoding)
+		}
+		if recorder.Status() == swaputil.StatusClientClosedRequest &&
+			recorder.statusBeforeAbort == http.StatusOK &&
+			usage.StreamCompleted(r.URL.Path, recorder.Header().Get("Content-Type"), abortedBody) {
+			recorder.abortMessage = ""
+			recorder.MarkStatus(http.StatusOK)
+		}
+	}
 	tm, upstream := mp.newEntry(modelID, task, r, recorder)
 
 	queueAndEmit := func() {
@@ -320,22 +337,36 @@ func (mp *metricsMonitor) record(modelID string, task hint.Task, r *http.Request
 		mp.emitMetric(tm)
 	}
 
+	if recorder.abortMessage != "" {
+		tm.ErrorMsg = recorder.abortMessage
+		if len(abortedBody) > 0 {
+			if u, err := usage.Extract(upstream, r.URL.Path, tm.RespContentType, abortedBody, recorder.StartTime()); err == nil && u.Found {
+				tm.Tokens = u.Tokens
+				tm.DurationMs = u.DurationMs
+			}
+		}
+	}
+
 	// A client that hangs up is normal traffic, not a server fault: record the
 	// entry so the abort is visible, but at debug level and without the
 	// synthesized upstream error message the failure path below would attach.
-	// No capture is stored — there is no response to inspect, and a client
-	// retrying in a loop would otherwise flood the capture store. See #1029.
+	// No capture is stored: a client retrying in a loop would otherwise flood
+	// the capture store. See #1029.
 	if recorder.Status() == swaputil.StatusClientClosedRequest {
-		mp.debugf("metrics: client disconnected before response, path=%s", r.URL.Path)
-		tm.ErrorMsg = "client disconnected before response"
+		if tm.ErrorMsg == "" {
+			tm.ErrorMsg = "client disconnected before response"
+		}
+		mp.debugf("metrics: %s, path=%s", tm.ErrorMsg, r.URL.Path)
 		queueAndEmit()
 		return
 	}
 
 	if recorder.Status() != http.StatusOK {
-		mp.logger.Warnf("non-200 response, recording partial metrics: status=%d, path=%s", recorder.Status(), r.URL.Path)
-		decoded, decErr := mp.decodeResponseBody(recorder, r.URL.Path)
-		tm.ErrorMsg = failedErrorMessage(recorder.Status(), decoded, decErr)
+		if tm.ErrorMsg == "" {
+			mp.logger.Warnf("non-200 response, recording partial metrics: status=%d, path=%s", recorder.Status(), r.URL.Path)
+			decoded, decErr := mp.decodeResponseBody(recorder, r.URL.Path)
+			tm.ErrorMsg = failedErrorMessage(recorder.Status(), decoded, decErr)
+		}
 		tm.CaptureID = mp.newCaptureID(tm.Timestamp)
 		stored, ok := mp.queueMetrics(tm)
 		if !ok {
@@ -349,14 +380,19 @@ func (mp *metricsMonitor) record(modelID string, task hint.Task, r *http.Request
 		return
 	}
 
-	body := recorder.body.Bytes()
+	var body []byte
+	if wasAborted {
+		body = abortedBody
+	} else {
+		body = recorder.body.Bytes()
+	}
 	if len(body) == 0 {
 		mp.logger.Warn("metrics: empty body, recording minimal metrics")
 		queueAndEmit()
 		return
 	}
 
-	if encoding := recorder.Header().Get("Content-Encoding"); encoding != "" {
+	if encoding := recorder.Header().Get("Content-Encoding"); !wasAborted && encoding != "" {
 		decoded, err := decompressBody(body, encoding)
 		if err != nil {
 			mp.logger.Warnf("metrics: decompression failed: %v, path=%s, recording minimal metrics", err, r.URL.Path)
@@ -605,11 +641,13 @@ func (c *responseBodyCapture) Len() int {
 // WriteHeader is called.
 type responseBodyCopier struct {
 	http.ResponseWriter
-	body        *responseBodyCapture
-	tee         io.Writer
-	status      int
-	wroteHeader bool
-	start       time.Time
+	body              *responseBodyCapture
+	tee               io.Writer
+	status            int
+	wroteHeader       bool
+	abortMessage      string
+	statusBeforeAbort int
+	start             time.Time
 
 	// realtime, when set, taps the connection Hijack hands out so a
 	// /v1/realtime websocket can be tallied. See realtime.go.
@@ -661,6 +699,17 @@ func (w *responseBodyCopier) MarkStatus(code int) {
 	w.status = code
 	if marker, ok := w.ResponseWriter.(swaputil.StatusMarker); ok {
 		marker.MarkStatus(code)
+	}
+}
+
+func (w *responseBodyCopier) MarkResponseAbort(status int, message string) {
+	w.statusBeforeAbort = w.status
+	w.abortMessage = message
+	w.status = status
+	if marker, ok := w.ResponseWriter.(swaputil.ResponseAbortMarker); ok {
+		marker.MarkResponseAbort(status, message)
+	} else {
+		w.MarkStatus(status)
 	}
 }
 

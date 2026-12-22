@@ -120,8 +120,36 @@ func Extract(u hint.Upstream, path, contentType string, body []byte, start time.
 	return usage, nil
 }
 
+// StreamCompleted reports whether a complete SSE event terminates the
+// endpoint's wire protocol. Token counts alone do not indicate completion.
+func StreamCompleted(path, contentType string, body []byte) bool {
+	mediaType, _, _ := mime.ParseMediaType(contentType)
+	if mediaType != "text/event-stream" {
+		return false
+	}
+
+	// Only inspect dispatched events, excluding an incomplete final frame.
+	end := max(bytes.LastIndex(body, []byte("\n\n")), bytes.LastIndex(body, []byte("\n\r\n")))
+	if end < 0 {
+		return false
+	}
+
+	var done bool
+	forEachSSEData(body[:end], func(data []byte) {
+		switch {
+		case strings.HasSuffix(path, "/completions"):
+			done = done || bytes.Equal(data, []byte("[DONE]"))
+		case strings.HasSuffix(path, "/messages"):
+			done = done || (gjson.ValidBytes(data) && gjson.GetBytes(data, "type").String() == "message_stop")
+		case strings.HasSuffix(path, "/responses"):
+			done = done || (gjson.ValidBytes(data) && gjson.GetBytes(data, "type").String() == "response.completed")
+		}
+	})
+	return done
+}
+
 // forEachSSEData calls fn with the payload of every non-empty data: line in
-// an event stream, skipping the [DONE] terminator.
+// an event stream.
 func forEachSSEData(body []byte, fn func(data []byte)) {
 	prefix := []byte("data:")
 	for offset := 0; offset < len(body); {
@@ -140,7 +168,7 @@ func forEachSSEData(body []byte, fn func(data []byte)) {
 			continue
 		}
 		data := bytes.TrimSpace(line[len(prefix):])
-		if len(data) == 0 || bytes.Equal(data, []byte("[DONE]")) {
+		if len(data) == 0 {
 			continue
 		}
 		fn(data)

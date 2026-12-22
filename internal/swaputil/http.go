@@ -127,11 +127,8 @@ func ShouldIgnoreWebsocket(r *http.Request, cfg config.Config) bool {
 }
 
 // StatusClientClosedRequest mirrors nginx's non-standard 499 "Client Closed
-// Request". llama-swap records it when a client disconnects before any
-// response was written, so an abandoned request is not filed as a success (a
-// cancelled cold-start load) or blamed on the upstream (a 502 from the reverse
-// proxy). It is never written to the connection — the client is already gone —
-// so it only ever appears in the access log and the activity store.
+// Request". llama-swap records it when a client disconnects before the response
+// starts or interrupts its transfer. It is never written to the connection.
 const StatusClientClosedRequest = 499
 
 // IsInformationalStatus reports whether code is a 1xx interim status such as
@@ -153,6 +150,46 @@ type StatusMarker interface {
 	MarkStatus(code int)
 	// WroteHeader reports whether a response status has already been written.
 	WroteHeader() bool
+}
+
+// ResponseAbortMarker records the reason for an interrupted response.
+type ResponseAbortMarker interface {
+	MarkResponseAbort(status int, message string)
+}
+
+// MarkResponseAbort classifies an ErrAbortHandler after a proxy copy fails.
+// It only changes bookkeeping, since the response has already started.
+func MarkResponseAbort(w http.ResponseWriter, r *http.Request) (message string, upstreamFailure bool) {
+	status := http.StatusBadGateway
+	message, upstreamFailure = "upstream disconnected during response", true
+	switch {
+	case ClientContext(r.Context()).Err() != nil:
+		status, message = StatusClientClosedRequest, "client disconnected during response"
+		upstreamFailure = false
+	case r.Context().Err() != nil:
+		message = "request cancelled during response"
+		upstreamFailure = false
+	}
+	if marker, ok := w.(ResponseAbortMarker); ok {
+		marker.MarkResponseAbort(status, message)
+	} else if marker, ok := w.(StatusMarker); ok {
+		marker.MarkStatus(status)
+	}
+	return message, upstreamFailure
+}
+
+type loadingResponseKey struct{}
+
+// WithLoadingResponse remembers that the router committed a loading SSE stream
+// before handing the request to the upstream proxy.
+func WithLoadingResponse(ctx context.Context) context.Context {
+	return context.WithValue(ctx, loadingResponseKey{}, true)
+}
+
+// LoadingResponse reports whether the response started during model loading.
+func LoadingResponse(ctx context.Context) bool {
+	started, _ := ctx.Value(loadingResponseKey{}).(bool)
+	return started
 }
 
 // clientCtxKey carries the connection's own context past middleware that derive
