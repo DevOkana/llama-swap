@@ -278,3 +278,11 @@ func TestRouterPlacement_ReplicaFailureKeepsPrimary(t *testing.T) {
 	require.Equal(t, `{"model":"m"}`, waitString(t, primary.started, "C on primary"))
 	require.Equal(t, http.StatusOK, waitCode(t, cDone, "C"))
 }
+
+func TestRouterPlacement_ReplicaAliasesIncludeSetParamsByID(t *testing.T) {
+	aliases, err := placementAliases(map[string]config.ModelConfig{
+		"m": {Aliases: []string{"m-alias"}, Filters: config.ModelFilters{Filters: config.Filters{SetParamsByID: map[string]map[string]any{"m-variant": {"temperature": 0.1}}}}},
+	})
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"m-alias": "m", "m-variant": "m"}, aliases)
+}

@@ -64,6 +64,7 @@ type ManualGPUStatus struct {
 }
 
 type ManualInstanceStatus struct {
+	ReasonCode          Reason        `json:"reasonCode,omitempty"`
 	Model               string        `json:"model"`
 	ID                  string        `json:"id"`
 	Role                string        `json:"role"`
@@ -177,19 +178,21 @@ func (s *FIFO) PlacementStatus() (ManualPlacementStatus, error) {
 				gpus = append(gpus, snapshot.GPUs[i].UUID)
 			}
 		}
+		var reasonCode Reason
 		slots := s.instanceCapacity(inst.LogicalID, inst.Key)
 		source := "assumed"
 		if s.placement.cfg.Models[inst.LogicalID].Slots > 0 {
 			source = "config"
 		}
 		if resident := s.placement.residents[inst.Key]; resident != nil {
+			reasonCode = resident.replicaReason
 			if resident.capacityPending {
 				source = "assumed"
 			} else if resident.verifiedSlots > 0 {
 				source = "backend"
 			}
 		}
-		out.Instances = append(out.Instances, ManualInstanceStatus{Model: inst.LogicalID, ID: inst.Key, Role: role, State: inst.State, Active: inst.Active, Slots: slots, AdministrativeLimit: s.limit(inst.LogicalID), SlotsSource: source, GPUs: gpus, Draining: inst.Draining})
+		out.Instances = append(out.Instances, ManualInstanceStatus{ReasonCode: reasonCode, Model: inst.LogicalID, ID: inst.Key, Role: role, State: inst.State, Active: inst.Active, Slots: slots, AdministrativeLimit: s.limit(inst.LogicalID), SlotsSource: source, GPUs: gpus, Draining: inst.Draining})
 	}
 	modelIDs := make([]string, 0, len(s.placement.cfg.Models))
 	for model := range s.placement.cfg.Models {
@@ -247,6 +250,9 @@ func (d Decision) waitReason() string {
 // updateManualWait records a pending request with the decision that keeps it
 // waiting.
 func (s *FIFO) updateManualWait(req HandlerReq, destination string, decision Decision) {
+	if decision.ReplicaReason != "" {
+		decision.Reason = decision.ReplicaReason
+	}
 	s.updateManualRequest(req, "pending", destination, decision.waitReason())
 	if status, ok := s.placement.manualRequests[req.RequestID]; ok && req.RequestID != "" {
 		status.ReasonCode = string(decision.Reason)

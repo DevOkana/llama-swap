@@ -95,9 +95,12 @@ valor cero de `queueTimeoutSeconds` selecciona el valor predeterminado de 120 s;
 ## 6. Funciones opcionales
 
 - `maxReplicas: 2` habilita una segunda copia de un modelo de una sola GPU si
-  hay un destino apto y la política predice suficiente ahorro. Las opciones
+  hay un destino apto y la política predice suficiente ahorro o se alcanza
+  el umbral de peticiones en espera. Las opciones
   `replicaMinSavingsSeconds`, `replicaQueueThreshold` y `replicaTTLSeconds`
-  controlan admisión y tiempo de inactividad. Sin habilitarla no hay réplica.
+  controlan admisión y tiempo de inactividad. Por ejemplo, con umbral 4,
+  cuatro esperas del mismo modelo lógico permiten la copia aunque el ahorro
+  medido sea insuficiente. El valor cero desactiva el umbral.
 - Las políticas `auto`, `prefer`, `force` y `split`, la vista previa y el
   traslado, y la reasignación de peticiones se describen en
   [placement-api](../development/placement-api.md).

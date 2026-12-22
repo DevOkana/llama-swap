@@ -36,11 +36,15 @@ Replicas do not use tensor splitting and do not evict other models to start.
 The scheduler reuses a compatible READY instance with a free slot, choosing
 between available copies using observed service time and activity. When the
 primary is saturated and a second copy is eligible, it compares observed load and service durations: estimated primary queue
-ETA versus replica load plus service ETA. It starts the copy only when the
-estimated saving is greater than `replicaMinSavingsSeconds`. It gathers these
+ETA versus replica load plus service ETA. It starts the copy when the
+estimated saving is greater than `replicaMinSavingsSeconds` or the queue
+threshold is reached. It gathers these
 durations from completed scheduler loads and requests. Until both samples are
-available, it waits by default. `replicaQueueThreshold` enables an explicitly
-experimental queue length fallback; zero disables that fallback.
+available, it waits by default. A positive `replicaQueueThreshold` permits
+a copy as soon as that many requests are waiting for the logical model,
+including aliases and `setParamsByID` names. Active and cancelled requests
+are excluded. Below the threshold the measured ETA policy applies. Zero
+disables the queue override.
 Service durations are measured per completed inference request. The model's
 `ttl` controls idle unloading for both primary and replica instances unless a
 positive `replicaTTLSeconds` overrides the replica. An omitted model `ttl`
@@ -67,17 +71,30 @@ eviction (unless the model is protected) and uses the model TTL by default.
 Example:
 
 ```yaml
+routing:
+  router:
+    use: capacity
+    settings:
+      capacity:
+        placement: {}
 models:
   large:
+    cmd: llama-server --model /models/large.gguf --port ${PORT}
+    concurrencyLimit: 1
     placement:
       singleMiB: 18000
       maxReplicas: 2
       replicaMinSavingsSeconds: 2
-      replicaQueueThreshold: 0
+      replicaQueueThreshold: 4
       replicaTTLSeconds: 300
 ```
 
-The ETA settings are admission policy, not measured performance guarantees.
+With four waiting requests and an eligible second GPU, the scheduler starts
+a copy even if measured savings are small. Placement status exposes
+`reasonCode` on the replica (`replica-queue-threshold` or `replica-eta-savings`)
+and waiting requests (`replica-no-empty-gpu`, `replica-below-threshold` or
+`replica-insufficient-savings`). The idle TTL keeps the copy available for
+subsequent bursts.
 Use production timing telemetry to choose the savings margin; no fixed GPU
 throughput assumptions are built into the scheduler.
 

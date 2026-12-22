@@ -23,6 +23,14 @@ const (
 type Reason string
 
 const (
+	ReasonReplicaQueueThreshold      Reason = "replica-queue-threshold"
+	ReasonReplicaETASavings          Reason = "replica-eta-savings"
+	ReasonReplicaBelowThreshold      Reason = "replica-below-threshold"
+	ReasonReplicaInsufficientSavings Reason = "replica-insufficient-savings"
+	ReasonReplicaNoEmptyGPU          Reason = "replica-no-empty-gpu"
+)
+
+const (
 	ReasonCompatibleReady     Reason = "compatible-ready"
 	ReasonCompatibleLoading   Reason = "compatible-loading"
 	ReasonCompatibleSaturated Reason = "compatible-saturated"
@@ -169,6 +177,8 @@ type Decision struct {
 	// Context is the context size the decision was planned for. A load hands
 	// it to the process; zero means the model's configured context.
 	Context int
+	// ReplicaReason exposes admission policy without changing the physical plan reason.
+	ReplicaReason Reason
 }
 
 // PhysicalPlanner is a pure placement planner. It reads only its arguments and
