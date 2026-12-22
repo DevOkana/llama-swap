@@ -77,6 +77,8 @@ type ReqContextData struct {
 	ModelID          string
 	Streaming        bool
 	SendLoadingState bool
+	// Conversation fingerprints how the messages start; zero is unknown.
+	Conversation uint64
 	// Metadata is a request-scoped key/value bag that handlers may mutate
 	// while processing. The metrics middleware copies it into ActivityLogEntry.
 	Metadata map[string]string
@@ -347,6 +349,7 @@ func FetchContext(r *http.Request, cfg config.Config) (ReqContextData, error) {
 			realName = data.Model
 		}
 		data.ModelID = realName
+		data.Conversation = conversationWithSession(data.Conversation, r, cfg.UI.Activity.SessionID)
 		if mc, ok := cfg.Models[realName]; ok {
 			data.SendLoadingState = mc.SendLoadingState != nil && *mc.SendLoadingState
 		}
@@ -662,10 +665,11 @@ func extractContext(r *http.Request) (ReqContextData, error) {
 
 	if strings.Contains(contentType, "application/json") {
 		return ReqContextData{
-			Model:     gjson.GetBytes(bodyBytes, "model").String(),
-			Streaming: gjson.GetBytes(bodyBytes, "stream").Bool(),
-			ApiKey:    apiKey,
-			Metadata:  make(map[string]string),
+			Model:        gjson.GetBytes(bodyBytes, "model").String(),
+			Streaming:    gjson.GetBytes(bodyBytes, "stream").Bool(),
+			ApiKey:       apiKey,
+			Metadata:     make(map[string]string),
+			Conversation: conversationFingerprint(bodyBytes),
 		}, nil
 	}
 

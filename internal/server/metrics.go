@@ -18,6 +18,7 @@ import (
 	"github.com/mostlygeek/llama-swap/internal/event"
 	"github.com/mostlygeek/llama-swap/internal/hint"
 	"github.com/mostlygeek/llama-swap/internal/logmon"
+	"github.com/mostlygeek/llama-swap/internal/router/scheduler"
 	"github.com/mostlygeek/llama-swap/internal/server/usage"
 	"github.com/mostlygeek/llama-swap/internal/store"
 	"github.com/mostlygeek/llama-swap/internal/swaputil"
@@ -60,6 +61,10 @@ type metricsMonitor struct {
 	pruneStop context.CancelFunc
 	pruneDone chan struct{}
 	closeOnce sync.Once
+
+	// onPromptRead hears what each request cost to read. Nil when the router
+	// does not use it.
+	onPromptRead func(scheduler.PromptRead)
 }
 
 // capturePruneTimeout bounds one background prune. A prune after
@@ -408,6 +413,7 @@ func (mp *metricsMonitor) record(modelID string, task hint.Task, r *http.Request
 	} else if u.Found {
 		tm.Tokens = u.Tokens
 		tm.DurationMs = u.DurationMs
+		mp.reportPromptRead(r, recorder, u.Tokens)
 	}
 
 	tm.CaptureID = mp.newCaptureID(tm.Timestamp)
@@ -418,6 +424,23 @@ func (mp *metricsMonitor) record(modelID string, task hint.Task, r *http.Request
 	tm = stored
 	tm.HasCapture = mp.storeCapture(tm, r, recorder, cf, reqBody, reqHeaders, body)
 	mp.emitMetric(tm)
+}
+
+// reportPromptRead tells the router how much of the prompt the backend had to
+// read and how long that took, when it reports both.
+func (mp *metricsMonitor) reportPromptRead(r *http.Request, recorder *responseBodyCopier, tokens TokenMetrics) {
+	instance := recorder.Header().Get("X-Llama-Swap-Instance")
+	if mp.onPromptRead == nil || instance == "" || tokens.PromptMs < 0 || tokens.CachedTokens < 0 {
+		return
+	}
+	data, _ := swaputil.ReadContext(r.Context())
+	mp.onPromptRead(scheduler.PromptRead{
+		Instance:     instance,
+		Conversation: data.Conversation,
+		Read:         tokens.InputTokens - tokens.CachedTokens,
+		Cached:       tokens.CachedTokens,
+		ReadTime:     time.Duration(tokens.PromptMs) * time.Millisecond,
+	})
 }
 
 // storeCapture assembles a ReqRespCapture for the stored activity row tm,

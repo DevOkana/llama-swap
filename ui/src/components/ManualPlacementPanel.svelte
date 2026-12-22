@@ -81,6 +81,7 @@
   }
   const waitTexts: Record<string, string> = $derived({
     "compatible-saturated": t("manualplacementpanel.waiting_for_a_free_slot_on_a_running_copy_of_the_model"),
+    "conversation-copy-busy": t("manualplacementpanel.waiting_for_the_copy_that_holds_this_conversation"),
     "replica-below-threshold": t("manualplacementpanel.waiting_for_more_queued_requests_to_reach_the_replica_threshold"),
     "replica-insufficient-savings": t("manualplacementpanel.waiting_because_the_estimated_time_savings_are_too_small_to_start_a_second_"),
     "replica-no-empty-gpu": t("manualplacementpanel.waiting_for_an_empty_eligible_gpu_for_a_second_copy"),

@@ -311,7 +311,7 @@ func (b *baseRouter) GrantError(req scheduler.HandlerReq, err error) {
 // the router would never again be willing to evict this model.
 func (b *baseRouter) GrantServe(req scheduler.HandlerReq, modelID string) bool {
 	p := b.processes[modelID]
-	return b.grant(req, scheduler.HandlerResp{HandleFunc: b.trackedServe(modelID, req.RequestID, req.Inference, p)})
+	return b.grant(req, scheduler.HandlerResp{HandleFunc: b.trackedServe(modelID, req.RequestID, req.Inference, req.Slot, p)})
 }
 
 // StopProcesses implements scheduler.Effects, stopping the named processes in
@@ -358,7 +358,7 @@ func (b *baseRouter) StopProcessesAsync(timeout time.Duration, ids []string, don
 // The select on shutdownCtx.Done() is a release valve: if the router is
 // already shutting down, nobody is reading serveDoneCh, so we drop the
 // notification rather than blocking the HTTP goroutine forever.
-func (b *baseRouter) trackedServe(modelID, requestID string, inference bool, p process.Process) http.HandlerFunc {
+func (b *baseRouter) trackedServe(modelID, requestID string, inference bool, slot int, p process.Process) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if placementMode(b.config) {
 			w.Header().Set("X-Llama-Swap-Instance", modelID)
@@ -387,8 +387,25 @@ func (b *baseRouter) trackedServe(modelID, requestID string, inference bool, p p
 			case <-b.shutdownCtx.Done():
 			}
 		}()
+		if err := swaputil.PinSlot(r, slot); err != nil {
+			swaputil.SendError(w, r, err)
+			return
+		}
 		p.ServeHTTP(w, r)
 	}
+}
+
+// ObservePromptRead feeds a backend's own figures to the scheduler.
+func (b *baseRouter) ObservePromptRead(read scheduler.PromptRead) {
+	observer, ok := b.schedule.(interface{ OnPromptRead(scheduler.PromptRead) })
+	if !ok || !placementMode(b.config) {
+		return
+	}
+	go func() {
+		if err := b.runControl(b.shutdownCtx, func() { observer.OnPromptRead(read) }); err != nil {
+			b.logger.Debugf("%s: dropping prompt timing: %v", b.name, err)
+		}
+	}()
 }
 
 func (b *baseRouter) inflightGPUIDs(ctx context.Context, physicalID string) []string {
@@ -1012,6 +1029,8 @@ func (b *baseRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		Sequence:      requestSequence,
 		Inference:     placementMode(b.config) && placementInferenceRequest(req),
 		Client:        req.UserAgent(),
+		Conversation:  data.Conversation,
+		Slot:          scheduler.NoSlot,
 		PlacementMode: placementModeOverride,
 		GPUUUIDs:      gpuUUIDs,
 		// Unbuffered: a successful send on Respond proves the waiter is

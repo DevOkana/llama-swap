@@ -2243,6 +2243,7 @@ export const messages = {
   "modeleditor.policy_split": { en: "Split across GPUs", es: "Repartir entre varias GPU" },
   "modeleditor.field_policy_gpus": { en: "Policy GPUs", es: "GPU de la política" },
   "modeleditor.memory_on_gpu": { en: "Memory on {gpu}", es: "Memoria en la {gpu}" },
+  "manualplacementpanel.waiting_for_the_copy_that_holds_this_conversation": { en: "Waiting for the copy that holds this conversation", es: "Esperando a la copia que ya tiene esta conversación" },
 } as const satisfies Record<string, { en: string; es: string }>;
 
 export type MessageKey = keyof typeof messages;

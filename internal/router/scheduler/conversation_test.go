@@ -1,0 +1,213 @@
+package scheduler
+
+import (
+	"fmt"
+	"testing"
+	"time"
+)
+
+type conversationRig struct {
+	t    *testing.T
+	s    *FIFO
+	f    *fakePlacementEffects
+	now  *time.Time
+	next int
+}
+
+// newConversationRig starts with both copies of "m" ready, two slots each, and
+// no remembered conversation.
+func newConversationRig(t *testing.T) *conversationRig {
+	t.Helper()
+	f := newFakePlacementEffects(fifoReplicaGPUs(placementNow, 2))
+	model := replicaModel(16*placementGiB, 2)
+	model.LlamaServer = true
+	model.Slots = 2
+	s, now := newReplicaFIFO(t, f, map[string]PlacementModel{"m": model}, nil, 2)
+	r := &conversationRig{t: t, s: s, f: f, now: now}
+	for i := 0; i < 3; i++ {
+		r.ask(0)
+	}
+	completeReplicaLoad(t, s, f, "m")
+	completeReplicaLoad(t, s, f, ReplicaKey("m"))
+	for _, grant := range f.grants {
+		r.finish(grant)
+	}
+	for _, key := range []string{"m", ReplicaKey("m")} {
+		if s.placement.residents[key] == nil {
+			t.Fatalf("copy %s is not resident", key)
+		}
+		s.setVerifiedSlots(s.placement.residents[key], 2)
+		s.placement.residents[key].slots = nil
+	}
+	f.grants = nil
+	return r
+}
+
+func (r *conversationRig) ask(conversation uint64) string {
+	r.next++
+	id := fmt.Sprintf("r%d", r.next)
+	r.s.OnRequest(HandlerReq{
+		Model: "m", Ctx: replicaContext(id), RequestID: id, Revision: 1, Sequence: uint64(r.next), Inference: true,
+		Conversation: conversation, Slot: NoSlot,
+		Admit: make(chan error, 1), Respond: make(chan HandlerResp, 1), PositionCh: make(chan int, 1),
+	})
+	return id
+}
+
+func (r *conversationRig) grant(id string) *placementGrant {
+	for i := range r.f.grants {
+		if r.f.grants[i].req.RequestID == id {
+			return &r.f.grants[i]
+		}
+	}
+	return nil
+}
+
+func (r *conversationRig) served(id string) placementGrant {
+	r.t.Helper()
+	grant := r.grant(id)
+	if grant == nil || !grant.serve {
+		r.t.Fatalf("request %s was not served", id)
+	}
+	return *grant
+}
+
+func (r *conversationRig) finish(grant placementGrant) {
+	r.s.OnServeDone(ServeDoneEvent{ModelID: grant.model, RequestID: grant.req.RequestID, Inference: true})
+}
+
+func TestConversation_ReturnsToItsCopyAndSlot(t *testing.T) {
+	r := newConversationRig(t)
+	type place struct {
+		copy string
+		slot int
+	}
+	home := map[uint64]place{}
+	seen := map[place]bool{}
+	// One at a time: load alone would send all four to the first copy.
+	for c := uint64(1); c <= 4; c++ {
+		grant := r.served(r.ask(c))
+		at := place{grant.model, grant.req.Slot}
+		if at.slot == NoSlot || seen[at] {
+			t.Fatalf("conversation %d overwrote another at %+v", c, at)
+		}
+		seen[at], home[c] = true, at
+		*r.now = r.now.Add(time.Second)
+		r.finish(grant)
+	}
+	for turn := 0; turn < 3; turn++ {
+		for _, order := range [][]uint64{{4, 1, 3, 2}} {
+			var open []placementGrant
+			for _, c := range order {
+				grant := r.served(r.ask(c))
+				if got := (place{grant.model, grant.req.Slot}); got != home[c] {
+					t.Fatalf("turn %d: conversation %d went to %+v, its context is at %+v", turn, c, got, home[c])
+				}
+				open = append(open, grant)
+			}
+			for _, grant := range open {
+				r.finish(grant)
+			}
+		}
+	}
+}
+
+// fillHome leaves conversation 1 known on a copy whose two slots are busy.
+func fillHome(r *conversationRig, tokens int) (home string, busy []placementGrant) {
+	r.t.Helper()
+	first := r.served(r.ask(1))
+	home = first.model
+	r.s.OnPromptRead(PromptRead{Instance: home, Conversation: 1, Read: tokens, ReadTime: time.Duration(tokens) * time.Millisecond})
+	r.finish(first)
+	r.s.placement.residents[home].serviceTime = 10 * time.Second
+	for i := 0; i < 2; i++ {
+		req := HandlerReq{
+			Model: "m", Ctx: replicaContext("busy"), RequestID: fmt.Sprintf("busy%d", i), Inference: true, Conversation: uint64(100 + i),
+			PlacementMode: "instance", GPUUUIDs: []string{home},
+			Admit: make(chan error, 1), Respond: make(chan HandlerResp, 1), PositionCh: make(chan int, 1),
+		}
+		r.s.OnRequest(req)
+		busy = append(busy, r.served(req.RequestID))
+	}
+	return home, busy
+}
+
+func TestConversation_WaitsOnlyWhileCheaperThanReadingAgain(t *testing.T) {
+	r := newConversationRig(t)
+	home, busy := fillHome(r, 60000)
+	// The second busy request took conversation 1's slot; give it back so the
+	// copy still holds its 60 s of context.
+	r.s.placement.residents[home].slots[0].conversation = 1
+	r.s.placement.residents[home].slots[0].tokens = 60000
+
+	id := r.ask(1)
+	if r.grant(id) != nil {
+		t.Fatal("a 10 s wait should beat reading for 60 s")
+	}
+	if _, ok := r.s.NextPlacementDelay(); !ok {
+		t.Fatal("a waiting conversation must be looked at again without other traffic")
+	}
+	r.finish(busy[0])
+	if got := r.served(id); got.model != home {
+		t.Fatalf("served by %s, context is on %s", got.model, home)
+	}
+}
+
+func TestConversation_NeverWaitsLongerThanReadingAgain(t *testing.T) {
+	r := newConversationRig(t)
+	home, _ := fillHome(r, 20000)
+	r.s.placement.residents[home].slots[0].conversation = 1
+	r.s.placement.residents[home].slots[0].tokens = 20000
+
+	id := r.ask(1)
+	if r.grant(id) != nil {
+		t.Fatal("expected to wait at first")
+	}
+	*r.now = r.now.Add(21 * time.Second)
+	r.s.OnPlacementTimer()
+	if got := r.served(id); got.model == home {
+		t.Fatal("the busy copy cannot have served it")
+	}
+}
+
+func TestConversation_ShortContextMovesAtOnce(t *testing.T) {
+	r := newConversationRig(t)
+	home, _ := fillHome(r, 500)
+	r.s.placement.residents[home].slots[0].conversation = 1
+	r.s.placement.residents[home].slots[0].tokens = 500
+	if got := r.served(r.ask(1)); got.model == home {
+		t.Fatal("reading for 0.5 s should beat a 10 s wait")
+	}
+}
+
+func TestConversation_ForgottenWithItsCopy(t *testing.T) {
+	r := newConversationRig(t)
+	first := r.served(r.ask(1))
+	r.finish(first)
+	delete(r.s.placement.residents, first.model)
+	if _, ok := r.s.conversationSlotOn(first.model, 1); ok {
+		t.Fatal("an unloaded copy still claims a conversation")
+	}
+}
+
+func TestConversation_ManualInstanceWins(t *testing.T) {
+	r := newConversationRig(t)
+	first := r.served(r.ask(1))
+	r.finish(first)
+	other := ReplicaKey("m")
+	if first.model == other {
+		other = "m"
+	}
+	r.s.OnRequest(HandlerReq{
+		Model: "m", Ctx: replicaContext("manual"), RequestID: "manual", Inference: true, Conversation: 1,
+		PlacementMode: "instance", GPUUUIDs: []string{other},
+		Admit: make(chan error, 1), Respond: make(chan HandlerResp, 1), PositionCh: make(chan int, 1),
+	})
+	if got := r.served("manual"); got.model != other {
+		t.Fatalf("served by %s, the operator chose %s", got.model, other)
+	}
+	// The conversation now lives where it was last served.
+	if got := r.served(r.ask(1)); got.model != other {
+		t.Fatalf("served by %s after moving to %s", got.model, other)
+	}
+}

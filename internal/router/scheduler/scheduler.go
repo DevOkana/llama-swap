@@ -150,6 +150,11 @@ type HandlerReq struct {
 	// Inference marks endpoints that produce inference results. Non-inference
 	// model routes still occupy scheduler slots but do not train replica timing.
 	Inference bool
+	// Conversation fingerprints how the request's messages start, so later
+	// turns can return to the copy holding their context. Zero is unknown.
+	Conversation uint64
+	// Slot is the backend slot chosen at grant time, or NoSlot.
+	Slot int
 	// PlacementMode/GPUUUIDs are an authorized, per-request routing override.
 	PlacementMode string
 	GPUUUIDs      []string

@@ -127,6 +127,7 @@ type placementResident struct {
 	serviceTime   time.Duration
 	serviceCount  int
 	replicaReason Reason
+	slots         []conversationSlot
 }
 
 type replicaTiming struct {
@@ -192,6 +193,7 @@ type placementState struct {
 	placementRetryAt   time.Time
 	timings            map[string]replicaTiming
 	serviceStarts      map[string]placementServiceStart
+	reads              map[string]promptReads
 	moves              map[string]PlacementPolicy
 	manualRequests     map[string]ManualRequestStatus
 	manualRequestOrder []string
@@ -332,6 +334,7 @@ func (s *FIFO) EnablePlacement(cfg PlacementConfig) error {
 		stoppingVictims:    make(map[string]bool),
 		timings:            make(map[string]replicaTiming),
 		serviceStarts:      make(map[string]placementServiceStart),
+		reads:              make(map[string]promptReads),
 		moves:              make(map[string]PlacementPolicy),
 		manualRequests:     make(map[string]ManualRequestStatus),
 	}
@@ -1596,6 +1599,7 @@ func (s *FIFO) planPlacementRequestSnapshot(req HandlerReq, canonical string, no
 	}
 	_, offline, circuit := s.filteredPlacementSnapshot(canonical, fullSnapshot)
 	decision = s.unavailableGPUReason(now, fullSnapshot, decision, request, maxReplicas, offline, circuit)
+	decision = s.keepConversation(req, canonical, snapshot, request, decision, now)
 	decision.Context = request.Signature.Context
 	if preferredGPU != "" {
 		if decision.Action == ActionReuse || (decision.Action == ActionWait && (decision.Reason == ReasonCompatibleCommitted || decision.Reason == ReasonCompatibleLoading || decision.Reason == ReasonCompatibleSaturated)) {
@@ -2465,6 +2469,7 @@ func (s *FIFO) grantPhysical(req HandlerReq, physical, canonical string) {
 	if err := swaputil.SetReqData(req.Ctx, "fifo_priority", strconv.Itoa(s.cfg.Priority[canonical])); err != nil {
 		s.logger.Debugf("failed to set fifo_priority metadata: %v", err)
 	}
+	req.Slot = s.takeSlot(req, physical, canonical, s.placement.cfg.Clock())
 	if s.effects.GrantServe(req, physical) {
 		s.inFlight[physical]++
 		if req.Inference {
@@ -2473,6 +2478,7 @@ func (s *FIFO) grantPhysical(req HandlerReq, physical, canonical string) {
 		s.placement.logicalByPhysical[physical] = canonical
 		s.updateManualRequest(req, "active", physical, "dispatched")
 	} else {
+		s.freeSlot(physical, req.RequestID, s.placement.cfg.Clock())
 		s.release(canonical)
 		s.updateManualRequest(req, "cancelled", "", "client disconnected before dispatch")
 	}
@@ -2827,6 +2833,7 @@ func (s *FIFO) onServeDonePlacement(ev ServeDoneEvent) {
 	s.release(logical)
 
 	now := s.placement.cfg.Clock()
+	s.freeSlot(ev.ModelID, ev.RequestID, now)
 	if ev.Inference {
 		if start, ok := s.placement.serviceStarts[ev.RequestID]; ok {
 			elapsed := now.Sub(start.at)

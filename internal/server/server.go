@@ -26,6 +26,7 @@ import (
 	"github.com/mostlygeek/llama-swap/internal/mcptools/sourcecode"
 	"github.com/mostlygeek/llama-swap/internal/perf"
 	"github.com/mostlygeek/llama-swap/internal/router"
+	"github.com/mostlygeek/llama-swap/internal/router/scheduler"
 	"github.com/mostlygeek/llama-swap/internal/store"
 	"github.com/mostlygeek/llama-swap/internal/swaputil"
 	"github.com/mostlygeek/llama-swap/internal/tailcat"
@@ -355,6 +356,9 @@ func New(cfg config.Config, logs *logmon.Group, perfCtl *perf.Controller, st sto
 	// a nil *perf.Controller must stay a nil interface
 	if perfCtl != nil {
 		s.perf = perfCtl
+	}
+	if observer, ok := local.(interface{ ObservePromptRead(scheduler.PromptRead) }); ok {
+		s.metrics.onPromptRead = observer.ObservePromptRead
 	}
 	s.capcompat = capcompat.New(st.Cache(), logs.ProxyLogs)
 	peer.StartCatalog(st.Cache(), func(peerID string) {
