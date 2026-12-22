@@ -24,6 +24,7 @@
     resumeInference,
     setActiveProfile,
     pendingProfileSwitch,
+    versionInfo,
   } from "./stores/api";
   import { initScreenWidth } from "./stores/theme";
   import { currentRoute } from "./stores/route";
@@ -248,30 +249,40 @@
             </a>
           {/if}
         {/if}
-        {#if $profiles.length > 0}
-          <div class="ml-auto flex items-center gap-2">
-            <span class="text-muted-foreground hidden text-xs sm:inline">Profile</span>
-            <Select.Root
-              type="single"
-              value={$activeProfile ?? noProfileValue}
-              onValueChange={(value) => value && void handleProfileChange(value)}
-            >
-              <Select.Trigger
-                class="w-40"
-                aria-label="Active profile"
-                disabled={$pendingProfileSwitch !== undefined}
+        <div class="ml-auto flex items-center gap-3">
+          {#if $profiles.length > 0}
+            <div class="flex items-center gap-2">
+              <span class="text-muted-foreground hidden text-xs sm:inline">Profile</span>
+              <Select.Root
+                type="single"
+                value={$activeProfile ?? noProfileValue}
+                onValueChange={(value) => value && void handleProfileChange(value)}
               >
-                {$activeProfile ?? "None"}
-              </Select.Trigger>
-              <Select.Content>
-                <Select.Item value={noProfileValue}>None</Select.Item>
-                {#each $profiles as profile (profile.id)}
-                  <Select.Item value={profile.id}>{profile.id}</Select.Item>
-                {/each}
-              </Select.Content>
-            </Select.Root>
-          </div>
-        {/if}
+                <Select.Trigger
+                  class="w-40"
+                  aria-label="Active profile"
+                  disabled={$pendingProfileSwitch !== undefined}
+                >
+                  {$activeProfile ?? "None"}
+                </Select.Trigger>
+                <Select.Content>
+                  <Select.Item value={noProfileValue}>None</Select.Item>
+                  {#each $profiles as profile (profile.id)}
+                    <Select.Item value={profile.id}>{profile.id}</Select.Item>
+                  {/each}
+                </Select.Content>
+              </Select.Root>
+            </div>
+          {/if}
+          {#if $versionInfo.version !== "unknown"}
+            <a
+              href="#/settings"
+              class="text-muted-foreground hover:text-foreground shrink-0 font-mono text-xs"
+              title={`${$versionInfo.version} (${$versionInfo.commit.substring(0, 7)}) · ${$versionInfo.build_date}`}
+              >{$versionInfo.version}</a
+            >
+          {/if}
+        </div>
       </header>
 
       <main class="relative min-h-0 flex-1 overflow-auto p-2 sm:p-4">
