@@ -69,12 +69,12 @@ func resolveLocal(mm config.ModelManagerConfig, dirID, path string) (*localModel
 	lm.logicalPaths = slices.Clone(files)
 	for i, f := range files {
 		cleanF := filepath.Clean(f)
-		if !strings.HasPrefix(cleanF, filepath.Clean(root)+string(os.PathSeparator)) && cleanF != filepath.Clean(root) {
-			return nil, errors.New("path traversal detected")
-		}
 		resolved, err := filepath.EvalSymlinks(cleanF)
 		if err != nil {
 			return nil, fmt.Errorf("model file missing: %s", filepath.Base(f))
+		}
+		if !strings.HasPrefix(resolved, root+string(os.PathSeparator)) && resolved != root {
+			return nil, errors.New("path traversal detected")
 		}
 		if err := within(root, resolved); err != nil {
 			return nil, err
@@ -455,10 +455,14 @@ func (lm *localModel) unchanged() error {
 	}
 	for i, f := range lm.files {
 		cleanLogical := filepath.Clean(logical[i])
-		if !strings.HasPrefix(cleanLogical, filepath.Clean(lm.root)+string(os.PathSeparator)) && cleanLogical != filepath.Clean(lm.root) {
+		now, err := filepath.EvalSymlinks(cleanLogical)
+		if err != nil {
+			return errors.New("source path now leads to another file: " + filepath.Base(logical[i]))
+		}
+		if !strings.HasPrefix(now, lm.root+string(os.PathSeparator)) && now != lm.root {
 			return errors.New("path traversal detected")
 		}
-		if now, err := filepath.EvalSymlinks(cleanLogical); err != nil || now != f {
+		if now != f {
 			return errors.New("source path now leads to another file: " + filepath.Base(logical[i]))
 		}
 		fi, err := os.Lstat(filepath.Clean(f))
