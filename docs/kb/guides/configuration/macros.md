@@ -104,6 +104,31 @@ Two things to know:
 This is the recommended way to keep secrets out of a config file you want to
 commit. See `guides/api-integration/api-keys-and-auth`.
 
+### Environment inherited by model commands
+
+llama-swap removes `LLAMA_SWAP_UI_SECRET`, `LLAMA_SWAP_API_KEY`, and variables
+referenced by its own API keys, manager keys, authentication keys, UI session
+secret and peer credentials from the environment inherited by child processes.
+The credential names are recalculated when configuration is reloaded.
+Ordinary variables such as `HF_TOKEN` are still inherited unless they also
+supply a llama-swap credential.
+
+A model can explicitly request a variable in its `cmd`, `cmdStop` or `env`.
+For example, to share a key with a backend that needs it:
+
+```yaml
+apiKeys: ["${env.SHARED_KEY}"]
+models:
+  backend:
+    cmd: llama-server --port ${PORT} -m /models/a.gguf
+    env:
+      - "SHARED_KEY=${env.SHARED_KEY}"
+```
+
+The explicit model environment takes precedence over inherited values.
+The same environment is used for the start and stop commands, including
+when GPU placement is active.
+
 ## Macros work almost everywhere
 
 Not just `cmd` — `cmdStop`, `proxy`, `checkEndpoint`, `metadata`, `filters`,

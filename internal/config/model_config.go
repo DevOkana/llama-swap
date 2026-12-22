@@ -330,6 +330,9 @@ type ModelConfig struct {
 
 	// Copy of HealthCheckTimeout from global config
 	HealthCheckTimeout int `yaml:"healthCheckTimeout"`
+
+	childCredentials []string
+	allowedEnv       []string
 }
 
 // UnmarshalYAML applies model defaults and checks capacity values before YAML

@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mostlygeek/llama-swap/internal/childenv"
 	"github.com/mostlygeek/llama-swap/internal/config"
 	"github.com/mostlygeek/llama-swap/internal/perf"
 )
@@ -110,7 +111,7 @@ func (x *XpuSmi) Collect(ctx context.Context) ([]perf.Metric, error) {
 func runXpuSmi(ctx context.Context, bin string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, xpuSmiTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, bin, args...).Output()
+	out, err := childenv.CommandContext(ctx, bin, args...).Output()
 	if ctx.Err() == context.DeadlineExceeded {
 		return nil, fmt.Errorf("xpu-smi %s timed out after %s", args[0], xpuSmiTimeout)
 	}

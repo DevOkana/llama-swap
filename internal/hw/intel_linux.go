@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+
+	"github.com/mostlygeek/llama-swap/internal/childenv"
 )
 
 // detectIntel enumerates Intel GPUs with xpu-smi (Intel XPU Manager). The
@@ -42,7 +44,7 @@ func detectXPUSMI(ctx context.Context) ([]detectedAccelerator, error) {
 	// discovery -d <id> -j prints full per-device detail including
 	// memory_physical_size_byte; the bare listing omits memory. Device ids are
 	// not known ahead of time, so first list, then query each device.
-	output, err := exec.CommandContext(ctx, "xpu-smi", "discovery", "-j").Output()
+	output, err := childenv.CommandContext(ctx, "xpu-smi", "discovery", "-j").Output()
 	if err != nil {
 		return nil, fmt.Errorf("querying xpu-smi: %w", err)
 	}
@@ -78,7 +80,7 @@ func detectXPUSMI(ctx context.Context) ([]detectedAccelerator, error) {
 
 func queryXPUSMIDevice(ctx context.Context, deviceID int) (xpusmiDevice, error) {
 	var device xpusmiDevice
-	output, err := exec.CommandContext(ctx, "xpu-smi", "discovery", "-d", fmt.Sprint(deviceID), "-j").Output() // #nosec G204 -- launches a fixed system probe binary with an integer device index, not attacker-controlled input
+	output, err := childenv.CommandContext(ctx, "xpu-smi", "discovery", "-d", fmt.Sprint(deviceID), "-j").Output() // #nosec G204 -- launches a fixed system probe binary with an integer device index, not attacker-controlled input
 	if err != nil {
 		return device, fmt.Errorf("querying xpu-smi device %d: %w", deviceID, err)
 	}

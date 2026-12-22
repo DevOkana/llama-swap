@@ -33,7 +33,9 @@ var identityMapPaths = map[string]bool{
 // merged in sorted filename order. The merged document is passed through the
 // existing LoadConfigFromReader pipeline unchanged.
 func LoadConfigSources(configPath, configDir string) (Config, error) {
-	return loadConfigSources(configPath, configDir, LoadConfigFromReader)
+	return loadConfigSources(configPath, configDir, func(r io.Reader, sources ...envSource) (Config, error) {
+		return loadConfigFromReader(r, true, nil, sources...)
+	})
 }
 
 // LoadConfigSourcesForReadOnly loads the merged configuration without a live
@@ -44,12 +46,12 @@ func LoadConfigSourcesForReadOnly(configPath, configDir string, fallback Config)
 	if capacity := fallback.Routing.Router.Settings.Capacity; capacity != nil {
 		placement = capacity.Placement
 	}
-	return loadConfigSources(configPath, configDir, func(r io.Reader) (Config, error) {
-		return loadConfigFromReader(r, false, placement)
+	return loadConfigSources(configPath, configDir, func(r io.Reader, sources ...envSource) (Config, error) {
+		return loadConfigFromReader(r, false, placement, sources...)
 	})
 }
 
-func loadConfigSources(configPath, configDir string, load func(io.Reader) (Config, error)) (Config, error) {
+func loadConfigSources(configPath, configDir string, load func(io.Reader, ...envSource) (Config, error)) (Config, error) {
 	if configPath == "" && configDir == "" {
 		return Config{}, fmt.Errorf("at least one of -config or -config-dir must be provided")
 	}
@@ -90,11 +92,13 @@ func loadConfigSources(configPath, configDir string, load func(io.Reader) (Confi
 	}
 
 	var merged *yaml.Node
+	var sources []envSource
 	for _, p := range sourcePaths {
-		node, err := parseSource(p)
+		node, source, err := parseSource(p)
 		if err != nil {
 			return Config{}, err
 		}
+		sources = append(sources, source)
 		if node == nil {
 			continue // empty file
 		}
@@ -117,7 +121,7 @@ func loadConfigSources(configPath, configDir string, load func(io.Reader) (Confi
 	if err != nil {
 		return Config{}, fmt.Errorf("failed to marshal merged config: %w", err)
 	}
-	return load(strings.NewReader(string(out)))
+	return load(strings.NewReader(string(out)), sources...)
 }
 
 // listYAMLFiles returns the top-level *.yml and *.yaml files in dir, sorted by
@@ -149,18 +153,18 @@ func listYAMLFiles(dir string) ([]string, error) {
 // Env macros (${env.VAR}) are substituted at the string level before YAML
 // parsing so that flow-style constructs like [${env.API_KEY}] parse
 // correctly — the brace would otherwise be interpreted as a flow mapping.
-func parseSource(path string) (*yaml.Node, error) {
+func parseSource(path string) (*yaml.Node, envSource, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read config %s: %w", path, err)
+		return nil, envSource{}, fmt.Errorf("failed to read config %s: %w", path, err)
 	}
 	yamlStr, err := substituteEnvMacros(string(data))
 	if err != nil {
-		return nil, fmt.Errorf("config %s: %w", path, err)
+		return nil, envSource{}, fmt.Errorf("config %s: %w", path, err)
 	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal([]byte(yamlStr), &doc); err != nil {
-		return nil, fmt.Errorf("failed to parse config %s: %w", path, err)
+		return nil, envSource{}, fmt.Errorf("failed to parse config %s: %w", path, err)
 	}
 	// yaml.Unmarshal into a yaml.Node yields a DocumentNode whose Content[0]
 	// is the actual root. Unwrap it so callers see the real top-level node.
@@ -169,12 +173,12 @@ func parseSource(path string) (*yaml.Node, error) {
 		root = root.Content[0]
 	}
 	if root.Kind == 0 || root.Content == nil {
-		return nil, nil
+		return nil, envSource{}, nil
 	}
 	if root.Kind != yaml.MappingNode {
-		return nil, fmt.Errorf("config %s: top-level YAML must be a mapping", path)
+		return nil, envSource{}, fmt.Errorf("config %s: top-level YAML must be a mapping", path)
 	}
-	return root, nil
+	return root, readEnvSource(string(data)), nil
 }
 
 // mergeNodes merges src into dst (both MappingNodes) in place. Keys present in

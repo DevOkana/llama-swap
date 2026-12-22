@@ -21,6 +21,7 @@ import (
 
 	"github.com/mostlygeek/llama-swap/docs"
 	"github.com/mostlygeek/llama-swap/internal/auth"
+	"github.com/mostlygeek/llama-swap/internal/childenv"
 	"github.com/mostlygeek/llama-swap/internal/config"
 	"github.com/mostlygeek/llama-swap/internal/docagent"
 	"github.com/mostlygeek/llama-swap/internal/event"
@@ -258,6 +259,7 @@ func main() {
 		slog.Error("failed to load config", "config", *flagConfig, "config-dir", *flagConfigDir, "error", err)
 		os.Exit(1)
 	}
+	childenv.SetCredentials(cfg.ChildCredentials())
 	initialConfigHash, err := hashConfigSources(*flagConfig, *flagConfigDir)
 	if err != nil {
 		slog.Error("failed to hash config sources", "error", err)
@@ -530,6 +532,7 @@ func main() {
 		old := activeSrv
 		oldStore := activeStore
 		modelManager.AttachRetiring(newCfg, newSrv, old)
+		childenv.SetCredentials(newCfg.ChildCredentials())
 		activeSrv = newSrv
 		activeStore = newStore
 		activeStorePaths = newStorePaths

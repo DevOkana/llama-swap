@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mostlygeek/llama-swap/internal/childenv"
 	"github.com/shirou/gopsutil/v4/cpu"
 )
 
@@ -137,7 +138,7 @@ func QueryNvidiaPlacement(ctx context.Context) ([]NvidiaPlacementGPU, error) {
 		return nil, errNvidiaSMINotAvailable
 	}
 	sampledAt := time.Now()
-	deviceOutput, err := exec.CommandContext(ctx, "nvidia-smi", "--query-gpu=uuid,memory.total,memory.used,memory.reserved", "--format=csv,noheader,nounits").CombinedOutput()
+	deviceOutput, err := childenv.CommandContext(ctx, "nvidia-smi", "--query-gpu=uuid,memory.total,memory.used,memory.reserved", "--format=csv,noheader,nounits").CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("querying NVIDIA placement devices: %w: %s", err, strings.TrimSpace(string(deviceOutput)))
 	}
@@ -145,7 +146,7 @@ func QueryNvidiaPlacement(ctx context.Context) ([]NvidiaPlacementGPU, error) {
 	if err != nil {
 		return nil, err
 	}
-	processOutput, err := exec.CommandContext(ctx, "nvidia-smi", "--query-compute-apps=gpu_uuid,pid,used_memory", "--format=csv,noheader,nounits").CombinedOutput()
+	processOutput, err := childenv.CommandContext(ctx, "nvidia-smi", "--query-compute-apps=gpu_uuid,pid,used_memory", "--format=csv,noheader,nounits").CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("querying NVIDIA compute processes: %w: %s", err, strings.TrimSpace(string(processOutput)))
 	}
@@ -184,7 +185,7 @@ func QueryNvidiaPlacementFor(ctx context.Context, uuids []string) ([]NvidiaPlace
 
 func queryNvidiaPlacementGPU(ctx context.Context, uuid, deviceFields, processFields string) NvidiaPlacementGPU {
 	sampledAt := time.Now()
-	deviceOutput, err := exec.CommandContext(ctx, "nvidia-smi", "-i", uuid, "--query-gpu="+deviceFields, "--format=csv,noheader,nounits").CombinedOutput()
+	deviceOutput, err := childenv.CommandContext(ctx, "nvidia-smi", "-i", uuid, "--query-gpu="+deviceFields, "--format=csv,noheader,nounits").CombinedOutput()
 	if err != nil {
 		return NvidiaPlacementGPU{UUID: uuid, Err: fmt.Sprintf("querying GPU: %v: %s", err, strings.TrimSpace(string(deviceOutput)))}
 	}
@@ -195,7 +196,7 @@ func queryNvidiaPlacementGPU(ctx context.Context, uuid, deviceFields, processFie
 		}
 		return NvidiaPlacementGPU{UUID: uuid, Err: err.Error()}
 	}
-	processOutput, err := exec.CommandContext(ctx, "nvidia-smi", "-i", uuid, "--query-compute-apps="+processFields, "--format=csv,noheader,nounits").CombinedOutput()
+	processOutput, err := childenv.CommandContext(ctx, "nvidia-smi", "-i", uuid, "--query-compute-apps="+processFields, "--format=csv,noheader,nounits").CombinedOutput()
 	if err != nil {
 		devices[0].Err = fmt.Sprintf("querying GPU processes: %v: %s", err, strings.TrimSpace(string(processOutput)))
 	} else if err := applyNvidiaPlacementProcesses(devices, string(processOutput)); err != nil {
@@ -294,7 +295,7 @@ func detectNvidia(ctx context.Context, snapshot *HardwareSnapshot) ([]detectedAc
 	}
 
 	const fields = "index,name,uuid,pci.bus_id,memory.total,driver_version,power.limit"
-	output, err := exec.CommandContext(ctx, "nvidia-smi", "--query-gpu="+fields, "--format=csv,noheader,nounits").Output()
+	output, err := childenv.CommandContext(ctx, "nvidia-smi", "--query-gpu="+fields, "--format=csv,noheader,nounits").Output()
 	if err != nil {
 		return nil, fmt.Errorf("querying nvidia-smi: %w", err)
 	}
@@ -303,12 +304,12 @@ func detectNvidia(ctx context.Context, snapshot *HardwareSnapshot) ([]detectedAc
 		return nil, err
 	}
 
-	architectureOutput, architectureErr := exec.CommandContext(ctx, "nvidia-smi", "--query-gpu=index,architecture", "--format=csv,noheader,nounits").Output()
+	architectureOutput, architectureErr := childenv.CommandContext(ctx, "nvidia-smi", "--query-gpu=index,architecture", "--format=csv,noheader,nounits").Output()
 	if architectureErr == nil {
 		applyNvidiaArchitectures(records, string(architectureOutput))
 	}
 	if hasMissingNvidiaArchitecture(records) {
-		computeOutput, computeErr := exec.CommandContext(ctx, "nvidia-smi", "--query-gpu=index,compute_cap", "--format=csv,noheader,nounits").Output()
+		computeOutput, computeErr := childenv.CommandContext(ctx, "nvidia-smi", "--query-gpu=index,compute_cap", "--format=csv,noheader,nounits").Output()
 		if computeErr == nil {
 			applyNvidiaComputeCapabilities(records, string(computeOutput))
 		}
@@ -350,7 +351,7 @@ func DetectNvidiaGPUUUIDs(ctx context.Context) ([]string, error) {
 	if _, err := exec.LookPath("nvidia-smi"); err != nil {
 		return nil, errNvidiaSMINotAvailable
 	}
-	output, err := exec.CommandContext(ctx, "nvidia-smi", "--query-gpu=uuid", "--format=csv,noheader,nounits").CombinedOutput()
+	output, err := childenv.CommandContext(ctx, "nvidia-smi", "--query-gpu=uuid", "--format=csv,noheader,nounits").CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("querying current NVIDIA GPU inventory: %w: %s", err, strings.TrimSpace(string(output)))
 	}
@@ -377,7 +378,7 @@ func ProbeNvidiaGPUUUID(ctx context.Context, uuid string) error {
 	if _, err := exec.LookPath("nvidia-smi"); err != nil {
 		return errNvidiaSMINotAvailable
 	}
-	output, err := exec.CommandContext(ctx, "nvidia-smi", "-i", uuid, "--query-gpu=uuid", "--format=csv,noheader,nounits").CombinedOutput()
+	output, err := childenv.CommandContext(ctx, "nvidia-smi", "-i", uuid, "--query-gpu=uuid", "--format=csv,noheader,nounits").CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("probing NVIDIA GPU %s: %w: %s", uuid, err, strings.TrimSpace(string(output)))
 	}

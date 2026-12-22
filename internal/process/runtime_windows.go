@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os/exec"
 	"syscall"
+
+	"github.com/mostlygeek/llama-swap/internal/childenv"
 )
 
 // setProcAttributes sets platform-specific process attributes. CREATE_NO_WINDOW
@@ -52,6 +54,7 @@ func taskkillProcessTree(cmd *exec.Cmd, force bool) error {
 	}
 	args = append(args, "/t", "/pid", fmt.Sprintf("%d", cmd.Process.Pid))
 	kill := exec.Command("taskkill", args...)
+	kill.Env = childenv.Filter(kill.Environ(), childenv.CredentialNames(), nil)
 	setProcAttributes(kill)
 	return kill.Run()
 }

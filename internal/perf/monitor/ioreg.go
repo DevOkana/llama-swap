@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os/exec"
 	"regexp"
 	"strconv"
 
+	"github.com/mostlygeek/llama-swap/internal/childenv"
 	"github.com/mostlygeek/llama-swap/internal/config"
 	"github.com/mostlygeek/llama-swap/internal/perf"
 	"github.com/shirou/gopsutil/v4/mem"
@@ -25,7 +25,7 @@ func NewIoreg() *Ioreg { return &Ioreg{} }
 func (i *Ioreg) Name() string { return config.MonitorIoreg }
 
 func (i *Ioreg) Collect(ctx context.Context) ([]perf.Metric, error) {
-	out, err := exec.CommandContext(ctx, "ioreg", "-r", "-c", "IOGPU", "-d", "1", "-f").Output()
+	out, err := childenv.CommandContext(ctx, "ioreg", "-r", "-c", "IOGPU", "-d", "1", "-f").Output()
 	if err != nil {
 		return nil, fmt.Errorf("ioreg: %w", err)
 	}
