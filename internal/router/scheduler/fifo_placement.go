@@ -33,9 +33,12 @@ type PlacementModel struct {
 	// ReplicaMinSavings is the minimum measured ETA reduction required before
 	// starting an opportunistic copy. ReplicaQueueThreshold enables an
 	// override when enough requests are waiting.
-	ReplicaMinSavings     time.Duration
-	ReplicaQueueThreshold int
-	ReplicaTTL            time.Duration
+	ReplicaSavingsExplicitZero bool
+	ReplicaMinSavings          time.Duration
+	ReplicaQueueAuto           bool
+	ReplicaTTLAuto             bool
+	ReplicaQueueThreshold      int
+	ReplicaTTL                 time.Duration
 	// TTL is the idle time after the last completed request before this
 	// model's instance may be unloaded automatically. Zero disables it and a
 	// protected model is never unloaded by TTL.
@@ -2120,31 +2123,86 @@ func (s *FIFO) replicaAdmission(canonical string, queued int) (bool, Reason) {
 	if model.MaxReplicas < 2 {
 		return false, ReasonCompatibleSaturated
 	}
-	if model.ReplicaQueueThreshold > 0 && queued >= model.ReplicaQueueThreshold {
+	threshold := model.ReplicaQueueThreshold
+	timing := s.placement.timings[canonical]
+	measured := timing.loads > 0 && timing.services > 0 && timing.load > 0 && timing.service > 0
+	if model.ReplicaQueueAuto {
+		threshold = 0
+		if !measured {
+			threshold = s.detectedReplicaThreshold(canonical)
+		}
+	}
+	if threshold > 0 && queued >= threshold {
 		return true, ReasonReplicaQueueThreshold
 	}
-	timing := s.placement.timings[canonical]
-	if timing.loads > 0 && timing.services > 0 && timing.load > 0 && timing.service > 0 {
+	if measured {
 		active := 0
 		for key, resident := range s.placement.residents {
 			if resident.logicalID == canonical {
 				active += s.inFlight[key]
 			}
 		}
-		estimator := s.placement.cfg.EstimateReplicaETA
-		if estimator == nil {
-			estimator = ReplicaETA
-		}
-		primaryETA, replicaETA, ok := estimator(active, queued, s.instanceCapacity(canonical, canonical), timing.load, timing.service)
-		if ok && primaryETA-replicaETA > model.ReplicaMinSavings {
+		allowed, _ := s.replicaETASaving(canonical, active, queued)
+		if allowed {
 			return true, ReasonReplicaETASavings
 		}
 		return false, ReasonReplicaInsufficientSavings
 	}
-	if model.ReplicaQueueThreshold > 0 {
+	if threshold > 0 {
 		return false, ReasonReplicaBelowThreshold
 	}
 	return false, ReasonCompatibleSaturated
+}
+
+func (s *FIFO) detectedReplicaThreshold(canonical string) int {
+	if resident := s.placement.residents[canonical]; resident != nil && !resident.capacityPending {
+		return resident.verifiedSlots
+	}
+	return 0
+}
+
+// replicaETASaving is shared by admission and the status projection.
+func (s *FIFO) replicaETASaving(canonical string, active, queued int) (bool, bool) {
+	model := s.placement.cfg.Models[canonical]
+	timing := s.placement.timings[canonical]
+	estimator := s.placement.cfg.EstimateReplicaETA
+	if estimator == nil {
+		estimator = ReplicaETA
+	}
+	primaryETA, replicaETA, ok := estimator(active, queued, s.instanceCapacity(canonical, canonical), timing.load, timing.service)
+	return ok && primaryETA-replicaETA > model.ReplicaMinSavings, ok
+}
+
+// automaticReplicaThreshold projects admission with a full primary. Search the
+// bounded admission range rather than duplicating the ETA estimator formula.
+func (s *FIFO) automaticReplicaThreshold(canonical string) ReplicaSettingStatus {
+	timing := s.placement.timings[canonical]
+	if timing.loads == 0 || timing.services == 0 || timing.load <= 0 || timing.service <= 0 {
+		if slots := s.detectedReplicaThreshold(canonical); slots > 0 {
+			value := float64(slots)
+			return ReplicaSettingStatus{Value: &value, Source: "detected"}
+		}
+		return ReplicaSettingStatus{Source: "pending"}
+	}
+	status := ReplicaSettingStatus{Source: "measured"}
+	slots := s.instanceCapacity(canonical, canonical)
+	maxWaiting := s.logicalLimit(canonical) - slots
+	if maxWaiting <= 0 {
+		return status
+	}
+	// The estimator is monotonic up to its representable duration limit.
+	// An invalid estimate is also an upper boundary; verify the result below.
+	index := sort.Search(maxWaiting, func(i int) bool {
+		allowed, valid := s.replicaETASaving(canonical, slots, i+1)
+		return allowed || !valid
+	})
+	if index < maxWaiting {
+		if allowed, _ := s.replicaETASaving(canonical, slots, index+1); allowed {
+			value := float64(index + 1)
+			status.Value = &value
+		}
+	}
+	return status
 }
 
 // placementVictimizes reports whether an already committed plan would stop the

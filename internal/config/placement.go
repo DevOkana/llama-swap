@@ -48,14 +48,17 @@ type PlacementGPU struct {
 
 // ModelPlacement declares how a model may be placed on configured GPUs.
 type ModelPlacement struct {
-	Policy                   *ManualPlacementPolicy `yaml:"policy,omitempty"`
-	SingleMiB                int64                  `yaml:"singleMiB"`
-	SplitMiB                 map[string]int64       `yaml:"splitMiB,omitempty"`
-	Protected                bool                   `yaml:"protected"`
-	MaxReplicas              int                    `yaml:"maxReplicas,omitempty"`
-	ReplicaMinSavingsSeconds int                    `yaml:"replicaMinSavingsSeconds,omitempty"`
-	ReplicaQueueThreshold    int                    `yaml:"replicaQueueThreshold,omitempty"`
-	ReplicaTTLSeconds        int                    `yaml:"replicaTTLSeconds,omitempty"`
+	Policy                     *ManualPlacementPolicy `yaml:"policy,omitempty"`
+	SingleMiB                  int64                  `yaml:"singleMiB"`
+	SplitMiB                   map[string]int64       `yaml:"splitMiB,omitempty"`
+	Protected                  bool                   `yaml:"protected"`
+	MaxReplicas                int                    `yaml:"maxReplicas,omitempty"`
+	ReplicaMinSavingsSeconds   int                    `yaml:"replicaMinSavingsSeconds,omitempty"`
+	ReplicaQueueThreshold      int                    `yaml:"replicaQueueThreshold,omitempty"`
+	ReplicaQueueExplicitZero   bool                   `yaml:"-" json:"-"`
+	ReplicaTTLExplicitZero     bool                   `yaml:"-" json:"-"`
+	ReplicaSavingsExplicitZero bool                   `yaml:"-" json:"-"`
+	ReplicaTTLSeconds          int                    `yaml:"replicaTTLSeconds,omitempty"`
 	// MaxContextTokens caps authorized per-request context overrides; 0
 	// disables them. The operator's GPU budgets must cover this context.
 	MaxContextTokens int `yaml:"maxContextTokens,omitempty"`
@@ -180,6 +183,8 @@ func (m *ModelPlacement) UnmarshalYAML(node *yaml.Node) error {
 	if node.Kind != yaml.MappingNode {
 		return fmt.Errorf("model placement must be a mapping")
 	}
+	decoded := *node
+	decoded.Content = nil
 	seen := make(map[string]struct{}, len(node.Content)/2)
 	for i := 0; i+1 < len(node.Content); i += 2 {
 		key, value := node.Content[i], node.Content[i+1]
@@ -200,6 +205,17 @@ func (m *ModelPlacement) UnmarshalYAML(node *yaml.Node) error {
 				return err
 			}
 		case "replicaMinSavingsSeconds", "replicaQueueThreshold", "replicaTTLSeconds":
+			if value.Tag == "!!str" && value.Value == "auto" {
+				continue
+			}
+			switch key.Value {
+			case "replicaQueueThreshold":
+				m.ReplicaQueueExplicitZero = placementExplicitZero(value)
+			case "replicaTTLSeconds":
+				m.ReplicaTTLExplicitZero = placementExplicitZero(value)
+			case "replicaMinSavingsSeconds":
+				m.ReplicaSavingsExplicitZero = placementExplicitZero(value)
+			}
 			if err := requirePlacementInteger(value, "model placement "+key.Value); err != nil {
 				return err
 			}
@@ -255,9 +271,37 @@ func (m *ModelPlacement) UnmarshalYAML(node *yaml.Node) error {
 		default:
 			return fmt.Errorf("unknown model placement setting %q", key.Value)
 		}
+		decoded.Content = append(decoded.Content, key, value)
 	}
 	type rawModelPlacement ModelPlacement
-	return node.Decode((*rawModelPlacement)(m))
+	return decoded.Decode((*rawModelPlacement)(m))
+}
+
+// MarshalYAML preserves explicitly configured zero values across config rewrites.
+func (m ModelPlacement) MarshalYAML() (any, error) {
+	type rawModelPlacement ModelPlacement
+	var node yaml.Node
+	if err := node.Encode(rawModelPlacement(m)); err != nil {
+		return nil, err
+	}
+	for _, setting := range []struct {
+		name string
+		zero bool
+	}{
+		{"replicaQueueThreshold", m.ReplicaQueueExplicitZero && m.ReplicaQueueThreshold == 0},
+		{"replicaTTLSeconds", m.ReplicaTTLExplicitZero && m.ReplicaTTLSeconds == 0},
+		{"replicaMinSavingsSeconds", m.ReplicaSavingsExplicitZero && m.ReplicaMinSavingsSeconds == 0},
+	} {
+		if setting.zero {
+			node.Content = append(node.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: setting.name}, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: "0"})
+		}
+	}
+	return &node, nil
+}
+
+func placementExplicitZero(node *yaml.Node) bool {
+	var value int
+	return node.Decode(&value) == nil && value == 0
 }
 
 func requirePlacementInteger(node *yaml.Node, path string) error {

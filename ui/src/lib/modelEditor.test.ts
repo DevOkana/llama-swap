@@ -68,3 +68,11 @@ it("shows placement only when placement keys are present", () => {
   expect(placementGpus({ [placement.split + gpu1]: "0", [placement.split + gpu0]: "8000" })).toEqual([gpu1, gpu0]);
   expect(placementGpus({ name: "One" })).toEqual([]);
 });
+
+
+it("does not submit hidden replica fields", () => {
+  const values = { [placement.replicas]: "2", [placement.queue]: "auto" };
+  expect(changedFields(values, { ...values, [placement.replicas]: "1", [placement.queue]: "4" }))
+    .toEqual({ [placement.replicas]: "1" });
+  expect(displayValue(placement.queue, "auto")).toBe("Automatic");
+});

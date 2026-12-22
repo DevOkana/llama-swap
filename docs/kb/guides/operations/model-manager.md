@@ -252,6 +252,17 @@ split model. Leave it at 0 or 1 to disable replicas. Concurrent requests
 otherwise share the same resident up to its configured concurrency limit and
 wait in the bounded placement queue when it is full.
 
+In Settings → Router, the Second copy column summarizes the effective threshold.
+Open Edit model and select up to two simultaneous copies to configure the
+waiting requests threshold, replica idle timeout, and advanced minimum saving.
+Each accepts Automatic or a nonnegative integer. Automatic admission uses measured ETA savings, falling back to detected slots
+while timing samples are pending. It displays the equivalent waiting queue
+for a full primary. Automatic idle timeout uses measured load time, and
+automatic minimum saving accepts any positive estimated saving. Existing
+configurations with two copies and no threshold now use this automatic policy.
+This change is applied once no model is loaded and no requests are active.
+Unload the running models to apply it now.
+
 To serialize inference for a GPU-bound model in llama-swap, set
 `models.<id>.concurrencyLimit: 1`. This limit applies to that logical model
 across all clients; llama-swap does not identify which OpenClaw chat produced a

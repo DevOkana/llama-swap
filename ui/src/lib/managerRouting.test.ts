@@ -1,3 +1,4 @@
+import { secondCopyLabel } from "./managerRouting";
 import { describe, expect, it } from "vitest";
 import {
   addGroup,
@@ -158,4 +159,12 @@ it("reports a local group assignment whose group was removed by another save", a
   expect(() => mergeRouting(saved, local, latest, "router")).toThrow("Group g was removed");
   const kept = routingDraft(response);
   expect(mergeRouting(saved, local, kept, "router").rows.find((r) => r.id === "embed")!.group).toBe("g");
+});
+
+it("summarizes the second copy setting", () => {
+  const row = { id: "m", maxReplicas: 2 } as Parameters<typeof secondCopyLabel>[0];
+  expect(secondCopyLabel({ ...row, maxReplicas: 1 })).toBe("Off");
+  expect(secondCopyLabel({ ...row, replicaQueueThreshold: 3 })).toBe("From 3 waiting");
+  expect(secondCopyLabel(row)).toBe("Automatic (pending)");
+  expect(secondCopyLabel(row, { models: [{ model: "m", replicaSettings: { "placement.replicaQueueThreshold": { value: 4, source: "detected" } } }] })).toBe("Automatic (now 4 waiting)");
 });

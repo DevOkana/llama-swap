@@ -223,16 +223,28 @@
                     "description": "Maximum simultaneous single-GPU replicas. 0 or 1 means no voluntary replica; 2 requires singleMiB to fit on at least two configured GPUs."
                 },
                 "replicaMinSavingsSeconds": {
-                    "type": "integer", "minimum": 0, "maximum": 9223372036, "default": 0,
-                    "description": "Minimum observed ETA saving required to start a replica below the queue threshold. Replicas wait for timing samples by default."
+                    "oneOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9223372036 },
+                        { "const": "auto" }
+                    ],
+                    "default": "auto",
+                    "description": "Minimum observed ETA saving required to start a replica below the queue threshold. Automatic accepts any positive measured saving."
                 },
                 "replicaQueueThreshold": {
-                    "type": "integer", "minimum": 0, "maximum": 9223372036854775807, "default": 0,
-                    "description": "Number of waiting requests for the logical model that permits a replica regardless of estimated ETA savings. Active requests are excluded. 0 disables the queue override."
+                    "oneOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9223372036854775807 },
+                        { "const": "auto" }
+                    ],
+                    "default": "auto",
+                    "description": "Waiting requests that permit a replica regardless of ETA savings. Automatic uses measured ETA savings, falling back to detected primary slots until timings are available. 0 disables the queue override."
                 },
                 "replicaTTLSeconds": {
-                    "type": "integer", "minimum": 0, "maximum": 9223372036, "default": 0,
-                    "description": "Optional idle TTL override for a replica. Unset or 0 inherits the model TTL. Active requests are never interrupted."
+                    "oneOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9223372036 },
+                        { "const": "auto" }
+                    ],
+                    "default": "auto",
+                    "description": "Replica idle timeout. Automatic uses measured model load time, falling back to model TTL until measured. 0 inherits model TTL."
                 },
                 "maxContextTokens": {
                     "type": "integer",

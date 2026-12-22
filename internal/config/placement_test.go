@@ -1006,3 +1006,26 @@ func TestConfig_PlacementManualPolicy(t *testing.T) {
 		require.Error(t, err, "policy %s", policy)
 	}
 }
+
+func TestConfig_ReplicaAutomaticAndExplicitZero(t *testing.T) {
+	var p ModelPlacement
+	require.NoError(t, yaml.Unmarshal([]byte("singleMiB: 8000\nmaxReplicas: 2\nreplicaQueueThreshold: auto\nreplicaTTLSeconds: 0\nreplicaMinSavingsSeconds: 0\n"), &p))
+	require.False(t, p.ReplicaQueueExplicitZero)
+	require.True(t, p.ReplicaTTLExplicitZero)
+	require.True(t, p.ReplicaSavingsExplicitZero)
+	raw, err := yaml.Marshal(p)
+	require.NoError(t, err)
+	var roundTrip ModelPlacement
+	require.NoError(t, yaml.Unmarshal(raw, &roundTrip))
+	require.Equal(t, p, roundTrip)
+}
+
+func TestConfig_ReplicaSettingsInactiveZeroAndAuto(t *testing.T) {
+	for _, value := range []string{"0", "auto"} {
+		settings := "      maxReplicas: 1\n      replicaQueueThreshold: " + value + "\n      replicaTTLSeconds: " + value + "\n      replicaMinSavingsSeconds: " + value + "\n"
+		input := strings.Replace(placementModels, "      singleMiB: 8000\n", settings+"      singleMiB: 8000\n", 1) + placementRouting
+		cfg, err := LoadConfigFromReader(strings.NewReader(input))
+		require.NoError(t, err, value)
+		require.Equal(t, 1, cfg.Models["alpha"].Placement.MaxReplicas)
+	}
+}

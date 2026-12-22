@@ -1,3 +1,4 @@
+import type { ReplicaSetting } from "./modelEditor";
 // Routing as llama-swap reads it: groups (who unloads whom), per-model ttl,
 // and the router. The capacity router needs each model's memory in MiB; the
 // manager fills it from the same estimate it shows before a download.
@@ -18,6 +19,8 @@ export type ModelCapacity = {
   kvType: string;
   estimated: boolean;
   note?: string;
+  maxReplicas?: number;
+  replicaQueueThreshold?: number;
   placementSingleMiB?: number;
   suggestedSingleMiB?: number;
   files?: string[];
@@ -39,6 +42,7 @@ export type RoutingResponse = {
   detectedGPUs?: { index: number; uuid: string; name: string; vramMiB: number }[];
   running?: string[];
   placementRuntime?: {
+    models?: { model: string; replicaSettings?: Record<string, ReplicaSetting> }[];
     gpus?: { uuid: string; usedBytes?: number | null; reservedBytes?: number | null; effectiveBytes?: number | null; externalBytes?: number; memoryFresh?: boolean; unavailableReason?: string }[];
     instances?: { model: string; gpus: string[]; state: string; role: string }[];
   } | null;
@@ -55,6 +59,8 @@ export type ModelRow = {
   fallback: boolean;
   lazyMiB: number;
   suggestion?: { flags: string; vram: number; ram: number };
+  maxReplicas?: number;
+  replicaQueueThreshold?: number;
   placementSingleMiB?: number;
   suggestedSingleMiB?: number;
   files?: string[];
@@ -93,6 +99,8 @@ export function routingDraft(r: RoutingResponse) {
       suggestion: m.suggestedFlags && m.suggestedVramMiB && m.suggestedRamMiB
         ? { flags: m.suggestedFlags.join(" "), vram: m.suggestedVramMiB, ram: m.suggestedRamMiB }
         : undefined,
+      maxReplicas: m.maxReplicas,
+      replicaQueueThreshold: m.replicaQueueThreshold,
       placementSingleMiB: m.placementSingleMiB,
       suggestedSingleMiB: m.suggestedSingleMiB,
       files: m.files,
@@ -220,4 +228,12 @@ export function routerError(d: RoutingDraft) {
     if (r.vram > d.pools.vram) return r.id + " needs more VRAM than the GPU has.";
   }
   return "";
+}
+
+export function secondCopyLabel(row: ModelRow, runtime?: RoutingResponse["placementRuntime"]) {
+  if (row.maxReplicas !== 2) return "Off";
+  if (row.replicaQueueThreshold !== undefined) return row.replicaQueueThreshold === 0 ? "Estimated savings" : `From ${row.replicaQueueThreshold} waiting`;
+  const setting = runtime?.models?.find(model => model.model === row.id)?.replicaSettings?.["placement.replicaQueueThreshold"];
+  if (setting?.source === "measured" && setting.value === undefined) return "Automatic (not worthwhile at current speeds)";
+  return setting?.value === undefined ? "Automatic (pending)" : `Automatic (now ${setting.value} waiting)`;
 }

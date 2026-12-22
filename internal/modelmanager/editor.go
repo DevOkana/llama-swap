@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/mostlygeek/llama-swap/internal/config"
+	"github.com/mostlygeek/llama-swap/internal/router/scheduler"
 	"gopkg.in/yaml.v3"
 )
 
@@ -25,11 +26,12 @@ type editRequest struct {
 	ConfirmDivergent bool              `json:"confirmDivergent,omitempty"`
 }
 type editForm struct {
-	ID        string              `json:"id"`
-	Base      string              `json:"base"`
-	Values    map[string]string   `json:"values"`
-	Choices   map[string][]string `json:"choices"`
-	Divergent []string            `json:"divergent,omitempty"`
+	ID              string                                    `json:"id"`
+	Base            string                                    `json:"base"`
+	Values          map[string]string                         `json:"values"`
+	Choices         map[string][]string                       `json:"choices"`
+	ReplicaSettings map[string]scheduler.ReplicaSettingStatus `json:"replicaSettings,omitempty"`
+	Divergent       []string                                  `json:"divergent,omitempty"`
 }
 
 func (m *Manager) editContext(w http.ResponseWriter, r *http.Request, cfg config.Config) {
@@ -206,6 +208,21 @@ func (m *Manager) handleEdit(w http.ResponseWriter, r *http.Request, actor strin
 	form := newEditForm(modelIDs[0], raw, n, cfg, groups, templates, path == "/edit" || req.Changes["projector"] != "")
 	form.ID = req.ID
 	if path == "/edit" {
+		m.mu.RLock()
+		rt := m.runtime
+		m.mu.RUnlock()
+		if reporter, ok := rt.(interface{ ModelManagerPlacementStatus() (map[string]any, bool) }); ok {
+			if status, available := reporter.ModelManagerPlacementStatus(); available {
+				if models, ok := status["models"].([]scheduler.ManualModelStatus); ok {
+					for _, model := range models {
+						if model.Model == req.ID {
+							form.ReplicaSettings = model.ReplicaSettings
+							break
+						}
+					}
+				}
+			}
+		}
 		writeJSON(w, 200, form)
 		return
 	}

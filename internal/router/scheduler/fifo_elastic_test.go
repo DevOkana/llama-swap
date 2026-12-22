@@ -845,3 +845,110 @@ func TestFIFO_Elastic_QueueThresholdWaitAndTTL(t *testing.T) {
 		})
 	}
 }
+
+func TestFIFO_Elastic_AutomaticThresholdStillUsesETA(t *testing.T) {
+	s, f, _ := elasticFixture(t, 2, 4, 0)
+	s.OnRequest(reqCh("m"))
+	completeReplicaLoad(t, s, f, "m")
+	m := s.placement.cfg.Models["m"]
+	m.ReplicaQueueAuto = true
+	m.ReplicaQueueThreshold = 0
+	s.placement.cfg.Models["m"] = m
+	s.placement.timings["m"] = replicaTiming{load: 10 * time.Second, service: 60 * time.Second, loads: 1, services: 1}
+	s.inFlight["m"] = 4
+	for _, slots := range []int{4, 0} {
+		s.placement.residents["m"].verifiedSlots = slots
+		if allowed, reason := s.replicaAdmission("m", 2); !allowed || reason != ReasonReplicaETASavings {
+			t.Fatalf("slots=%d: expected ETA admission, got %v %s", slots, allowed, reason)
+		}
+	}
+}
+
+func TestFIFO_Elastic_AutomaticTTLWithoutMeasurement(t *testing.T) {
+	s, _, _ := elasticFixture(t, 2, 1, 0)
+	m := s.placement.cfg.Models["m"]
+	m.ReplicaTTLAuto = true
+	m.TTL = 5 * time.Second
+	r := &placementResident{key: ReplicaKey("m"), logicalID: "m"}
+	if got := s.residentTTL(m, r); got != m.TTL {
+		t.Fatalf("pending TTL = %s, want %s", got, m.TTL)
+	}
+	s.placement.timings["m"] = replicaTiming{load: 10 * time.Second, loads: 1}
+	if got := s.residentTTL(m, r); got != 10*time.Second {
+		t.Fatalf("measured TTL = %s", got)
+	}
+}
+
+func TestFIFO_Elastic_AutomaticSavingsStatus(t *testing.T) {
+	s, _, _ := elasticFixture(t, 2, 1, 0)
+	status, err := s.PlacementStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range status.Models {
+		if m.Model == "m" {
+			setting := m.ReplicaSettings["placement.replicaMinSavingsSeconds"]
+			if setting.Source != "automatic" || setting.Value == nil || *setting.Value != 0 {
+				t.Fatalf("automatic savings: %+v", setting)
+			}
+			return
+		}
+	}
+	t.Fatal("missing model status")
+}
+
+func TestFIFO_Elastic_AutomaticThresholdPrefersMeasuredETA(t *testing.T) {
+	s, f, _ := elasticFixture(t, 2, 2, 0)
+	s.placement.cfg.MaxQueuedRequestsPerModel = 6
+	s.OnRequest(reqCh("m"))
+	completeReplicaLoad(t, s, f, "m")
+	m := s.placement.cfg.Models["m"]
+	m.ReplicaQueueAuto = true
+	s.placement.cfg.Models["m"] = m
+	s.placement.residents["m"].verifiedSlots = 2
+	s.inFlight["m"] = 2
+	for _, tc := range []struct {
+		name    string
+		timing  replicaTiming
+		waiting int
+		allowed bool
+		reason  Reason
+		source  string
+	}{
+		{"fast service", replicaTiming{load: 3300 * time.Millisecond, service: time.Second, loads: 1, services: 1}, 6, false, ReasonReplicaInsufficientSavings, "measured"},
+		{"slow service", replicaTiming{load: 10 * time.Second, service: 60 * time.Second, loads: 1, services: 1}, 2, true, ReasonReplicaETASavings, "measured"},
+		{"no timing", replicaTiming{}, 2, true, ReasonReplicaQueueThreshold, "detected"},
+		{"not worthwhile", replicaTiming{load: time.Minute, service: time.Second, loads: 1, services: 1}, 6, false, ReasonReplicaInsufficientSavings, "measured"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s.placement.timings["m"] = tc.timing
+			got, reason := s.replicaAdmission("m", tc.waiting)
+			if got != tc.allowed || reason != tc.reason {
+				t.Errorf("admission = %v %s, want %v %s", got, reason, tc.allowed, tc.reason)
+			}
+			status, err := s.PlacementStatus()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var setting ReplicaSettingStatus
+			for _, model := range status.Models {
+				if model.Model == "m" {
+					setting = model.ReplicaSettings["placement.replicaQueueThreshold"]
+				}
+			}
+			if setting.Source != tc.source {
+				t.Errorf("source = %s want %s", setting.Source, tc.source)
+			}
+			first := 0
+			for waiting := 1; waiting <= s.logicalLimit("m")-2; waiting++ {
+				if allowed, _ := s.replicaAdmission("m", waiting); allowed {
+					first = waiting
+					break
+				}
+			}
+			if first == 0 && setting.Value != nil || first != 0 && (setting.Value == nil || *setting.Value != float64(first)) {
+				t.Errorf("published queue %v differs from first admitted %d", setting.Value, first)
+			}
+		})
+	}
+}

@@ -85,3 +85,21 @@ test("legacy models hide GPU placement fields", async ({ page }) => {
   await expect(page.getByRole("group", { name: "GPU placement" })).toHaveCount(0);
   await expect(page.getByText("Idle timeout (seconds)")).toBeVisible();
 });
+
+
+test("replica settings appear only for two copies and show automatic values", async ({ page }) => {
+  await page.goto("/browser-tests/model-placement.html");
+  const mode = page.getByLabel("Waiting requests before a second copy mode");
+  await expect(mode).toHaveCount(0);
+  await page.getByLabel(/Simultaneous copies/).selectOption("2");
+  await expect(mode).toHaveValue("auto");
+  await expect(page.getByText("4 (detected)")).toBeVisible();
+  await mode.selectOption("manual");
+  await page.getByRole("textbox", { name: "Waiting requests before a second copy", exact: true }).fill("3");
+  await page.getByLabel(/Simultaneous copies/).selectOption("1");
+  await expect(mode).toHaveCount(0);
+  await page.getByRole("button", { name: /Review changes/ }).click();
+  await expect(page.getByText(/This change is applied once no model is loaded/)).toBeVisible();
+  const changes = JSON.parse((await page.getByTestId("changes").textContent()) ?? "{}");
+  expect(changes["placement.replicaQueueThreshold"]).toBeUndefined();
+});

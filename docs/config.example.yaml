@@ -545,9 +545,9 @@ models:
     # placement:
     #   singleMiB: 18000
     #   maxReplicas: 2
-    #   replicaMinSavingsSeconds: 2
-    #   replicaQueueThreshold: 4 # four waiting requests override ETA savings
-    #   replicaTTLSeconds: 300  # idle seconds before unloading the copy
+    #   replicaMinSavingsSeconds: auto # any positive measured saving
+    #   replicaQueueThreshold: auto # ETA savings; detected slots while timings are pending
+    #   replicaTTLSeconds: auto  # measured load time before unloading the idle copy
 
     # evict_cost: manual eviction preference for the capacity router
     # - optional, default: 0; nonnegative integer; higher favors keeping resident

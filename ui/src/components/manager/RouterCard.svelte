@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { secondCopyLabel } from "$lib/managerRouting";
   import { onMount } from "svelte";
   import { tick } from "svelte";
   import { TriangleAlert } from "@lucide/svelte";
@@ -93,7 +94,7 @@
           {#if m.placementRuntimeError}<p role="status" class="text-destructive">Could not refresh runtime GPU status: {m.placementRuntimeError}</p>{/if}
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
-              <thead class="text-muted-foreground"><tr><th class="py-1">Model</th><th>singleMiB</th><th>Estimate</th></tr></thead>
+              <thead class="text-muted-foreground"><tr><th class="py-1">Model</th><th>singleMiB</th><th>Estimate</th><th>Second copy</th></tr></thead>
               <tbody class="divide-y">
                 {#each d.rows as row (row.id)}
                   <tr>
@@ -107,6 +108,9 @@
                     </td>
                     <td>{row.placementSingleMiB ? mib(row.placementSingleMiB) : "Not set"}</td>
                     <td>{row.estimated ? mib(row.vram) : "Unavailable"}</td>
+                    <td>{secondCopyLabel(row, m.placementRuntime)}
+                      {#if manager}{@const mm = manager}<Button size="sm" variant="outline" disabled={mm.loading} onclick={() => mm.edit(row.id)}>Edit model</Button>{/if}
+                    </td>
                   </tr>
                 {:else}<tr><td colspan="4" class="py-2 text-muted-foreground">No models configured.</td></tr>{/each}
               </tbody>
