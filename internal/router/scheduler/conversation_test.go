@@ -78,10 +78,6 @@ func (r *conversationRig) finish(grant placementGrant) {
 
 func TestConversation_ReturnsToItsCopyAndSlot(t *testing.T) {
 	r := newConversationRig(t)
-	type place struct {
-		copy string
-		slot int
-	}
 	home := map[uint64]place{}
 	seen := map[place]bool{}
 	// One at a time: load alone would send all four to the first copy.
@@ -220,10 +216,6 @@ func TestConversation_SpareSlotsRememberMore(t *testing.T) {
 		r.s.setVerifiedSlots(r.s.placement.residents[key], 4)
 		r.s.placement.residents[key].slots = nil
 	}
-	type place struct {
-		copy string
-		slot int
-	}
 	home, seen := map[uint64]place{}, map[place]bool{}
 	for turn := 0; turn < 3; turn++ {
 		for c := uint64(1); c <= 8; c++ {
@@ -291,4 +283,122 @@ func TestConversation_AbandonedContextIsReleased(t *testing.T) {
 	if _, ok := r.s.conversationSlotOn(grant.model, 1); ok {
 		t.Fatal("a conversation nobody returned to still holds its slot")
 	}
+}
+
+// Both copies always serve two requests each. With two slots a fifth
+// conversation makes them overwrite each other; with four, eight fit.
+func TestConversation_MoreConversationsThanServed(t *testing.T) {
+	for _, conversations := range []uint64{4, 5, 8} {
+		two, _ := crowdedConversations(t, conversations, 2)
+		four, _ := crowdedConversations(t, conversations, 4)
+		if four != 0 {
+			t.Errorf("%d conversations over eight slots read %d turns again", conversations, four)
+		}
+		if conversations > 4 && two == 0 {
+			t.Errorf("%d conversations cannot fit in four slots", conversations)
+		}
+	}
+}
+
+// crowdedConversations runs conversations that answer in 3 s and return 1 s
+// later, and reports how many turns read their context again.
+func crowdedConversations(t *testing.T, conversations uint64, slots int) (reread, turns int) {
+	t.Helper()
+	r := newConversationRig(t)
+	for _, key := range []string{"m", ReplicaKey("m")} {
+		r.s.setVerifiedSlots(r.s.placement.residents[key], slots)
+		r.s.placement.residents[key].slots = nil
+	}
+	r.s.placement.cfg.MaxQueuedRequestsPerModel = 10
+	const tokens = 10000
+	perConv := map[uint64]int{}
+	longest := time.Duration(0)
+	last := map[uint64]place{}
+	type running struct {
+		c   uint64
+		end time.Time
+		g   placementGrant
+	}
+	var active []running
+	waiting := map[string]uint64{}
+	asked := map[string]time.Time{}
+	back := map[uint64]time.Time{}
+	for c := uint64(1); c <= conversations; c++ {
+		back[c] = *r.now
+	}
+	for step := 0; step < 1200; step++ {
+		for i := 0; i < len(active); i++ {
+			if a := active[i]; !r.now.Before(a.end) {
+				active = append(active[:i], active[i+1:]...)
+				i--
+				back[a.c] = r.now.Add(time.Second)
+				r.finish(a.g)
+			}
+		}
+		for c := uint64(1); c <= conversations; c++ {
+			if at, ok := back[c]; ok && !r.now.Before(at) {
+				delete(back, c)
+				id := r.ask(c)
+				waiting[id], asked[id] = c, *r.now
+			}
+		}
+		r.s.OnPlacementTimer()
+		for id, c := range waiting {
+			grant := r.grant(id)
+			if grant == nil {
+				continue
+			}
+			if !grant.serve {
+				t.Fatalf("conversation %d was refused: %v", c, grant.err)
+			}
+			delete(waiting, id)
+			longest = max(longest, r.now.Sub(asked[id]))
+			at := place{grant.model, grant.req.Slot}
+			took, cached := 3*time.Second, tokens
+			if holder(last, at) != c {
+				took, cached = 13*time.Second, 0
+				if turns > 20 {
+					reread++
+				}
+			}
+			for other, where := range last {
+				if where == at {
+					delete(last, other)
+				}
+			}
+			last[c] = at
+			turns++
+			perConv[c]++
+			r.s.OnPromptRead(PromptRead{Instance: grant.model, Conversation: c, Read: tokens - cached + 20, Cached: cached, ReadTime: time.Duration(tokens-cached+20) * time.Millisecond})
+			active = append(active, running{c, r.now.Add(took), *grant})
+		}
+		*r.now = r.now.Add(500 * time.Millisecond)
+	}
+	for id := range waiting {
+		longest = max(longest, r.now.Sub(asked[id]))
+	}
+	for c := uint64(1); c <= conversations; c++ {
+		if perConv[c] == 0 {
+			t.Errorf("conversation %d was never answered", c)
+		}
+	}
+	t.Logf("%v; %d of %d turns read again, longest wait %s", perConv, reread, turns, longest)
+	if longest > 40*time.Second {
+		t.Errorf("a request waited %s", longest)
+	}
+	return reread, turns
+}
+
+type place struct {
+	copy string
+	slot int
+}
+
+func holder(last map[uint64]place, at place) uint64 {
+	for c, where := range last {
+		if where == at {
+			return c
+		}
+	}
+	return 0
 }
