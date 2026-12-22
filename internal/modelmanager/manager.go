@@ -1643,7 +1643,12 @@ func strongKeyOnly(mm config.ModelManagerConfig, r *http.Request) (string, bool,
 }
 
 // Count failures by transport peer. Forwarded headers may be supplied by callers.
+// A request without a key is refused but not counted: it is not a guess, and
+// the UI sends several each time the page is opened before signing in.
 func (m *Manager) authenticate(mm config.ModelManagerConfig, r *http.Request) (string, bool, bool) {
+	if r.Header.Get("X-Manager-Key") == "" {
+		return "", false, false
+	}
 	m.authMu.Lock()
 	defer m.authMu.Unlock()
 	if m.failures == nil {

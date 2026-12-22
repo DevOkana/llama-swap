@@ -1352,6 +1352,29 @@ func TestModelManager_AuthThrottleKeepsStrongKey(t *testing.T) {
 	}
 }
 
+// Opening the page before signing in sends requests without a key. They are
+// refused, but they are not guesses and must not use up the sign-in attempts.
+func TestModelManager_AuthThrottleIgnoresMissingKey(t *testing.T) {
+	m, _, _, _ := newTestManager(t, true, []string{"secret"})
+	for i := 0; i < 30; i++ {
+		if w := call(m, "GET", "/api/manager/tasks", "", nil, nil); w.Code != 401 {
+			t.Fatalf("request %d without a key: %d", i, w.Code)
+		}
+	}
+	if w := call(m, "GET", "/api/manager/tasks", "secret", nil, nil); w.Code != 200 {
+		t.Fatalf("valid key after requests without one: %d %s", w.Code, w.Body.String())
+	}
+	for i := 0; i < 10; i++ {
+		call(m, "GET", "/api/manager/tasks", "wrong", nil, nil)
+	}
+	if w := call(m, "GET", "/api/manager/tasks", "wrong", nil, nil); w.Code != 429 {
+		t.Fatalf("wrong keys must still be throttled: %d", w.Code)
+	}
+	if w := call(m, "GET", "/api/manager/tasks", "", nil, nil); w.Code != 401 {
+		t.Fatalf("missing key while throttled: %d", w.Code)
+	}
+}
+
 // A file named in env (LLAMA_ARG_MODEL) or inside a comma-separated list is
 // in use; Delete and Move must not treat it as unregistered.
 func TestModelManager_RegisteredByEnvAndLists(t *testing.T) {
