@@ -194,6 +194,7 @@ type placementState struct {
 	timings            map[string]replicaTiming
 	serviceStarts      map[string]placementServiceStart
 	reads              map[string]promptReads
+	slotFloor          map[string]float64
 	moves              map[string]PlacementPolicy
 	manualRequests     map[string]ManualRequestStatus
 	manualRequestOrder []string
@@ -335,6 +336,7 @@ func (s *FIFO) EnablePlacement(cfg PlacementConfig) error {
 		timings:            make(map[string]replicaTiming),
 		serviceStarts:      make(map[string]placementServiceStart),
 		reads:              make(map[string]promptReads),
+		slotFloor:          make(map[string]float64),
 		moves:              make(map[string]PlacementPolicy),
 		manualRequests:     make(map[string]ManualRequestStatus),
 	}
@@ -2469,7 +2471,7 @@ func (s *FIFO) grantPhysical(req HandlerReq, physical, canonical string) {
 	if err := swaputil.SetReqData(req.Ctx, "fifo_priority", strconv.Itoa(s.cfg.Priority[canonical])); err != nil {
 		s.logger.Debugf("failed to set fifo_priority metadata: %v", err)
 	}
-	req.Slot = s.takeSlot(req, physical, canonical, s.placement.cfg.Clock())
+	req.Slot = s.takeSlot(req, physical, canonical)
 	if s.effects.GrantServe(req, physical) {
 		s.inFlight[physical]++
 		if req.Inference {
@@ -2478,7 +2480,7 @@ func (s *FIFO) grantPhysical(req HandlerReq, physical, canonical string) {
 		s.placement.logicalByPhysical[physical] = canonical
 		s.updateManualRequest(req, "active", physical, "dispatched")
 	} else {
-		s.freeSlot(physical, req.RequestID, s.placement.cfg.Clock())
+		s.freeSlot(physical, req.RequestID)
 		s.release(canonical)
 		s.updateManualRequest(req, "cancelled", "", "client disconnected before dispatch")
 	}
@@ -2833,7 +2835,7 @@ func (s *FIFO) onServeDonePlacement(ev ServeDoneEvent) {
 	s.release(logical)
 
 	now := s.placement.cfg.Clock()
-	s.freeSlot(ev.ModelID, ev.RequestID, now)
+	s.freeSlot(ev.ModelID, ev.RequestID)
 	if ev.Inference {
 		if start, ok := s.placement.serviceStarts[ev.RequestID]; ok {
 			elapsed := now.Sub(start.at)

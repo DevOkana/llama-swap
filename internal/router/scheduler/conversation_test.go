@@ -250,3 +250,45 @@ func TestConversation_SpareSlotsRememberMore(t *testing.T) {
 		t.Fatal("spare slots must not raise how many requests are served at once")
 	}
 }
+
+// Four long conversations fill both copies while one-off questions keep
+// arriving: the questions must overwrite each other, not a long context.
+func TestConversation_OneOffsDoNotEvictLongContexts(t *testing.T) {
+	r := newConversationRig(t)
+	say := func(c uint64, tokens int) placementGrant {
+		grant := r.served(r.ask(c))
+		r.s.OnPromptRead(PromptRead{Instance: grant.model, Conversation: c, Read: tokens, ReadTime: time.Duration(tokens) * time.Millisecond})
+		*r.now = r.now.Add(time.Second)
+		r.finish(grant)
+		return grant
+	}
+	home := map[uint64]string{}
+	for c := uint64(1); c <= 3; c++ {
+		home[c] = say(c, 60000).model
+	}
+	for i := uint64(0); i < 20; i++ {
+		say(1000+i, 1000)
+		c := i%3 + 1
+		if _, ok := r.s.conversationSlotOn(home[c], c); !ok {
+			t.Fatalf("one-off %d overwrote conversation %d", i, c)
+		}
+		if got := say(c, 60000).model; got != home[c] {
+			t.Fatalf("conversation %d moved from %s to %s", c, home[c], got)
+		}
+	}
+}
+
+func TestConversation_AbandonedContextIsReleased(t *testing.T) {
+	r := newConversationRig(t)
+	grant := r.served(r.ask(1))
+	r.s.OnPromptRead(PromptRead{Instance: grant.model, Conversation: 1, Read: 60000, ReadTime: time.Minute})
+	r.finish(grant)
+	for c := uint64(2); c < 60; c++ {
+		grant := r.served(r.ask(c))
+		r.s.OnPromptRead(PromptRead{Instance: grant.model, Conversation: c, Read: 10000, ReadTime: 10 * time.Second})
+		r.finish(grant)
+	}
+	if _, ok := r.s.conversationSlotOn(grant.model, 1); ok {
+		t.Fatal("a conversation nobody returned to still holds its slot")
+	}
+}

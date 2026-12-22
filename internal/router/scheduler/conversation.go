@@ -1,6 +1,9 @@
 package scheduler
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 // NoSlot means the backend chooses the slot itself.
 const NoSlot = -1
@@ -10,8 +13,11 @@ const NoSlot = -1
 type conversationSlot struct {
 	conversation uint64
 	tokens       int
-	lastUsed     time.Time
-	requestID    string
+	// worth ranks what would be lost by overwriting the slot: the tokens to
+	// read again, plus the model's floor when it was last used. The floor
+	// rises with each overwrite, so contexts nobody returns to lose out.
+	worth     float64
+	requestID string
 }
 
 // promptReads accumulates what backends reported for one model. Older samples
@@ -89,25 +95,41 @@ func (s *FIFO) keepConversation(req HandlerReq, canonical string, snapshot Snaps
 		return decision
 	}
 
-	var roomy []Instance
+	cheapest := math.Inf(1)
+	var best []Instance
 	for _, inst := range compatible {
-		if resident := s.placement.residents[inst.Key]; resident != nil && s.hasUnusedSlot(resident) {
-			roomy = append(roomy, inst)
+		resident := s.placement.residents[inst.Key]
+		if resident == nil || inst.State != InstanceReady {
+			continue
+		}
+		index := s.slotToOverwrite(resident)
+		if index == NoSlot {
+			continue
+		}
+		worth := resident.slots[index].worth
+		if worth < cheapest {
+			cheapest, best = worth, nil
+		}
+		if worth == cheapest {
+			best = append(best, inst)
 		}
 	}
-	if inst, ok := bestServingReady(snapshot, roomy); ok {
+	if inst, ok := bestServingReady(snapshot, best); ok {
 		decision.Instance = inst.Key
 	}
 	return decision
 }
 
-func (s *FIFO) hasUnusedSlot(resident *placementResident) bool {
-	for _, slot := range s.slotsOf(resident) {
-		if slot.conversation == 0 && slot.requestID == "" {
-			return true
+// slotToOverwrite is the idle slot whose context costs least to lose. Unused
+// slots are worth nothing.
+func (s *FIFO) slotToOverwrite(resident *placementResident) int {
+	best := NoSlot
+	for i, slot := range s.slotsOf(resident) {
+		if slot.requestID == "" && (best == NoSlot || slot.worth < resident.slots[best].worth) {
+			best = i
 		}
 	}
-	return false
+	return best
 }
 
 // worthWaiting compares the wait for a busy copy with reading the conversation
@@ -134,28 +156,21 @@ func (s *FIFO) worthWaiting(req HandlerReq, canonical string, inst Instance, ind
 }
 
 // takeSlot records which slot a request is about to use: its conversation's
-// own, else an unused one, else the idle one used longest ago.
-func (s *FIFO) takeSlot(req HandlerReq, physical, canonical string, now time.Time) int {
+// own, else the one that costs least to overwrite.
+func (s *FIFO) takeSlot(req HandlerReq, physical, canonical string) int {
 	resident := s.placement.residents[physical]
 	if resident == nil || !req.Inference || req.RequestID == "" {
 		return NoSlot
 	}
 	slots := s.slotsOf(resident)
-	best := NoSlot
-	for i, slot := range slots {
-		if slot.requestID != "" {
-			continue
-		}
-		if req.Conversation != 0 && slot.conversation == req.Conversation {
-			best = i
-			break
-		}
-		if best == NoSlot || slot.lastUsed.Before(slots[best].lastUsed) {
-			best = i
-		}
-	}
+	best := s.slotToOverwrite(resident)
 	if best == NoSlot {
 		return NoSlot
+	}
+	if own, ok := s.conversationSlotOn(physical, req.Conversation); ok && slots[own].requestID == "" {
+		best = own
+	} else {
+		s.placement.slotFloor[canonical] = max(s.placement.slotFloor[canonical], slots[best].worth)
 	}
 	if req.Conversation != 0 {
 		// The conversation moves on from here: its older context elsewhere is
@@ -171,10 +186,11 @@ func (s *FIFO) takeSlot(req HandlerReq, physical, canonical string, now time.Tim
 			}
 		}
 	}
-	slot := conversationSlot{conversation: req.Conversation, lastUsed: now, requestID: req.RequestID}
+	slot := conversationSlot{conversation: req.Conversation, requestID: req.RequestID}
 	if slots[best].conversation == req.Conversation {
 		slot.tokens = slots[best].tokens
 	}
+	slot.worth = s.slotWorth(canonical, slot.tokens)
 	slots[best] = slot
 	if !s.placement.cfg.Models[canonical].LlamaServer || resident.verifiedSlots <= 0 {
 		return NoSlot
@@ -182,7 +198,12 @@ func (s *FIFO) takeSlot(req HandlerReq, physical, canonical string, now time.Tim
 	return best
 }
 
-func (s *FIFO) freeSlot(physical, requestID string, now time.Time) {
+// slotWorth is always positive, so any used slot outranks an unused one.
+func (s *FIFO) slotWorth(canonical string, tokens int) float64 {
+	return s.placement.slotFloor[canonical] + float64(tokens) + 1
+}
+
+func (s *FIFO) freeSlot(physical, requestID string) {
 	resident := s.placement.residents[physical]
 	if resident == nil || requestID == "" {
 		return
@@ -190,7 +211,6 @@ func (s *FIFO) freeSlot(physical, requestID string, now time.Time) {
 	for i := range resident.slots {
 		if resident.slots[i].requestID == requestID {
 			resident.slots[i].requestID = ""
-			resident.slots[i].lastUsed = now
 		}
 	}
 }
@@ -217,6 +237,7 @@ func (s *FIFO) OnPromptRead(read PromptRead) {
 			reads.expected = reads.expected*promptReadDecay + float64(slot.tokens)
 		}
 		slot.tokens = read.Read + read.Cached
+		slot.worth = s.slotWorth(resident.logicalID, slot.tokens)
 	}
 	s.placement.reads[resident.logicalID] = reads
 }
