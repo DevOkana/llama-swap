@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { persistentStore } from "../stores/persistent";
   import { isDarkMode } from "../stores/theme";
   import { ansiToHtml } from "../lib/ansi";
@@ -94,21 +95,21 @@
     <Card.Title class="text-sm font-semibold">{title}</Card.Title>
     <Card.Action>
       <div class="flex items-center gap-1">
-        <Button variant="ghost" size="icon-sm" onclick={toggleFontSize} title="Change font size">
+        <Button variant="ghost" size="icon-sm" onclick={toggleFontSize} title={t("logpanel.change_font_size")}>
           <Type />
         </Button>
-        <Button variant="ghost" size="icon-sm" onclick={toggleWrapText} title="Toggle text wrap">
+        <Button variant="ghost" size="icon-sm" onclick={toggleWrapText} title={t("logpanel.toggle_text_wrap")}>
           <WrapText class={$wrapTextStore ? "text-primary" : ""} />
         </Button>
-        <Button variant="ghost" size="icon-sm" onclick={toggleFilter} title="Toggle filter">
+        <Button variant="ghost" size="icon-sm" onclick={toggleFilter} title={t("logpanel.toggle_filter")}>
           {#if $showFilterStore}<SearchX />{:else}<Search />{/if}
         </Button>
       </div>
     </Card.Action>
     {#if $showFilterStore}
       <div class="flex w-full items-center gap-2 pt-2">
-        <Input type="text" class="h-8" placeholder="Filter logs (regex)..." bind:value={filterRegex} />
-        <Button variant="ghost" size="icon-sm" onclick={() => (filterRegex = "")} aria-label="Clear filter">
+        <Input type="text" class="h-8" placeholder={t("logpanel.filter_logs_regex")} bind:value={filterRegex} />
+        <Button variant="ghost" size="icon-sm" onclick={() => (filterRegex = "")} aria-label={t("logpanel.clear_filter")}>
           <CircleX />
         </Button>
       </div>

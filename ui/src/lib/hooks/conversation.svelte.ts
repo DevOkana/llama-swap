@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import { untrack } from "svelte";
 import { get } from "svelte/store";
 import type { ChatHistory } from "../../stores/chatHistory";
@@ -24,9 +25,9 @@ function newId(): string {
 
 export function conversationTitle(messages: ChatMessage[]): string {
   const first = messages.find((m) => m.role === "user");
-  if (!first) return "Conversation";
+  if (!first) return t("conversationsvelte.conversation");
   const text = getTextContent(first.content).replace(/\s+/g, " ").trim();
-  if (!text) return "Image";
+  if (!text) return t("conversationsvelte.image");
   return text.length > TITLE_MAX ? text.slice(0, TITLE_MAX - 1) + "…" : text;
 }
 

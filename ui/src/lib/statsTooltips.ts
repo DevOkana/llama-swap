@@ -1,3 +1,5 @@
+import { t } from "$lib/i18n/index.svelte.js";
+import type { MessageKey } from "$lib/i18n/messages";
 import type { PhaseStats } from "./types";
 
 /** The phases a stats line can describe. */
@@ -5,25 +7,25 @@ export type PhaseKind = "prompt" | "reasoning" | "response" | "generation";
 
 export type PhaseMetric = "tokens" | "time" | "speed" | "perToken";
 
-export const PHASE_LABEL: Record<PhaseKind, string> = {
-  prompt: "Prompt",
-  reasoning: "Reasoning",
-  response: "Response",
-  generation: "Generation",
+export const PHASE_LABEL: Record<PhaseKind, MessageKey> = {
+  prompt: "statstooltips.label_0",
+  reasoning: "statstooltips.label_1",
+  response: "statstooltips.label_2",
+  generation: "statstooltips.label_3",
 };
 
 /** One-line description of a phase, for its row label. */
-export const PHASE_TOOLTIP: Record<PhaseKind, string> = {
-  prompt: "Prompt processing: reading everything sent to the model for this turn before it can generate.",
-  reasoning: "Reasoning: what the model produced before starting its response.",
-  response: "Response: the visible reply, after any reasoning.",
-  generation: "Generation: everything the model produced for this turn, reasoning and response together.",
+export const PHASE_TOOLTIP: Record<PhaseKind, MessageKey> = {
+  prompt: "statstooltips.label_4",
+  reasoning: "statstooltips.label_5",
+  response: "statstooltips.label_6",
+  generation: "statstooltips.label_7",
 };
 
 const SPLIT_NOTE =
-  " ~ Estimated: the backend reports one total for the whole generation; it is split between reasoning and response by streamed chunks, and the boundary is the first response token.";
-const CHUNK_NOTE = " ~ Estimated from streamed chunks until the backend reports the count.";
-const BROWSER_NOTE = " ~ Measured in the browser, not by the backend.";
+  "statstooltips.split_note";
+const CHUNK_NOTE = "statstooltips.chunk_note";
+const BROWSER_NOTE = "statstooltips.browser_note";
 
 /** Tooltip for one value of a phase, explaining what it measures and how. */
 export function phaseValueTooltip(kind: PhaseKind, metric: PhaseMetric, phase: PhaseStats): string {
@@ -32,50 +34,50 @@ export function phaseValueTooltip(kind: PhaseKind, metric: PhaseMetric, phase: P
     case "tokens":
       switch (kind) {
         case "prompt":
-          return "Prompt tokens: everything sent to the model for this turn (system prompt, history and message), including tokens reused from the cache.";
+          return t("statstooltips.prompt_tokens_everything_sent_to_the_model_for_this_turn_system_prompt_hist");
         case "reasoning":
-          return "Reasoning tokens: produced before the response." + (phase.approxTokens ? SPLIT_NOTE : "");
+          return t("statstooltips.reasoning_tokens_produced_before_the_response") + (phase.approxTokens ? t(SPLIT_NOTE) : "");
         case "response":
-          return "Response tokens: the visible reply." + (phase.approxTokens ? SPLIT_NOTE : "");
+          return t("statstooltips.response_tokens_the_visible_reply") + (phase.approxTokens ? t(SPLIT_NOTE) : "");
         case "generation":
-          return "Generated tokens: reasoning and response together." + (phase.approxTokens ? CHUNK_NOTE : "");
+          return t("statstooltips.generated_tokens_reasoning_and_response_together") + (phase.approxTokens ? t(CHUNK_NOTE) : "");
       }
       break;
     case "time":
       switch (kind) {
         case "prompt":
           return phase.approxTimings
-            ? "Time to first token, measured in the browser: covers queueing, model loading and prompt processing."
-            : "Prefill time: how long the backend took to process the prompt tokens that were not already cached.";
+            ? t("statstooltips.time_to_first_token_measured_in_the_browser_covers_queueing_model_loading_a")
+            : t("statstooltips.prefill_time_how_long_the_backend_took_to_process_the_prompt_tokens_that_we");
         case "reasoning":
-          return "Reasoning time: from the first reasoning token to the first response token." + (phase.approxTimings ? BROWSER_NOTE : "");
+          return t("statstooltips.reasoning_time_from_the_first_reasoning_token_to_the_first_response_token") + (phase.approxTimings ? t(BROWSER_NOTE) : "");
         case "response":
-          return "Response time: from the first response token to the last one." + (phase.approxTimings ? BROWSER_NOTE : "");
+          return t("statstooltips.response_time_from_the_first_response_token_to_the_last_one") + (phase.approxTimings ? t(BROWSER_NOTE) : "");
         case "generation":
           return phase.approxTimings
-            ? "Generation time: from the first to the last streamed token, measured in the browser."
-            : "Generation time: how long the backend spent producing tokens, reasoning and response together.";
+            ? t("statstooltips.generation_time_from_the_first_to_the_last_streamed_token_measured_in_the_b")
+            : t("statstooltips.generation_time_how_long_the_backend_spent_producing_tokens_reasoning_and_r");
       }
       break;
     case "speed":
       switch (kind) {
         case "prompt":
           return (
-            "Prefill speed: prompt tokens processed per second, counting only the tokens not served from the cache." +
-            (phase.approxTimings ? " ~ Based on the browser-measured time to first token." : "")
+            t("statstooltips.prefill_speed_prompt_tokens_processed_per_second_counting_only_the_tokens_n") +
+            (phase.approxTimings ? t("statstooltips.based_on_the_browser_measured_time_to_first_token") : "")
           );
         case "reasoning":
-          return "Reasoning speed: reasoning tokens generated per second." + (approxSpeed ? " ~ Derived from estimated values." : "");
+          return t("statstooltips.reasoning_speed_reasoning_tokens_generated_per_second") + (approxSpeed ? t("statstooltips.derived_from_estimated_values") : "");
         case "response":
-          return "Response speed: reply tokens generated per second." + (approxSpeed ? " ~ Derived from estimated values." : "");
+          return t("statstooltips.response_speed_reply_tokens_generated_per_second") + (approxSpeed ? t("statstooltips.derived_from_estimated_values") : "");
         case "generation":
-          return "Generation speed: tokens generated per second over the whole turn." + (approxSpeed ? " ~ Derived from estimated values." : "");
+          return t("statstooltips.generation_speed_tokens_generated_per_second_over_the_whole_turn") + (approxSpeed ? t("statstooltips.derived_from_estimated_values") : "");
       }
       break;
     case "perToken":
       return kind === "prompt"
-        ? "Average time to process one prompt token that was not served from the cache."
-        : "Average time to generate one token: the inverse of the speed.";
+        ? t("statstooltips.average_time_to_process_one_prompt_token_that_was_not_served_from_the_cache")
+        : t("statstooltips.average_time_to_generate_one_token_the_inverse_of_the_speed");
   }
   return "";
 }
@@ -83,18 +85,18 @@ export function phaseValueTooltip(kind: PhaseKind, metric: PhaseMetric, phase: P
 /** Tooltips for the details under the stats table. */
 export const DETAIL_TOOLTIP = {
   cached:
-    "Prompt tokens served from the backend's KV cache, so they cost no prefill time. The share of the whole prompt is in brackets.",
+    "statstooltips.label_8",
   draft:
-    "Speculative decoding / MTP: tokens proposed by the draft, how many the main model accepted, and the acceptance rate. Higher means the draft is paying off.",
+    "statstooltips.label_9",
   firstToken:
-    "Time from sending the request to the first streamed token, measured in the browser. Includes queueing, model loading and prompt processing.",
-  wall: "Time from sending the request to the last streamed token, measured in the browser.",
+    "statstooltips.label_10",
+  wall: "statstooltips.label_11",
   context:
-    "How much of the model's context window this turn occupied: prompt plus generated tokens, against the model's context length.",
-  stop: "Why generation stopped: the model reached the end of its turn, hit the max_tokens limit, called a tool, or you cancelled it.",
-  waiting: "Waiting for the first token: the request has been sent and the model has not produced anything yet.",
-  columnTokens: "Token counts. A ~ marks an estimate; hover a value for how it was obtained.",
-  columnTime: "Time spent in each phase.",
-  columnSpeed: "Tokens per second in each phase.",
-  columnPerToken: "Average time per token in each phase.",
+    "statstooltips.label_12",
+  stop: "statstooltips.label_13",
+  waiting: "statstooltips.label_14",
+  columnTokens: "statstooltips.label_15",
+  columnTime: "statstooltips.label_16",
+  columnSpeed: "statstooltips.label_17",
+  columnPerToken: "statstooltips.label_18",
 } as const;

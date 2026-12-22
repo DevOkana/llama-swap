@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { get } from "svelte/store";
   import { hasListedModels, playgroundModels } from "../../stores/api";
   import { persistentStore } from "../../stores/persistent";
@@ -198,7 +199,7 @@
       known.length > 0 &&
       !known.some((m) => m.id === settings.model || m.aliases?.includes(settings.model));
     if (gone) {
-      historyNotice = `Model "${settings.model}" is no longer available; using the selected model instead.`;
+      historyNotice = t("chatinterface.model_unavailable", { model: settings.model });
     } else {
       selectedModelStore.set(settings.model);
     }
@@ -315,7 +316,7 @@
       patchLast({ interrupted: "cancelled" });
       return;
     }
-    const message = error instanceof Error ? error.message : "An error occurred";
+    const message = error instanceof Error ? error.message : t("chatinterface.an_error_occurred");
     patchLast({ content: lastText() + `\n\n**Error:** ${message}`, interrupted: "error" });
   }
 
@@ -460,7 +461,7 @@
     <HistoryMenu {history} disabled={isStreaming} onSelect={selectHistory} onCleared={conversation.detach} />
     <ModelSelector
       bind:value={$selectedModelStore}
-      placeholder="Select a model..."
+      placeholder={t("chatinterface.select_a_model")}
       disabled={isStreaming}
       match={{
         inputModalities: ["text", "image"],
@@ -471,12 +472,12 @@
     />
     <PlacementOverride model={$selectedModelStore} disabled={isStreaming || conversation.loading} />
     <div class="flex shrink-0 gap-2">
-      <Button variant="outline" size="icon" onclick={() => (showSettings = true)} title="Chat settings">
+      <Button variant="outline" size="icon" onclick={() => (showSettings = true)} title={t("chatinterface.chat_settings")}>
         <Settings />
       </Button>
-      <Button variant="outline" onclick={newChat} disabled={messages.length === 0 && !isStreaming} title="New chat">
+      <Button variant="outline" onclick={newChat} disabled={messages.length === 0 && !isStreaming} title={t("chatinterface.new_chat")}>
         <SquarePen />
-        <span class="hidden sm:inline">New Chat</span>
+        <span class="hidden sm:inline">{t("chatinterface.new_chat_2")}</span>
       </Button>
     </div>
   </div>
@@ -492,7 +493,7 @@
       style={settingsStyle}
     >
       <Dialog.Header>
-        <Dialog.Title>Chat Settings</Dialog.Title>
+        <Dialog.Title>{t("chatinterface.chat_settings_2")}</Dialog.Title>
       </Dialog.Header>
 
       <!-- Stacking every setting in one scroll left the system prompt textarea
@@ -500,17 +501,17 @@
          tabs now and only one shows at a time. -->
       <Tabs value="prompt" class="flex flex-col gap-2">
         <TabsList variant="line" class="justify-start">
-          <TabsTrigger value="prompt">Prompt</TabsTrigger>
-          <TabsTrigger value="params">Parameters</TabsTrigger>
-          <TabsTrigger value="history">History</TabsTrigger>
+          <TabsTrigger value="prompt">{t("chatinterface.prompt")}</TabsTrigger>
+          <TabsTrigger value="params">{t("chatinterface.parameters")}</TabsTrigger>
+          <TabsTrigger value="history">{t("chatinterface.history")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="prompt">
-          <Label class="sr-only" for="system-prompt">System Prompt</Label>
+          <Label class="sr-only" for="system-prompt">{t("chatinterface.system_prompt")}</Label>
           <Textarea
             id="system-prompt"
             class="resize-y min-h-24 max-h-[50dvh]"
-            placeholder="You are a helpful assistant..."
+            placeholder={t("chatinterface.you_are_a_helpful_assistant")}
             rows={5}
             bind:value={$systemPromptStore}
             disabled={isStreaming}
@@ -519,7 +520,7 @@
 
         <TabsContent value="params" class="space-y-4">
           <div>
-            <Label class="mb-1" for="endpoint">Endpoint</Label>
+            <Label class="mb-1" for="endpoint">{t("chatinterface.endpoint")}</Label>
             <Select.Root
               type="single"
               value={$endpointStore}
@@ -527,21 +528,21 @@
             >
               <Select.Trigger class="w-full">/{$endpointStore}</Select.Trigger>
               <Select.Content>
-                <Select.Item value="v1/chat/completions">/v1/chat/completions</Select.Item>
-                <Select.Item value="v1/messages">/v1/messages</Select.Item>
-                <Select.Item value="v1/responses">/v1/responses</Select.Item>
+                <Select.Item value="v1/chat/completions">{t("chatinterface.v1_chat_completions")}</Select.Item>
+                <Select.Item value="v1/messages">{t("chatinterface.v1_messages")}</Select.Item>
+                <Select.Item value="v1/responses">{t("chatinterface.v1_responses")}</Select.Item>
               </Select.Content>
             </Select.Root>
           </div>
           <div>
             <div class="mb-1 flex items-center justify-between gap-2">
               <Label for="temperature">
-                Temperature: {$temperatureStore.toFixed(2)}
+                {t("chatinterface.temperature")} {$temperatureStore.toFixed(2)}
               </Label>
               <input
                 type="checkbox"
                 class="accent-primary"
-                aria-label="Enable Temperature"
+                aria-label={t("chatinterface.enable_temperature")}
                 bind:checked={$parameterEnabledStore.temperature}
                 disabled={isStreaming}
               />
@@ -557,19 +558,19 @@
               disabled={isStreaming || !$parameterEnabledStore.temperature}
             />
             <div class="text-muted-foreground mt-1 flex justify-between text-xs">
-              <span>Precise (0)</span>
-              <span>Creative (2)</span>
+              <span>{t("chatinterface.precise_0")}</span>
+              <span>{t("chatinterface.creative_2")}</span>
             </div>
           </div>
           <div>
             <div class="mb-1 flex items-center justify-between gap-2">
               <Label for="top-p">
-                Top P (nucleus): {$topPStore.toFixed(2)}
+                {t("chatinterface.top_p_nucleus")} {$topPStore.toFixed(2)}
               </Label>
               <input
                 type="checkbox"
                 class="accent-primary"
-                aria-label="Enable Top P"
+                aria-label={t("chatinterface.enable_top_p")}
                 bind:checked={$parameterEnabledStore.topP}
                 disabled={isStreaming}
               />
@@ -585,19 +586,19 @@
               disabled={isStreaming || !$parameterEnabledStore.topP}
             />
             <div class="text-muted-foreground mt-1 flex justify-between text-xs">
-              <span>Narrow (0.01)</span>
-              <span>Off (1)</span>
+              <span>{t("chatinterface.narrow_0_01")}</span>
+              <span>{t("chatinterface.off_1")}</span>
             </div>
           </div>
           <div>
             <div class="mb-1 flex items-center justify-between gap-2">
               <Label for="min-p">
-                Min P: {$minPStore.toFixed(2)}
+                {t("chatinterface.min_p")} {$minPStore.toFixed(2)}
               </Label>
               <input
                 type="checkbox"
                 class="accent-primary"
-                aria-label="Enable Min P"
+                aria-label={t("chatinterface.enable_min_p")}
                 bind:checked={$parameterEnabledStore.minP}
                 disabled={isStreaming}
               />
@@ -612,15 +613,15 @@
               bind:value={$minPStore}
               disabled={isStreaming || !$parameterEnabledStore.minP}
             />
-            <p class="text-muted-foreground mt-1 text-xs">Off at 0. Only sent on /v1/chat/completions.</p>
+            <p class="text-muted-foreground mt-1 text-xs">{t("chatinterface.off_at_0_only_sent_on_v1_chat_completions")}</p>
           </div>
           <div>
             <div class="mb-1 flex items-center justify-between gap-2">
-              <Label for="top-k">Top K</Label>
+              <Label for="top-k">{t("chatinterface.top_k")}</Label>
               <input
                 type="checkbox"
                 class="accent-primary"
-                aria-label="Enable Top K"
+                aria-label={t("chatinterface.enable_top_k")}
                 bind:checked={$parameterEnabledStore.topK}
                 disabled={isStreaming}
               />
@@ -634,21 +635,21 @@
               bind:value={$topKStore}
               disabled={isStreaming || !$parameterEnabledStore.topK}
             />
-            <p class="text-muted-foreground mt-1 text-xs">0 disables it. Not sent on /v1/responses.</p>
+            <p class="text-muted-foreground mt-1 text-xs">{t("chatinterface.label_0_disables_it_not_sent_on_v1_responses")}</p>
           </div>
           <div>
             <div class="mb-1 flex items-center justify-between gap-2">
-              <Label for="max-tokens">Max Tokens</Label>
+              <Label for="max-tokens">{t("chatinterface.max_tokens")}</Label>
               <input
                 type="checkbox"
                 class="accent-primary"
-                aria-label="Enable Max Tokens"
+                aria-label={t("chatinterface.enable_max_tokens")}
                 bind:checked={$parameterEnabledStore.maxTokens}
                 disabled={isStreaming}
               />
             </div>
             <Input id="max-tokens" type="number" min="1" bind:value={$maxTokensStore} disabled={isStreaming || !$parameterEnabledStore.maxTokens} />
-            <p class="text-muted-foreground mt-1 text-xs">Defaults to 4096 for /v1/messages when disabled.</p>
+            <p class="text-muted-foreground mt-1 text-xs">{t("chatinterface.defaults_to_4096_for_v1_messages_when_disabled")}</p>
           </div>
         </TabsContent>
 
@@ -658,14 +659,14 @@
       </Tabs>
 
       <Dialog.Footer>
-        <Button variant="outline" onclick={() => (showSettings = false)}>Done</Button>
+        <Button variant="outline" onclick={() => (showSettings = false)}>{t("chatinterface.done")}</Button>
       </Dialog.Footer>
     </Dialog.Content>
   </Dialog.Root>
 
   <!-- Empty state for no models configured -->
   {#if !$hasListedModels}
-    <EmptyState message="No models configured. Add models to your configuration to start chatting." />
+    <EmptyState message={t("chatinterface.no_models_configured_add_models_to_your_configuration_to_start_chatting")} />
   {:else}
     <!-- Messages area. The conversation is one centered column, the same
          width as the composer below it, so lines stay readable on a wide
@@ -677,7 +678,7 @@
     >
       {#if messages.length === 0}
         {#if !conversation.loading}
-          <EmptyState full message="Start a conversation by typing a message below." />
+          <EmptyState full message={t("chatinterface.start_a_conversation_by_typing_a_message_below")} />
         {/if}
       {:else}
         <div class="mx-auto w-full max-w-3xl py-2">
@@ -717,7 +718,7 @@
       <ChatComposer
         bind:ref={inputRef}
         bind:value={userInput}
-        placeholder="Type a message..."
+        placeholder={t("chatinterface.type_a_message")}
         onkeydown={handleKeyDown}
         onpaste={handleImagePaste}
         disabled={isStreaming || conversation.loading || !$selectedModelStore}
@@ -733,7 +734,7 @@
                 <div class="relative">
                   <img
                     src={imageUrl}
-                    alt="Attached image {idx + 1}"
+                    alt={t("chatinterface.attached_image", { count: idx + 1 })}
                     class="size-16 rounded-lg object-cover"
                   />
                   <Button
@@ -741,7 +742,7 @@
                     size="icon-xs"
                     class="absolute -top-1.5 -right-1.5 rounded-full shadow-sm"
                     onclick={() => removeImage(idx)}
-                    title="Remove image"
+                    title={t("chatinterface.remove_image")}
                   >
                     <X class="size-3" />
                   </Button>
@@ -762,8 +763,8 @@
             class="text-muted-foreground shrink-0 rounded-full"
             onclick={() => fileInput?.click()}
             disabled={isStreaming || conversation.loading || !$selectedModelStore}
-            title="Attach image or paste it into the message box"
-            aria-label="Attach image"
+            title={t("chatinterface.attach_image_or_paste_it_into_the_message_box")}
+            aria-label={t("chatinterface.attach_image")}
           >
             <Paperclip />
           </Button>

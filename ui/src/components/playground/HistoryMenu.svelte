@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { History } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
@@ -39,7 +40,7 @@
   const show = $derived($limit >= 2 && $available);
 
   async function clear() {
-    if (!confirm("Erase all saved conversations?")) return;
+    if (!confirm(t("historymenu.erase_all_saved_conversations"))) return;
     await history.clear();
     items = [];
     onCleared?.();
@@ -50,15 +51,15 @@
 <DropdownMenu.Root bind:open>
   <DropdownMenu.Trigger>
     {#snippet child({ props })}
-      <Button {...props} variant="outline" class="shrink-0" {disabled} title="History">
+      <Button {...props} variant="outline" class="shrink-0" {disabled} title={t("historymenu.history")}>
         <History />
-        <span class="hidden sm:inline">History</span>
+        <span class="hidden sm:inline">{t("historymenu.history")}</span>
       </Button>
     {/snippet}
   </DropdownMenu.Trigger>
   <DropdownMenu.Content align="start" class="max-h-80 w-72 overflow-y-auto">
     {#if items.length === 0}
-      <div class="text-muted-foreground px-2 py-1.5 text-sm">No saved history</div>
+      <div class="text-muted-foreground px-2 py-1.5 text-sm">{t("historymenu.no_saved_history")}</div>
     {:else}
       {#each items as item (item.id)}
         <DropdownMenu.Item onSelect={() => onSelect(item.id)} class="flex-col items-start gap-0">
@@ -71,7 +72,7 @@
     {/if}
     <DropdownMenu.Separator />
     <DropdownMenu.Item variant="destructive" disabled={items.length === 0} onSelect={clear}>
-      Clear history
+      {t("historymenu.clear_history")}
     </DropdownMenu.Item>
   </DropdownMenu.Content>
 </DropdownMenu.Root>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t, intlLocale } from "$lib/i18n/index.svelte.js";
   import type { ActivityOverview } from "../lib/types";
   import * as Card from "$lib/components/ui/card/index.js";
   import { formatActivityRange } from "$lib/activityTime";
@@ -7,15 +8,15 @@
   type Bucket = ActivityOverview["buckets"][number];
   let { overview }: { overview: ActivityOverview } = $props();
 
-  const modes = [{ label: "Total" }, { label: "Input" }, { label: "Output" }] as const;
+  const modes = $derived([{ label: t("activitytokenheatmap.total") }, { label: t("activitytokenheatmap.input") }, { label: t("activitytokenheatmap.output") }] as const);
   let mode = $state(0);
   let activeStart = $state<number | undefined>(undefined);
   let grid = $state<HTMLDivElement | null>(null);
   const hour = 3600;
-  const number = new Intl.NumberFormat();
-  const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
-  const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
-  const shortDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+  const number = $derived(new Intl.NumberFormat(intlLocale()));
+  const compact = $derived(new Intl.NumberFormat(intlLocale(), { notation: "compact", maximumFractionDigits: 1 }));
+  const clock = $derived(new Intl.DateTimeFormat(intlLocale(), { hour: "2-digit", minute: "2-digit" }));
+  const shortDate = $derived(new Intl.DateTimeFormat(intlLocale(), { month: "short", day: "numeric" }));
 
   const calendar = $derived(Boolean(overview.hourly_tokens?.length));
   const buckets = $derived(overview.hourly_tokens ?? overview.buckets);
@@ -106,15 +107,15 @@
 <Card.Root class="min-w-0 gap-3 p-4 sm:p-5">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
-      <h2 class="pb-0 text-base font-semibold">Token heatmap</h2>
+      <h2 class="pb-0 text-base font-semibold">{t("activitytokenheatmap.token_heatmap")}</h2>
       <p class="text-muted-foreground mt-0.5 text-sm">
-        {calendar ? "Tokens by date and local hour" : `Tokens per ${interval === hour ? "hour" : `${interval / 60} minutes`}`}
+        {calendar ? t("activitytokenheatmap.tokens_by_date_and_local_hour") : interval === hour ? t("activitytokenheatmap.per_hour") : t("activitytokenheatmap.per_minutes", { count: interval / 60 })}
       </p>
     </div>
     <SegmentedControl items={modes} selected={mode} onSelect={(i) => mode = i} />
   </div>
 
-  <div bind:this={grid} class="overflow-x-auto" role="group" aria-label="Token heatmap time buckets">
+  <div bind:this={grid} class="overflow-x-auto" role="group" aria-label={t("activitytokenheatmap.token_heatmap_time_buckets")}>
     {#if calendar}
       <div
         class="grid items-center gap-px"
@@ -155,11 +156,11 @@
       {#if active}
         <span>{bucketTime(active)}</span>
         <span><strong class="text-foreground font-medium">{number.format(value(active))}</strong> {modes[mode].label.toLowerCase()} tokens</span>
-        <span>{number.format(active.requests)} {active.requests === 1 ? "request" : "requests"}</span>
+        <span>{t(active.requests === 1 ? "activitytokenheatmap.request" : "activitytokenheatmap.requests", { count: number.format(active.requests) })}</span>
       {/if}
     </div>
     {#if ceiling > 0}
-      <div class="flex shrink-0 items-center gap-1.5" aria-label={`Color intensity ranges from zero to ${number.format(ceiling)} tokens`}>
+      <div class="flex shrink-0 items-center gap-1.5" aria-label={t("activitytokenheatmap.intensity", { count: number.format(ceiling) })}>
         <span>0</span>
         {#each shades as shade, i (shade)}
           <span class="size-2.5 rounded-[2px]" style:background-color={color(i)}></span>

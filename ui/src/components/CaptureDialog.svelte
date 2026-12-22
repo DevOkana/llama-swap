@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t, intlLocale } from "$lib/i18n/index.svelte.js";
   import type { ActivityLogEntry, ReqRespCapture } from "../lib/types";
   import { Button } from "$lib/components/ui/button/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -217,20 +218,20 @@
     activity ? Object.entries(activity.metadata || {}) : [],
   );
   let tokenRows = $derived.by(() => {
-    const t = activity?.tokens;
-    if (!t) return [];
+    const tokenStats = activity?.tokens;
+    if (!tokenStats) return [];
     const rows: [string, string][] = [
-      ["Input", formatTokenCount(t.input_tokens)],
-      ["Output", formatTokenCount(t.output_tokens)],
+      [t("capturedialog.input"), formatTokenCount(tokenStats.input_tokens)],
+      [t("capturedialog.output"), formatTokenCount(tokenStats.output_tokens)],
     ];
     // Optional counts are only reported by some servers; the server uses -1
     // for "not reported", so hide those rows rather than showing a negative.
-    if (t.cache_tokens > 0) rows.push(["Cached", t.cache_tokens.toLocaleString()]);
-    if (t.draft_tokens > 0) rows.push(["Draft", t.draft_tokens.toLocaleString()]);
-    if (t.draft_acc_tokens > 0)
-      rows.push(["Draft accepted", t.draft_acc_tokens.toLocaleString()]);
-    rows.push(["Prefill speed", formatSpeed(t.prompt_per_second)]);
-    rows.push(["Decode speed", formatSpeed(t.tokens_per_second)]);
+    if (tokenStats.cache_tokens > 0) rows.push([t("capturedialog.cached"), tokenStats.cache_tokens.toLocaleString(intlLocale())]);
+    if (tokenStats.draft_tokens > 0) rows.push([t("capturedialog.draft"), tokenStats.draft_tokens.toLocaleString(intlLocale())]);
+    if (tokenStats.draft_acc_tokens > 0)
+      rows.push([t("capturedialog.draft_accepted"), tokenStats.draft_acc_tokens.toLocaleString(intlLocale())]);
+    rows.push([t("capturedialog.prefill_speed"), formatSpeed(tokenStats.prompt_per_second)]);
+    rows.push([t("capturedialog.decode_speed"), formatSpeed(tokenStats.tokens_per_second)]);
     return rows;
   });
 
@@ -268,7 +269,7 @@
               {:else}
                 <tr>
                   <td class="px-3 py-1 text-sm text-muted-foreground italic">
-                    (no headers)
+                    {t("capturedialog.no_headers")}
                   </td>
                 </tr>
               {/each}
@@ -291,7 +292,7 @@
       <Dialog.Header class="border-b border-border px-4 py-3">
         <div class="flex flex-wrap items-center gap-2 pr-8">
           <Dialog.Title class="text-lg font-bold">
-            Capture #{capture.id}{#if capture.req_path}
+            {t("capturedialog.capture")}{capture.id}{#if capture.req_path}
               <span class="font-mono text-base font-normal text-muted-foreground">{capture.req_path}</span>{/if}
           </Dialog.Title>
           {#if ondelete}
@@ -300,17 +301,17 @@
                 <span class="text-sm text-destructive">{deleteError}</span>
               {/if}
               {#if confirmingDelete}
-                <span class="text-sm text-muted-foreground">Delete this capture?</span>
+                <span class="text-sm text-muted-foreground">{t("capturedialog.delete_this_capture")}</span>
                 <Button variant="destructive" size="sm" onclick={confirmDelete} disabled={deleting}>
-                  {deleting ? "Deleting..." : "Delete"}
+                  {deleting ? t("capturedialog.deleting") : t("capturedialog.delete")}
                 </Button>
                 <Button variant="outline" size="sm" onclick={() => (confirmingDelete = false)} disabled={deleting}>
-                  Cancel
+                  {t("capturedialog.cancel")}
                 </Button>
               {:else}
                 <Button variant="outline" size="sm" onclick={() => (confirmingDelete = true)}>
                   <Trash2 />
-                  Delete
+                  {t("capturedialog.delete")}
                 </Button>
               {/if}
             </div>
@@ -323,9 +324,9 @@
         class="min-h-0 flex-1 overflow-hidden"
       >
         <Tabs.List variant="line" class="mx-4 mt-2 border-b border-border">
-          <Tabs.Trigger value="summary">Summary</Tabs.Trigger>
-          <Tabs.Trigger value="request">Request</Tabs.Trigger>
-          <Tabs.Trigger value="response">Response</Tabs.Trigger>
+          <Tabs.Trigger value="summary">{t("capturedialog.summary")}</Tabs.Trigger>
+          <Tabs.Trigger value="request">{t("capturedialog.request")}</Tabs.Trigger>
+          <Tabs.Trigger value="response">{t("capturedialog.response")}</Tabs.Trigger>
         </Tabs.List>
 
         <Tabs.Content
@@ -334,16 +335,16 @@
         >
           {#if activity}
             <section class="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
-              {@render field("Time", formatAbsoluteTime(activity.timestamp))}
-              {@render field("Source", activity.src || "-")}
-              {@render field("Model", activity.model || "-")}
-              {@render field("Task", activity.task || "-")}
+              {@render field(t("capturedialog.time"), formatAbsoluteTime(activity.timestamp))}
+              {@render field(t("capturedialog.source"), activity.src || "-")}
+              {@render field(t("capturedialog.model"), activity.model || "-")}
+              {@render field(t("capturedialog.task"), activity.task || "-")}
               {@render field(
-                "Status",
+                t("capturedialog.status"),
                 String(activity.resp_status_code),
                 statusClass(activity.resp_status_code),
               )}
-              {@render field("Duration", formatDuration(activity.duration_ms))}
+              {@render field(t("capturedialog.duration"), formatDuration(activity.duration_ms))}
               {@render field("Response Type", activity.resp_content_type || "-")}
               {@render field("Request Path", activity.req_path || "-")}
             </section>
@@ -376,7 +377,7 @@
                 <div
                   class="mb-1 text-xs font-semibold uppercase tracking-wider text-destructive"
                 >
-                  Error
+                  {t("capturedialog.error")}
                 </div>
                 <div
                   class="rounded-md border border-border bg-background p-3 font-mono whitespace-pre-wrap break-all"
@@ -391,7 +392,7 @@
                 <div
                   class="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
                 >
-                  Metadata
+                  {t("capturedialog.metadata")}
                 </div>
                 <div class="rounded-md border border-border">
                   <table class="w-full text-sm">
@@ -412,7 +413,7 @@
             {/if}
           {:else}
             <p class="text-sm text-muted-foreground">
-              No activity record is available for this capture.
+              {t("capturedialog.no_activity_record_is_available_for_this_capture")}
             </p>
           {/if}
 
@@ -420,7 +421,7 @@
             <div
               class="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
             >
-              Capture
+              {t("capturedialog.capture_2")}
             </div>
             <div class="rounded-md border border-border">
               <table class="w-full text-sm">
@@ -431,19 +432,19 @@
                   </tr>
                   <tr class="border-b border-border last:border-0">
                     <td class="w-40 px-3 py-1 text-muted-foreground">
-                      Request
+                      {t("capturedialog.request")}
                     </td>
                     <td class="px-3 py-1 font-mono break-all">
-                      {reqHeaders.length} headers,
+                      {reqHeaders.length} {t("capturedialog.headers")}
                       {reqBodySize ? formatFileSize(reqBodySize) : "no body"}
                     </td>
                   </tr>
                   <tr class="border-b border-border last:border-0">
                     <td class="w-40 px-3 py-1 text-muted-foreground">
-                      Response
+                      {t("capturedialog.response")}
                     </td>
                     <td class="px-3 py-1 font-mono break-all">
-                      {respHeaders.length} headers,
+                      {respHeaders.length} {t("capturedialog.headers")}
                       {respBodySize ? formatFileSize(respBodySize) : "no body"}
                     </td>
                   </tr>
@@ -461,7 +462,7 @@
             <div
               class="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
             >
-              Endpoint
+              {t("capturedialog.endpoint")}
             </div>
             <div class="rounded-md border border-border bg-background p-3 font-mono break-all">
               {capture.req_path || "-"}
@@ -472,7 +473,7 @@
             <summary
               class="mb-1 cursor-pointer text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
             >
-              Headers ({reqHeaders.length})
+              {t("capturedialog.headers_2")}{reqHeaders.length})
             </summary>
             {@render headerTable(reqHeaders)}
           </details>
@@ -482,19 +483,19 @@
               <div
                 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
               >
-                Body{#if reqBodySize} ({formatFileSize(reqBodySize)}){/if}
+                {t("capturedialog.body")}{#if reqBodySize} ({formatFileSize(reqBodySize)}){/if}
               </div>
               <div class="flex gap-1">
                 {#if isRequestJson}
                   <button
                     class="tab-btn"
                     class:tab-btn-active={reqBodyTab === "pretty"}
-                    onclick={() => (reqBodyTab = "pretty")}>Pretty</button
+                    onclick={() => (reqBodyTab = "pretty")}>{t("capturedialog.pretty")}</button
                   >
                   <button
                     class="tab-btn"
                     class:tab-btn-active={reqBodyTab === "raw"}
-                    onclick={() => (reqBodyTab = "raw")}>Raw</button
+                    onclick={() => (reqBodyTab = "raw")}>{t("capturedialog.raw")}</button
                   >
                 {/if}
                 <button
@@ -502,9 +503,9 @@
                   onclick={() => copyToClipboard(displayedRequestBody, "req")}
                 >
                   {#if copiedReq}
-                    Copied!
+                    {t("capturedialog.copied")}
                   {:else}
-                    Copy
+                    {t("capturedialog.copy")}
                   {/if}
                 </button>
               </div>
@@ -525,7 +526,7 @@
             <div
               class="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
             >
-              Status
+              {t("capturedialog.status")}
             </div>
             <div class="rounded-md border border-border bg-background p-3 font-mono">
               <span class={statusClass(activity?.resp_status_code ?? 0)}>
@@ -543,7 +544,7 @@
             <summary
               class="mb-1 cursor-pointer text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
             >
-              Headers ({respHeaders.length})
+              {t("capturedialog.headers_2")}{respHeaders.length})
             </summary>
             {@render headerTable(respHeaders)}
           </details>
@@ -553,7 +554,7 @@
               <div
                 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
               >
-                Body{#if respBodySize} ({formatFileSize(respBodySize)}){/if}
+                {t("capturedialog.body")}{#if respBodySize} ({formatFileSize(respBodySize)}){/if}
               </div>
               {#if isResponseImage}
                 <span></span>
@@ -563,21 +564,21 @@
                     <button
                       class="tab-btn"
                       class:tab-btn-active={respBodyTab === "chat"}
-                      onclick={() => (respBodyTab = "chat")}>Chat</button
+                      onclick={() => (respBodyTab = "chat")}>{t("capturedialog.chat")}</button
                     >
                   {/if}
                   {#if isResponseJson}
                     <button
                       class="tab-btn"
                       class:tab-btn-active={respBodyTab === "pretty"}
-                      onclick={() => (respBodyTab = "pretty")}>Pretty</button
+                      onclick={() => (respBodyTab = "pretty")}>{t("capturedialog.pretty")}</button
                     >
                   {/if}
                   {#if isSSE || isResponseJson}
                     <button
                       class="tab-btn"
                       class:tab-btn-active={respBodyTab === "raw"}
-                      onclick={() => (respBodyTab = "raw")}>Raw</button
+                      onclick={() => (respBodyTab = "raw")}>{t("capturedialog.raw")}</button
                     >
                   {/if}
                   <button
@@ -585,9 +586,9 @@
                     onclick={() => copyToClipboard(getCopyText(), "resp")}
                   >
                     {#if copiedResp}
-                      Copied!
+                      {t("capturedialog.copied")}
                     {:else}
-                      Copy
+                      {t("capturedialog.copy")}
                     {/if}
                   </button>
                 </div>
@@ -599,7 +600,7 @@
                 <div class="flex justify-center p-3">
                   <img
                     src={getImageDataUrl(capture.resp_body, responseContentType)}
-                    alt="Response"
+                    alt={t("capturedialog.response")}
                     class="h-auto max-w-full"
                   />
                 </div>
@@ -613,7 +614,7 @@
                         <div
                           class="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
                         >
-                          Reasoning
+                          {t("capturedialog.reasoning")}
                         </div>
                         <pre
                           class="font-mono whitespace-pre-wrap break-all text-muted-foreground">{sseChat.reasoning}</pre
@@ -626,7 +627,7 @@
                           <div
                             class="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
                           >
-                            Response
+                            {t("capturedialog.response")}
                           </div>
                         {/if}
                         <pre
@@ -647,7 +648,7 @@
             {:else if responseBodyRaw}
               <div class="rounded-md border border-border bg-background">
                 <div class="p-3 text-sm text-muted-foreground italic">
-                  (binary data - {responseContentType || "unknown content type"})
+                  {t("capturedialog.binary_data")} {responseContentType || t("capturedialog.unknown_content_type")})
                 </div>
               </div>
             {:else}
@@ -661,10 +662,10 @@
 
     {:else}
       <div class="flex flex-col items-center justify-center p-12">
-        <p class="text-lg text-muted-foreground">Capture not found</p>
-        <p class="text-sm text-muted-foreground mt-1">The capture may have expired or was never recorded.</p>
+        <p class="text-lg text-muted-foreground">{t("capturedialog.capture_not_found")}</p>
+        <p class="text-sm text-muted-foreground mt-1">{t("capturedialog.the_capture_may_have_expired_or_was_never_recorded")}</p>
         <div class="mt-4">
-          <Button variant="outline" onclick={onclose}>Close</Button>
+          <Button variant="outline" onclick={onclose}>{t("capturedialog.close")}</Button>
         </div>
       </div>
     {/if}

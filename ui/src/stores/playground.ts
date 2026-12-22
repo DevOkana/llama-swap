@@ -1,17 +1,18 @@
+import type { MessageKey } from "$lib/i18n/messages";
 import { get } from "svelte/store";
 import { persistentStore } from "./persistent";
 
 export type PlaygroundTab = "chat" | "images" | "speech" | "audio" | "realtime" | "rerank" | "embeddings" | "concurrency";
 
-export const playgroundTabs: { id: PlaygroundTab; label: string }[] = [
-  { id: "chat", label: "Chat" },
-  { id: "images", label: "Images" },
-  { id: "speech", label: "Speech" },
-  { id: "audio", label: "Transcription" },
-  { id: "realtime", label: "Realtime" },
-  { id: "rerank", label: "Rerank" },
-  { id: "embeddings", label: "Embeddings" },
-  { id: "concurrency", label: "Load Test" },
+export const playgroundTabs: { id: PlaygroundTab; label: MessageKey }[] = [
+  { id: "chat", label: "playground.chat" },
+  { id: "images", label: "playground.images" },
+  { id: "speech", label: "playground.speech" },
+  { id: "audio", label: "playground.transcription" },
+  { id: "realtime", label: "playground.realtime" },
+  { id: "rerank", label: "playground.rerank" },
+  { id: "embeddings", label: "playground.embeddings" },
+  { id: "concurrency", label: "playground.load_test" },
 ];
 
 export const selectedPlaygroundTab = persistentStore<PlaygroundTab>("playground-selected-tab", "chat");

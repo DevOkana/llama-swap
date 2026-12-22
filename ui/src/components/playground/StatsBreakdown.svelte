@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t, intlLocale } from "$lib/i18n/index.svelte.js";
   import type { GenerationStats, PhaseStats } from "../../lib/types";
   import { formatDuration, formatSpeed } from "../../lib/format";
   import { DETAIL_TOOLTIP, PHASE_LABEL, PHASE_TOOLTIP, phaseValueTooltip, type PhaseKind } from "../../lib/statsTooltips";
@@ -50,10 +51,10 @@
   let hasDraft = $derived((stats.draftTokens ?? 0) > 0);
   let draftText = $derived.by(() => {
     if (!hasDraft) return "";
-    let text = `${stats.draftTokens!.toLocaleString()} proposed`;
+    let text = t("statsbreakdown.proposed", { count: stats.draftTokens!.toLocaleString(intlLocale()) });
     if (stats.draftAccepted !== undefined) {
       const rate = ((stats.draftAccepted / stats.draftTokens!) * 100).toFixed(0);
-      text += `, ${stats.draftAccepted.toLocaleString()} accepted (${rate}%)`;
+      text = t("statsbreakdown.accepted", { proposed: stats.draftTokens!.toLocaleString(intlLocale()), accepted: stats.draftAccepted.toLocaleString(intlLocale()), rate });
     }
     return text;
   });
@@ -62,7 +63,7 @@
   );
 
   const tokens = (n: number | undefined, approx: boolean) =>
-    n === undefined ? "–" : `${approx ? "~" : ""}${n.toLocaleString()}`;
+    n === undefined ? "–" : `${approx ? "~" : ""}${n.toLocaleString(intlLocale())}`;
   const time = (ms: number | undefined) => (ms === undefined ? "–" : formatDuration(ms, { precision: 1, subSecondMs: true }));
   // The ~ belongs to a value; a phase the backend said nothing about is just
   // a dash.
@@ -83,13 +84,13 @@
       case undefined:
         return undefined;
       case "stop":
-        return "end of turn";
+        return t("statsbreakdown.end_of_turn");
       case "length":
-        return "max_tokens reached";
+        return t("statsbreakdown.max_tokens_reached");
       case "tool_calls":
-        return "tool call";
+        return t("statsbreakdown.tool_call");
       case "cancelled":
-        return "cancelled by you";
+        return t("statsbreakdown.cancelled_by_you");
       default:
         return stats.finishReason;
     }
@@ -101,20 +102,20 @@
     <thead>
       <tr class="text-right">
         <th class="text-left font-normal"></th>
-        <th class="font-medium" title={DETAIL_TOOLTIP.columnTokens}>tokens</th>
-        <th class="font-medium" title={DETAIL_TOOLTIP.columnTime}>time</th>
-        <th class="font-medium" title={DETAIL_TOOLTIP.columnSpeed}>speed</th>
-        <th class="font-medium" title={DETAIL_TOOLTIP.columnPerToken}>per token</th>
+        <th class="font-medium" title={t(DETAIL_TOOLTIP.columnTokens)}>tokens</th>
+        <th class="font-medium" title={t(DETAIL_TOOLTIP.columnTime)}>{t("statsbreakdown.time")}</th>
+        <th class="font-medium" title={t(DETAIL_TOOLTIP.columnSpeed)}>{t("statsbreakdown.speed")}</th>
+        <th class="font-medium" title={t(DETAIL_TOOLTIP.columnPerToken)}>{t("statsbreakdown.per_token")}</th>
       </tr>
     </thead>
     <tbody>
       {#each rows as row (row.kind)}
         <tr class="text-right">
-          <td class="text-left font-medium" title={PHASE_TOOLTIP[row.kind]}>{PHASE_LABEL[row.kind]}</td>
+          <td class="text-left font-medium" title={t(PHASE_TOOLTIP[row.kind])}>{t(PHASE_LABEL[row.kind])}</td>
           <td title={phaseValueTooltip(row.kind, "tokens", row.phase)}>
             {tokens(row.phase.tokens, row.phase.approxTokens)}
             {#if row.processed !== undefined}
-              <span class="opacity-70" title="Prompt tokens that were not in the cache and had to be processed.">({row.processed.toLocaleString()} new)</span>
+              <span class="opacity-70" title={t("statsbreakdown.prompt_tokens_that_were_not_in_the_cache_and_had_to_be_processed")}>({row.processed.toLocaleString(intlLocale())} {t("statsbreakdown.new")}</span>
             {/if}
           </td>
           <td title={phaseValueTooltip(row.kind, "time", row.phase)}>{time(row.phase.ms)}</td>
@@ -126,43 +127,43 @@
   </table>
   <dl class="mt-1 flex flex-wrap justify-end gap-x-4 gap-y-0.5 pr-1">
     {#if stats.cachedTokens && stats.prompt.tokens}
-      <div title={DETAIL_TOOLTIP.cached}><dt class="inline font-medium">Cache</dt> <dd class="inline">{stats.cachedTokens.toLocaleString()} tokens reused ({pct(stats.cachedTokens, stats.prompt.tokens)})</dd></div>
+      <div title={t(DETAIL_TOOLTIP.cached)}><dt class="inline font-medium">{t("statsbreakdown.cache")}</dt> <dd class="inline">{stats.cachedTokens.toLocaleString(intlLocale())} {t("statsbreakdown.tokens_reused")}{pct(stats.cachedTokens, stats.prompt.tokens)})</dd></div>
     {/if}
     {#if hasDraft}
-      <div title={DETAIL_TOOLTIP.draft}>
-        <dt class="inline font-medium">Draft</dt>
+      <div title={t(DETAIL_TOOLTIP.draft)}>
+        <dt class="inline font-medium">{t("statsbreakdown.draft")}</dt>
         <dd class="inline">{draftText}</dd>
       </div>
     {/if}
     {#if stats.firstTokenMs !== undefined}
-      <div title={DETAIL_TOOLTIP.firstToken}><dt class="inline font-medium">First token</dt> <dd class="inline">{time(stats.firstTokenMs)}</dd></div>
+      <div title={t(DETAIL_TOOLTIP.firstToken)}><dt class="inline font-medium">{t("statsbreakdown.first_token")}</dt> <dd class="inline">{time(stats.firstTokenMs)}</dd></div>
     {/if}
     {#if stats.wallMs !== undefined}
-      <div title={DETAIL_TOOLTIP.wall}><dt class="inline font-medium">Wall</dt> <dd class="inline">{time(stats.wallMs)}</dd></div>
+      <div title={t(DETAIL_TOOLTIP.wall)}><dt class="inline font-medium">{t("statsbreakdown.wall")}</dt> <dd class="inline">{time(stats.wallMs)}</dd></div>
     {/if}
     {#if toolCallCount > 0}
-      <div title="Tool calls made while producing this response.">
-        <dt class="inline font-medium">Tool calls</dt>
+      <div title={t("statsbreakdown.tool_calls_made_while_producing_this_response")}>
+        <dt class="inline font-medium">{t("statsbreakdown.tool_calls")}</dt>
         <dd class="inline">{toolCallCount}</dd>
       </div>
     {/if}
     {#if contextUsed !== undefined}
-      <div title={DETAIL_TOOLTIP.context}>
-        <dt class="inline font-medium">Context</dt>
+      <div title={t(DETAIL_TOOLTIP.context)}>
+        <dt class="inline font-medium">{t("statsbreakdown.context")}</dt>
         <dd class="inline">
           {#if contextLength}
-            {contextUsed.toLocaleString()} / {contextLength.toLocaleString()} ({pct(contextUsed, contextLength)})
+            {contextUsed.toLocaleString(intlLocale())} / {contextLength.toLocaleString(intlLocale())} ({pct(contextUsed, contextLength)})
           {:else}
-            {contextUsed.toLocaleString()}
+            {contextUsed.toLocaleString(intlLocale())}
           {/if}
         </dd>
       </div>
     {/if}
     {#if stopReason}
-      <div title={DETAIL_TOOLTIP.stop}><dt class="inline font-medium">Stop</dt> <dd class="inline">{stopReason}</dd></div>
+      <div title={t(DETAIL_TOOLTIP.stop)}><dt class="inline font-medium">{t("statsbreakdown.stop")}</dt> <dd class="inline">{stopReason}</dd></div>
     {/if}
   </dl>
   {#if approxAnywhere}
-    <p class="mt-0.5 pr-1 text-right opacity-70" title="Hover any value marked ~ to see how it was estimated.">~ estimated in the browser from the stream</p>
+    <p class="mt-0.5 pr-1 text-right opacity-70" title={t("statsbreakdown.hover_any_value_marked_to_see_how_it_was_estimated")}>{t("statsbreakdown.estimated_in_the_browser_from_the_stream")}</p>
   {/if}
 </div>

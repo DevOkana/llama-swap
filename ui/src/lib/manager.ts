@@ -1,3 +1,4 @@
+import { t, intlLocale } from "$lib/i18n/index.svelte.js";
 import { apiFetch } from "./uiAuth";
 import { apiUrl } from "./apiPath";
 
@@ -111,7 +112,7 @@ export type StorageItem = {
 export type StorageDeleteEntry = { identity: string; path: string; status: "deleted" | "skipped"; code?: string };
 export function gpuVramSummary(count: number, vramGiB: number, source: string) {
   const cards = Math.max(1, count);
-  return `${cards > 1 ? `${cards} × ` : ""}${vramGiB} GiB VRAM (${source}, per card)`;
+  return t("manager.vram_summary", { memory: `${cards > 1 ? `${cards} × ` : ""}${vramGiB}`, source: source === "auto" ? t("manager.source_auto") : source === "configured" ? t("manager.source_configured") : source });
 }
 export class ManagerError extends Error {
   constructor(
@@ -136,8 +137,8 @@ export async function manager<T>(key: string, route: string, body?: object, sign
     signal,
   });
   const data = await response.json().catch(() => undefined);
-  if (!response.ok) throw new ManagerError(response.status, data?.error || data?.message || "HTTP error " + response.status, data?.code, data);
-  if (data === undefined) throw new Error("Unexpected response from Model Manager.");
+  if (!response.ok) throw new ManagerError(response.status, data?.error || data?.message || t("manager.http_error", { status: response.status }), data?.code, data);
+  if (data === undefined) throw new Error(t("manager.unexpected_response_from_model_manager"));
   return data;
 }
 
@@ -145,13 +146,13 @@ export const active = (task: Task) => ["queued", "running"].includes(task.state)
 export function bytes(n: number) {
   const unit = n >= 2 ** 30 ? 3 : n >= 2 ** 20 ? 2 : n >= 1024 ? 1 : 0;
   return (
-    (n / 1024 ** unit).toLocaleString(undefined, { maximumFractionDigits: 2 }) + " " + ["B", "KiB", "MiB", "GiB"][unit]
+    (n / 1024 ** unit).toLocaleString(intlLocale(), { maximumFractionDigits: 2 }) + " " + ["B", "KiB", "MiB", "GiB"][unit]
   );
 }
 export function eta(left: number, speed: number) {
   if (speed <= 0 || left <= 0) return "—";
   const s = Math.ceil(left / speed);
-  return s < 60 ? s + " s" : Math.floor(s / 60) + " min " + (s % 60) + " s";
+  return s < 60 ? s + " s" : t("manager.eta_minutes", { minutes: Math.floor(s / 60), seconds: s % 60 });
 }
 export function localFile(file: Local, disks: Disk[]) {
   const disk = disks.find((d) => d.id === file.dir);
@@ -203,18 +204,18 @@ export function hasRoom(disk: Disk | undefined, size: number, marginPercent: num
 }
 
 export const taskStates = {
-  queued: "Queued",
-  running: "Running",
-  done: "Completed",
-  failed: "Failed",
-  cancelled: "Cancelled",
-  paused: "Paused",
-  interrupted: "Interrupted",
-};
+  queued: "manager.task_queued",
+  running: "manager.task_running",
+  done: "manager.task_completed",
+  failed: "manager.task_failed",
+  cancelled: "manager.task_cancelled",
+  paused: "manager.task_paused",
+  interrupted: "manager.task_interrupted",
+} as const;
 
 export function progressLabel(task: Task) {
   if (!task.bytesTotal) return "";
-  const parts = [bytes(task.bytesDone) + " of " + bytes(task.bytesTotal)];
+  const parts = [t("manager.progress", { done: bytes(task.bytesDone), total: bytes(task.bytesTotal) })];
   if (active(task)) {
     parts.push(bytes(task.bytesPerSec) + "/s", "ETA " + eta(task.bytesTotal - task.bytesDone, task.bytesPerSec));
   }
@@ -243,11 +244,11 @@ export function localName(file: Local) {
 }
 
 export function localSize(file: Local) {
-  return bytes(file.size) + (file.parts > 1 ? " · " + file.parts.toLocaleString() + " parts" : "");
+  return file.parts > 1 ? t("manager.local_parts", { size: bytes(file.size), parts: file.parts.toLocaleString(intlLocale()) }) : bytes(file.size);
 }
 
 export function incompleteLabel(file: Local) {
-  return "incomplete: " + file.missing.toLocaleString() + (file.missing === 1 ? " part missing" : " parts missing");
+  return file.missing === 1 ? t("manager.missing_one", { count: file.missing.toLocaleString(intlLocale()) }) : t("manager.missing_many", { count: file.missing.toLocaleString(intlLocale()) });
 }
 
 export const localTarget = ({ dir, path, paths }: Local) => ({ dir, path, ...(paths?.length ? { paths } : {}) });
@@ -291,21 +292,21 @@ export function sampleTask(task: Task, previous: Task | undefined, elapsedMs: nu
 export function localBlocks(file: Local, disks: Disk[], templates: number, running: Task[]) {
   const busy = running.find((t) => t.path === file.path);
   const incomplete = busy
-    ? (busy.kind === "move" ? "Moving" : "Deleting") + " this model; wait for the task to finish"
+    ? busy.kind === "move" ? t("manager.moving_model") : t("manager.deleting_model")
     : file.missing
-      ? incompleteLabel(file) + ", resume the download first"
+      ? t("manager.resume_first", { label: incompleteLabel(file) })
       : "";
   return {
     register: file.mmproj
-      ? "Vision projectors are chosen when registering a model"
+      ? t("manager.vision_projectors_are_chosen_when_registering_a_model")
       : incomplete ||
         (!localFile(file, disks)
-          ? "This file is outside the configured disks"
+          ? t("manager.this_file_is_outside_the_configured_disks")
           : !templates
-            ? "No templates in modelManager.templates"
+            ? t("manager.no_templates_in_modelmanager_templates")
             : ""),
     move: incomplete,
-    delete: incomplete || (!file.registered?.length && running.length ? "Wait for active tasks to finish" : ""),
+    delete: incomplete || (!file.registered?.length && running.length ? t("manager.wait_for_active_tasks_to_finish") : ""),
   };
 }
 

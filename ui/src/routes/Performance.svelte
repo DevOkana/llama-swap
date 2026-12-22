@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t, intlLocale } from "$lib/i18n/index.svelte.js";
   import { onMount } from "svelte";
   import { fetchPerformance } from "../stores/api";
   import { persistentStore } from "../stores/persistent";
@@ -151,12 +152,12 @@
   const gpuLatest = (r: GpuRow, p: Points) => (r.off ? undefined : latest(p));
   const gpuReadout = (r: GpuRow, p: Points) => ($hoverTime === null && r.off ? undefined : readout(p));
 
-  const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  function ago(t: number): string {
-    const s = Math.max(0, Math.round((to - t) / 1000));
-    if (s < 60) return `${s}s ago`;
+  const timeFmt = $derived(new Intl.DateTimeFormat(intlLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+  function ago(timestamp: number): string {
+    const s = Math.max(0, Math.round((to - timestamp) / 1000));
+    if (s < 60) return t("performance.seconds_ago", { seconds: s });
     const m = Math.floor(s / 60);
-    return `${m}m ${(s % 60).toString().padStart(2, "0")}s ago`;
+    return t("performance.minutes_ago", { minutes: m, seconds: (s % 60).toString().padStart(2, "0") });
   }
 
   // --- GPUs ---
@@ -294,7 +295,7 @@
   <!-- header -->
   <div class="flex flex-wrap items-center justify-between gap-2">
     <div class="flex items-baseline gap-3">
-      <h2 class="text-xl font-semibold text-foreground">Performance</h2>
+      <h2 class="text-xl font-semibold text-foreground">{t("performance.performance")}</h2>
       {#if $hoverTime !== null}
         <span class="text-sm tabular-nums text-muted-foreground">
           {timeFmt.format($hoverTime)} · {ago($hoverTime)}
@@ -303,25 +304,25 @@
     </div>
     <div class="flex items-center gap-2">
       <SegmentedControl items={WINDOWS} selected={$selectedWindow} onSelect={(i) => ($selectedWindow = i)} />
-      <Button variant="outline" size="sm" onclick={togglePause} title={paused ? "Resume updates" : "Pause updates"}>
+      <Button variant="outline" size="sm" onclick={togglePause} title={paused ? t("performance.resume_updates") : t("performance.pause_updates")}>
         {#if paused}
-          <Play /> Paused
+          <Play /> {t("performance.paused")}
         {:else}
           <span class="relative mr-0.5 flex size-2">
             <span class="absolute inline-flex size-full animate-ping rounded-full bg-[var(--perf-1)] opacity-60"></span>
             <span class="relative inline-flex size-2 rounded-full bg-[var(--perf-1)]"></span>
           </span>
-          Live
+          {t("performance.live")}
         {/if}
       </Button>
     </div>
   </div>
 
   {#if !loaded}
-    <Card.Root class="p-6 text-sm text-muted-foreground">Loading…</Card.Root>
+    <Card.Root class="p-6 text-sm text-muted-foreground">{t("performance.loading")}</Card.Root>
   {:else if disabled}
     <Card.Root class="p-6 text-sm text-muted-foreground">
-      Performance monitoring is turned off (<code>performance.disabled: true</code> in the config).
+      {t("performance.performance_monitoring_is_turned_off")}<code>performance.disabled: true</code> {t("performance.in_the_config")}
     </Card.Root>
   {:else}
     <!-- GPUs -->
@@ -336,7 +337,7 @@
         {#if gpuOff}
           <span class="flex items-center gap-1 self-center text-xs text-muted-foreground" role="status">
             <PowerOff class="size-3.5" />
-            GPU monitoring paused, no models loaded
+            {t("performance.gpu_monitoring_paused_no_models_loaded")}
           </span>
         {/if}
       </div>
@@ -344,7 +345,7 @@
       {#if gpuRows.length === 0}
         {#if !gpuOff}
           <Card.Root class="p-4 text-sm text-muted-foreground">
-            No GPU readings. Check the llama-swap logs for monitor errors.
+            {t("performance.no_gpu_readings_check_the_llama_swap_logs_for_monitor_errors")}
           </Card.Root>
         {/if}
       {:else}
@@ -353,15 +354,15 @@
             <!-- column headers, wide screens only -->
             <div class="gpu-head">
               <div></div>
-              {#if cols.util}<div>Utilization <span class="unit">%</span></div>{/if}
-              {#if cols.mem}<div>Memory</div>{/if}
-              {#if cols.power}<div>Power <span class="unit">W</span></div>{/if}
+              {#if cols.util}<div>{t("performance.utilization")} <span class="unit">%</span></div>{/if}
+              {#if cols.mem}<div>{t("performance.memory")}</div>{/if}
+              {#if cols.power}<div>{t("performance.power")} <span class="unit">W</span></div>{/if}
               {#if cols.temp}
                 <div class="flex items-center gap-2">
-                  Temp <span class="unit">°C{#if cols.memTemp}&nbsp;core / memory{/if}</span>
+                  {t("performance.temp")} <span class="unit">°C{#if cols.memTemp}{t("performance.core_memory")}{/if}</span>
                 </div>
               {/if}
-              {#if cols.fan}<div>Fan <span class="unit">%</span></div>{/if}
+              {#if cols.fan}<div>{t("performance.fan")} <span class="unit">%</span></div>{/if}
             </div>
 
             {#each gpuRows as r (r.dev.id)}
@@ -382,17 +383,17 @@
                 {#if cols.util}
                   <div class="cell">
                     <div class="readout">
-                      <span class="cell-label">Utilization</span>
+                      <span class="cell-label">{t("performance.utilization")}</span>
                       <span class="value">{fmtPct(gpuReadout(r, r.util))}<span class="unit">%</span></span>
                     </div>
-                    <TimeChart series={one(r.util)} {from} {to} yMax={100} {maxGap} label="GPU utilization" />
+                    <TimeChart series={one(r.util)} {from} {to} yMax={100} {maxGap} label={t("performance.gpu_utilization")} />
                   </div>
                 {/if}
                 {#if cols.mem}
                   {@const used = gpuReadout(r, r.memUsed)}
                   <div class="cell">
                     <div class="readout">
-                      <span class="cell-label">Memory</span>
+                      <span class="cell-label">{t("performance.memory")}</span>
                       <span class="value"
                         >{#if used === undefined}–{:else if r.memTotal}{formatUsedTotal(used, r.memTotal).replace(
                             / [GM]iB$/,
@@ -407,7 +408,7 @@
                       {to}
                       yMax={r.memTotal ?? niceMax(maxOf(r.memUsed) ?? 1)}
                       {maxGap}
-                      label="GPU memory used"
+                      label={t("performance.gpu_memory_used")}
                     />
                   </div>
                 {/if}
@@ -416,20 +417,20 @@
                   {@const limit = gpuReadout(r, r.powerLimit)}
                   <div class="cell">
                     <div class="readout">
-                      <span class="cell-label">Power</span>
+                      <span class="cell-label">{t("performance.power")}</span>
                       <span class="value"
                         >{fmtNum(power)}{power !== undefined && limit !== undefined ? ` / ${fmtNum(limit)}` : ""}<span
                           class="unit">W</span
                         ></span
                       >
                     </div>
-                    <TimeChart series={one(r.power)} {from} {to} yMax={powerMax} {maxGap} label="GPU power" />
+                    <TimeChart series={one(r.power)} {from} {to} yMax={powerMax} {maxGap} label={t("performance.gpu_power")} />
                   </div>
                 {/if}
                 {#if cols.temp}
                   <div class="cell">
                     <div class="readout">
-                      <span class="cell-label">Temp</span>
+                      <span class="cell-label">{t("performance.temp")}</span>
                       <span class="value"
                         >{fmtNum(gpuReadout(r, r.temp))}{#if cols.memTemp}<span class="value-2"
                             >/{fmtNum(gpuReadout(r, r.memTemp))}</span
@@ -443,17 +444,17 @@
                       yMin={TEMP_MIN}
                       yMax={tempMax}
                       {maxGap}
-                      label="GPU temperature"
+                      label={t("performance.gpu_temperature")}
                     />
                   </div>
                 {/if}
                 {#if cols.fan}
                   <div class="cell">
                     <div class="readout">
-                      <span class="cell-label">Fan</span>
+                      <span class="cell-label">{t("performance.fan")}</span>
                       <span class="value">{fmtPct(gpuReadout(r, r.fan))}<span class="unit">%</span></span>
                     </div>
-                    <TimeChart series={one(r.fan, false)} {from} {to} yMax={100} {maxGap} label="GPU fan speed" />
+                    <TimeChart series={one(r.fan, false)} {from} {to} yMax={100} {maxGap} label={t("performance.gpu_fan_speed")} />
                   </div>
                 {/if}
               </div>
@@ -466,9 +467,9 @@
     <!-- System -->
     <section class="space-y-2">
       <div class="flex flex-wrap items-baseline gap-x-3">
-        <h3 class="text-sm font-semibold uppercase tracking-wide text-muted-foreground">System</h3>
-        {#if cpus.length}<span class="text-sm text-foreground">{cpus.length} cores</span>{/if}
-        {#if memTotal}<span class="text-sm text-muted-foreground">{formatBytes(memTotal)} memory</span>{/if}
+        <h3 class="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t("performance.system")}</h3>
+        {#if cpus.length}<span class="text-sm text-foreground">{cpus.length} {t("performance.cores")}</span>{/if}
+        {#if memTotal}<span class="text-sm text-muted-foreground">{formatBytes(memTotal)} {t("performance.memory_2")}</span>{/if}
       </div>
 
       <div class="flex flex-col gap-3">
@@ -477,19 +478,19 @@
             <div class="flex flex-wrap items-baseline justify-between gap-2">
               <div class="flex items-baseline gap-4">
                 <span class="text-sm font-medium">CPU</span>
-                <span class="stat"><span class="value">{fmtPct(readout(cpuAvg))}<span class="unit">%</span></span> avg</span>
+                <span class="stat"><span class="value">{fmtPct(readout(cpuAvg))}<span class="unit">%</span></span> {t("performance.avg")}</span>
                 <span class="stat"
-                  ><span class="value">{fmtPct(readout(cpuMax))}<span class="unit">%</span></span> busiest core</span
+                  ><span class="value">{fmtPct(readout(cpuMax))}<span class="unit">%</span></span> {t("performance.busiest_core")}</span
                 >
               </div>
               <div class="flex items-center gap-3">
                 {#if hoverCore !== null}
                   <span class="text-xs tabular-nums text-muted-foreground">
-                    core {cpus[hoverCore]?.index}: {fmtPct(readout(corePts[hoverCore]))}%
+                    {t("performance.core")} {cpus[hoverCore]?.index}: {fmtPct(readout(corePts[hoverCore]))}%
                   </span>
                 {/if}
-                <span class="legend"><i class="swatch" style:background={C1}></i>avg</span>
-                <span class="legend"><i style:background={C1}></i>busiest core</span>
+                <span class="legend"><i class="swatch" style:background={C1}></i>{t("performance.avg")}</span>
+                <span class="legend"><i style:background={C1}></i>{t("performance.busiest_core")}</span>
               </div>
             </div>
             <div class="chart-row">
@@ -508,13 +509,13 @@
                   yMax={100}
                   height={40}
                   {maxGap}
-                  label="CPU average and busiest core"
+                  label={t("performance.cpu_average_and_busiest_core")}
                 />
               </div>
             </div>
             <div class="chart-row">
               <div class="axis">
-                <span class="top-0">core 0</span>
+                <span class="top-0">{t("performance.core_0")}</span>
                 <span class="bottom-0">{cpus.length - 1}</span>
               </div>
               <div class="min-w-0 flex-1">
@@ -527,16 +528,16 @@
         <Card.Root class="gap-2 p-4">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
             <div class="flex items-baseline gap-4">
-              <span class="text-sm font-medium">Memory</span>
+              <span class="text-sm font-medium">{t("performance.memory")}</span>
               <span class="stat">
                 {#if memTotal && memBreakdown.used !== undefined}
-                  <span class="value">{formatUsedTotal(memBreakdown.used, memTotal)}</span> used
+                  <span class="value">{formatUsedTotal(memBreakdown.used, memTotal)}</span> {t("performance.used")}
                 {:else}–{/if}
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
-              <span class="legend" title="Memory programs are using, including llama-swap and the models it runs"
-                ><i class="swatch" style:background={C1}></i>apps
+              <span class="legend" title={t("performance.memory_programs_are_using_including_llama_swap_and_the_models_it_runs")}
+                ><i class="swatch" style:background={C1}></i>{t("performance.apps")}
                 <span class="text-foreground"
                   >{memBreakdown.used === undefined ? "–" : formatBytes(memBreakdown.used)}</span
                 ></span
@@ -544,21 +545,21 @@
               {#if memCacheTop.t.length}
                 <span
                   class="legend"
-                  title="Page cache and buffers the OS can give back to programs when they need it. Model files read with mmap show up here."
-                  ><i class="swatch" style:background={C3}></i>cache
+                  title={t("performance.page_cache_and_buffers_the_os_can_give_back_to_programs_when_they_need")}
+                  ><i class="swatch" style:background={C3}></i>{t("performance.cache")}
                   <span class="text-foreground"
                     >{memBreakdown.cache === undefined ? "–" : formatBytes(memBreakdown.cache)}</span
                   ></span
                 >
               {/if}
-              <span class="legend" title="Memory nothing is using"
-                ><i class="swatch swatch-empty"></i>free
+              <span class="legend" title={t("performance.memory_nothing_is_using")}
+                ><i class="swatch swatch-empty"></i>{t("performance.free")}
                 <span class="text-foreground"
                   >{memBreakdown.free === undefined ? "–" : formatBytes(memBreakdown.free)}</span
                 ></span
               >
               {#if swapTotal}
-                <span class="legend">swap <span class="text-foreground">{#if readout(swapUsed) !== undefined}{formatUsedTotal(readout(swapUsed)!, swapTotal)}{:else}–{/if}</span></span>
+                <span class="legend">{t("performance.swap")} <span class="text-foreground">{#if readout(swapUsed) !== undefined}{formatUsedTotal(readout(swapUsed)!, swapTotal)}{:else}–{/if}</span></span>
               {/if}
             </div>
           </div>
@@ -579,7 +580,7 @@
                 height={72}
                 {maxGap}
                 refs={memTotal ? [{ value: memTotal }] : []}
-                label="Memory used by apps and cache"
+                label={t("performance.memory_used_by_apps_and_cache")}
               />
             </div>
           </div>
@@ -590,15 +591,15 @@
         <Card.Root class="gap-2 p-4">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
             <div class="flex items-baseline gap-4">
-              <span class="text-sm font-medium">Load</span>
+              <span class="text-sm font-medium">{t("performance.load")}</span>
               <span class="stat tabular-nums">
                 <span class="value">{fmtNum(readout(load1), 2)}</span>
                 {fmtNum(readout(load5), 2)} · {fmtNum(readout(load15), 2)}
               </span>
             </div>
             <div class="flex items-center gap-3">
-              <span class="legend"><i style:background={C1}></i>1 min</span>
-              <span class="legend"><i style:background={C2}></i>15 min</span>
+              <span class="legend"><i style:background={C1}></i>{t("performance.label_1_min")}</span>
+              <span class="legend"><i style:background={C2}></i>{t("performance.label_15_min")}</span>
             </div>
           </div>
           <div class="chart-row">
@@ -617,8 +618,8 @@
                 yMax={loadMax}
                 height={56}
                 {maxGap}
-                refs={cpus.length ? [{ value: cpus.length, label: `${cpus.length} cores` }] : []}
-                label="Load average"
+                refs={cpus.length ? [{ value: cpus.length, label: t("performance.core_count", { count: cpus.length }) }] : []}
+                label={t("performance.load_average")}
               />
             </div>
           </div>
@@ -628,19 +629,19 @@
         <Card.Root class="gap-2 p-4">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
             <div class="flex items-baseline gap-4">
-              <span class="text-sm font-medium">Network</span>
+              <span class="text-sm font-medium">{t("performance.network")}</span>
               <span class="stat tabular-nums">
                 <span class="value">↑ {readout(netSent) === undefined ? "–" : formatRate(readout(netSent)!)}</span>
-                sent
+                {t("performance.sent")}
               </span>
               <span class="stat tabular-nums">
                 <span class="value">↓ {readout(netRecv) === undefined ? "–" : formatRate(readout(netRecv)!)}</span>
-                received
+                {t("performance.received")}
               </span>
             </div>
             <div class="flex items-center gap-3">
-              <span class="legend"><i class="swatch" style:background={C2}></i>sent</span>
-              <span class="legend"><i class="swatch" style:background={C1}></i>received</span>
+              <span class="legend"><i class="swatch" style:background={C2}></i>{t("performance.sent")}</span>
+              <span class="legend"><i class="swatch" style:background={C1}></i>{t("performance.received")}</span>
               <span class="legend">{nets.map((n) => n.name).join(", ")}</span>
             </div>
           </div>
@@ -663,7 +664,7 @@
                 height={80}
                 {maxGap}
                 refs={[{ value: 0 }]}
-                label="Network throughput, sent above zero and received below"
+                label={t("performance.network_throughput_sent_above_zero_and_received_below")}
               />
             </div>
           </div>

@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import type { Draft } from "./managerSettings";
 import type { RoutingDraft } from "./managerRouting";
 
@@ -9,7 +10,7 @@ function changed<T>(previous: T, draft: T, latest: T): T {
   const remote = JSON.stringify(latest);
   if (local === before || local === remote) return latest;
   if (remote === before) return draft;
-  throw new Error("Overlapping edits detected. Discard conflicting edits or reload before saving.");
+  throw new Error(t("managerdraft.overlapping_edits_detected_discard_conflicting_edits_or_reload_before_savin"));
 }
 
 export function mergeSettings(previous: Draft, draft: Draft, latest: Draft): Draft {
@@ -37,7 +38,7 @@ export function mergeRouting(previous: RoutingDraft, draft: RoutingDraft, latest
     if (!row) {
       if ((models && (before.group !== local.group || before.ttl !== local.ttl)) ||
           (router && before.vram !== local.vram)) {
-        throw new Error("An edited model was removed. Reload the page before saving.");
+        throw new Error(t("managerdraft.an_edited_model_was_removed_reload_the_page_before_saving"));
       }
       continue;
     }
@@ -47,7 +48,7 @@ export function mergeRouting(previous: RoutingDraft, draft: RoutingDraft, latest
     }
     if (router && !before.estimated) row.vram = changed(before.vram, local.vram, row.vram);
     if (models && local.group && local.group !== before.group && !latest.groups.some((g) => g.name === row.group)) {
-      throw new Error(`Group ${local.group} was removed. Reload the page before saving.`);
+      throw new Error(t("managerdraft.group_removed", { group: local.group }));
     }
   }
   return latest;

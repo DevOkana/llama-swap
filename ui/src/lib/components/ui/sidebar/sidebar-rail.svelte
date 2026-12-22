@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
 	import { cn, type WithElementRef } from "$lib/utils.js";
 	import type { HTMLAttributes } from "svelte/elements";
 	import { useSidebar } from "./context.svelte.js";
@@ -81,11 +82,11 @@
 	bind:this={ref}
 	data-sidebar="rail"
 	data-slot="sidebar-rail"
-	aria-label="Resize or toggle sidebar"
+	aria-label={t("sidebarrail.resize_or_toggle_sidebar")}
 	tabindex={-1}
 	onpointerdown={handlePointerDown}
 	onclick={handleClick}
-	title="Drag to resize, click to toggle"
+	title={t("sidebarrail.drag_to_resize_click_to_toggle")}
 	class={cn(
 		"hover:after:bg-sidebar-border group-data-[resizing=true]:after:bg-sidebar-border absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 touch-none transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] sm:flex",
 		"cursor-col-resize",

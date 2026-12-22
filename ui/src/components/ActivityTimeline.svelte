@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { t, intlLocale } from "$lib/i18n/index.svelte.js";
   export interface TimelineSeries {
     label: string;
     color: string;
@@ -56,10 +57,10 @@
     ? Math.max(...series.map((item) => item.values[i] ?? 0))
     : visibleSeries.reduce((sum, item) => sum + (item.values[i] ?? 0), 0))));
   const max = $derived(maximum ?? Math.ceil(niceMax(peak / 4)) * 4);
-  const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
-  const number = new Intl.NumberFormat();
-  const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-  const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+  const compact = $derived(new Intl.NumberFormat(intlLocale(), { notation: "compact", maximumFractionDigits: 1 }));
+  const number = $derived(new Intl.NumberFormat(intlLocale()));
+  const date = $derived(new Intl.DateTimeFormat(intlLocale(), { month: "short", day: "numeric" }));
+  const time = $derived(new Intl.DateTimeFormat(intlLocale(), { hour: "numeric", minute: "2-digit" }));
   const tickIndexes = $derived(Array.from({ length: 5 }, (_, i) => Math.round(i * (starts.length - 1) / 4)));
 
   function tickLabel(i: number) {
@@ -76,14 +77,14 @@
   const inspected = $derived(active !== null && active < starts.length ? active : null);
 
   function readout(value: number | null) {
-    return value === null ? "No data" : (format ?? number.format)(value);
+    return value === null ? t("activitytimeline.no_data") : (format ?? number.format)(value);
   }
 
   const trendX = (index: number) => 1000 * (Math.max(0, index) + 0.5) / starts.length;
   const trendY = (value: number | null | undefined) => 100 - 100 * (value ?? 0) / max;
 
-  const percent = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
-  const overlayReadout = (value: number | null | undefined) => value == null ? "No data" : `${percent.format(value)}%`;
+  const percent = $derived(new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 0 }));
+  const overlayReadout = (value: number | null | undefined) => value == null ? t("activitytimeline.no_data") : `${percent.format(value)}%`;
   const overlayPath = $derived.by(() => {
     if (!overlay) return "";
     // Empty buckets have no rate, so the line bridges them rather than breaking into dots.
@@ -129,7 +130,7 @@
         >
           <span class={line ? "h-0.5 w-3 rounded-full" : "size-2 rounded-[2px]"} class:opacity-40={!shown} style:background={item.color}></span>
           <span class:line-through={!shown}>{item.label}</span>
-          {#if line}<span class="sr-only">(right axis)</span>{/if}
+          {#if line}<span class="sr-only">{t("activitytimeline.right_axis")}</span>{/if}
         </button>
       {:else}
         <span class="inline-flex items-center gap-1.5 whitespace-nowrap">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { onMount } from "svelte";
   import { KeyRound, Lock, RefreshCw } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
@@ -21,25 +22,25 @@
 <div class="space-y-4 p-2 pt-6 text-sm tabular-nums">
   <header class="flex flex-wrap items-center justify-between gap-3">
     <div>
-      <h3 class="text-lg font-semibold">Model Manager</h3>
+      <h3 class="text-lg font-semibold">{t("modelmanager.model_manager")}</h3>
       {#if m.status}
         <p class="text-muted-foreground">
           {gpuVramSummary(m.status.gpus?.length ?? 0, m.status.vramGiB, m.status.vramSource === "detected" ? "auto" : "configured")} · {m.status.ramGiB} GiB RAM{m
             .status.ramSource === "detected"
             ? " (auto)"
-            : ""} · {m.status.running?.length ? "Loaded: " + m.status.running.join(", ") : "No models loaded"}
+            : ""} · {m.status.running?.length ? t("modelmanager.loaded", { models: m.status.running.join(", ") }) : t("modelmanager.no_models_loaded")}
         </p>
       {/if}
     </div>
     {#if m.status}
       <div class="flex gap-2">
         <Button size="sm" variant="outline" disabled={m.loading} onclick={() => m.update()}>
-          <RefreshCw class={m.loading ? "animate-spin" : ""} />Refresh
+          <RefreshCw class={m.loading ? "animate-spin" : ""} />{t("modelmanager.refresh")}
         </Button>
-        <Button size="sm" variant="ghost" disabled={m.loading} onclick={() => m.lock()}><Lock />Lock</Button>
+        <Button size="sm" variant="ghost" disabled={m.loading} onclick={() => m.lock()}><Lock />{t("modelmanager.lock")}</Button>
       </div>
     {:else if !m.disabled}
-      <Button disabled={m.loading} onclick={() => (m.login = true)}><KeyRound />Sign in</Button>
+      <Button disabled={m.loading} onclick={() => (m.login = true)}><KeyRound />{t("modelmanager.sign_in")}</Button>
     {/if}
   </header>
   {#if !m.login && !m.action && !m.editor}<Message />{/if}
@@ -47,9 +48,9 @@
     <Tabs bind:value={m.tab}>
       <TabsList variant="line" class="h-auto flex-wrap">
         <TabsTrigger value="search">Hugging Face</TabsTrigger>
-        <TabsTrigger value="local">Local ({m.models.length})</TabsTrigger>
-        <TabsTrigger value="registered">Registered</TabsTrigger>
-        <TabsTrigger value="tasks">Tasks {m.running.length ? "(" + m.running.length + ")" : ""}</TabsTrigger>
+        <TabsTrigger value="local">{t("modelmanager.local", { count: m.models.length })}</TabsTrigger>
+        <TabsTrigger value="registered">{t("modelmanager.registered")}</TabsTrigger>
+        <TabsTrigger value="tasks">{t("modelmanager.tasks")} {m.running.length ? "(" + m.running.length + ")" : ""}</TabsTrigger>
       </TabsList>
       <TabsContent value="search" class="mt-4">
         {#if m.repo}<RepoPanel repo={m.repo} />{:else}<SearchPanel />{/if}

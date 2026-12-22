@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import type { Mount } from "../lib/managerSettings";
 import { writable, derived, get } from "svelte/store";
 import type {
@@ -216,7 +217,7 @@ export async function fetchProfiles(): Promise<ProfileState> {
   const revision = profileRevision;
   const response = await apiFetch("/api/profiles");
   if (!response.ok) {
-    throw new Error(`Failed to list profiles: ${response.status}`);
+    throw new Error(t("api.failed_to_list_profiles", { status: response.status }));
   }
   const state = await response.json() as ProfileState;
   profiles.set(state.profiles);
@@ -226,7 +227,7 @@ export async function fetchProfiles(): Promise<ProfileState> {
 
 export async function setActiveProfile(name: string | null): Promise<void> {
   if (get(pendingProfileSwitch) !== undefined) {
-    throw new Error("A profile switch is already in progress");
+    throw new Error(t("api.a_profile_switch_is_already_in_progress"));
   }
   pendingProfileSwitch.set(name);
   try {
@@ -237,7 +238,7 @@ export async function setActiveProfile(name: string | null): Promise<void> {
       body: JSON.stringify({ name }),
     });
     if (!response.ok) {
-      throw new Error(`Failed to switch profile: ${response.status}`);
+      throw new Error(t("api.failed_to_switch_profile", { status: response.status }));
     }
     const state = await response.json() as Pick<ProfileState, "active">;
     if (profileRevision === revision) activeProfile.set(state.active);
@@ -252,7 +253,7 @@ connectionState.subscribe(async (status) => {
     try {
       const response = await apiFetch("/api/version");
       if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+        throw new Error(t("api.http_error_status", { status: response.status }));
       }
       const data: VersionInfo = await response.json();
       versionInfo.set(data);
@@ -290,7 +291,7 @@ async function loadPlaygroundModels(request: number): Promise<Model[]> {
   try {
     const response = await apiFetch("/v1/models");
     if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
+      throw new Error(t("api.http_error_status", { status: response.status }));
     }
     const responseData = await response.json() as { data?: ModelListRecord[] };
     const records = responseData.data ?? [];
@@ -388,7 +389,7 @@ export async function getActivity(params: {
 
   const response = await apiFetch(url);
   if (!response.ok) {
-    throw new Error(`Failed to fetch activity: ${response.status}`);
+    throw new Error(t("api.failed_to_fetch_activity", { status: response.status }));
   }
   return await response.json();
 }
@@ -396,7 +397,7 @@ export async function getActivity(params: {
 export async function fetchTailcatStatus(): Promise<TailcatStatus> {
   const response = await apiFetch("/api/tailcat");
   if (!response.ok) {
-    throw new Error(`Failed to fetch Tailcat status: ${response.status}`);
+    throw new Error(t("api.failed_to_fetch_tailcat_status", { status: response.status }));
   }
   const status = await response.json() as TailcatStatus;
   tailcatStatus.set(status);
@@ -406,7 +407,7 @@ export async function fetchTailcatStatus(): Promise<TailcatStatus> {
 export async function fetchPeers(): Promise<PeerStatus[]> {
   const response = await apiFetch("/api/peers");
   if (!response.ok) {
-    throw new Error(`Failed to fetch peers: ${response.status}`);
+    throw new Error(t("api.failed_to_fetch_peers", { status: response.status }));
   }
   return await response.json() as PeerStatus[];
 }
@@ -428,7 +429,7 @@ export async function refreshPeer(peerID: string): Promise<PeerStatus> {
     } catch {
       // not JSON
     }
-    throw new Error(message || `Failed to refresh peer: ${response.status}`);
+    throw new Error(message || t("api.failed_to_refresh_peer", { status: response.status }));
   }
   return await response.json() as PeerStatus;
 }
@@ -446,7 +447,7 @@ async function getActivityGraphData<T>(view: "overview" | "diagnostics", window:
   for (const model of models) query.append("model", model);
   const response = await apiFetch(`/api/metrics/${view}?${query}`);
   if (!response.ok) {
-    throw new Error(`Failed to fetch activity ${view}: ${response.status}`);
+    throw new Error(t("api.fetch_activity_view", { view, status: response.status }));
   }
   return await response.json();
 }
@@ -457,7 +458,7 @@ export async function unloadAllModels(): Promise<void> {
       method: "POST",
     });
     if (!response.ok) {
-      throw new Error(`Failed to unload models: ${response.status}`);
+      throw new Error(t("api.failed_to_unload_models", { status: response.status }));
     }
   } catch (error) {
     console.error("Failed to unload models:", error);
@@ -479,7 +480,7 @@ async function setInferencePaused(paused: boolean): Promise<void> {
   const revision = ++pauseRevision;
   const response = await apiFetch(`/api/models/${action}`, { method: "POST" });
   if (!response.ok) {
-    throw new Error(`Failed to ${action} inference: ${response.status}`);
+    throw new Error(action === "pause" ? t("api.pause_inference", { status: response.status }) : t("api.resume_inference", { status: response.status }));
   }
   const state = await response.json() as { paused: boolean };
   // A pause blocks until every model stops, so a resume can be sent and
@@ -493,7 +494,7 @@ export async function unloadSingleModel(model: string): Promise<void> {
       method: "POST",
     });
     if (!response.ok) {
-      throw new Error(`Failed to unload model: ${response.status}`);
+      throw new Error(t("api.failed_to_unload_model", { status: response.status }));
     }
   } catch (error) {
     console.error("Failed to unload model", model, error);
@@ -507,7 +508,7 @@ export async function cancelInflightRequest(id: string): Promise<void> {
       method: "POST",
     });
     if (!response.ok) {
-      throw new Error(`Failed to cancel request: ${response.status}`);
+      throw new Error(t("api.failed_to_cancel_request", { status: response.status }));
     }
   } catch (error) {
     console.error("Failed to cancel inflight request", id, error);
@@ -522,7 +523,7 @@ export async function loadModel(model: string, signal?: AbortSignal): Promise<vo
       signal,
     });
     if (!response.ok) {
-      throw new Error(`Failed to load model: ${response.status}`);
+      throw new Error(t("api.failed_to_load_model", { status: response.status }));
     }
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
@@ -540,7 +541,7 @@ export async function getCapture(captureId: string): Promise<ReqRespCapture | nu
       return null;
     }
     if (!response.ok) {
-      throw new Error(`Failed to fetch capture: ${response.status}`);
+      throw new Error(t("api.failed_to_fetch_capture", { status: response.status }));
     }
     return await response.json();
   } catch (error) {
@@ -554,7 +555,7 @@ export async function deleteCapture(captureId: string): Promise<void> {
     method: "DELETE",
   });
   if (!response.ok) {
-    throw new Error(`Failed to delete capture: ${response.status}`);
+    throw new Error(t("api.failed_to_delete_capture", { status: response.status }));
   }
 }
 
@@ -580,7 +581,7 @@ export async function fetchPerformance(after?: number, signal?: AbortSignal): Pr
     const response = await apiFetch(url, { signal });
     // 503 with {"enabled": false} means performance monitoring is off
     if (!response.ok && response.status !== 503) {
-      throw new Error(`HTTP error! status: ${response.status}`);
+      throw new Error(t("api.http_error_status", { status: response.status }));
     }
     const data = await response.json() as PerformanceResponse;
     gpuDevices.set((data.devices ?? []).filter((device) => device.kind === "gpu"));
@@ -599,7 +600,7 @@ export type HardwareResponse = HardwareSnapshot & {
 export async function getHardware(): Promise<HardwareResponse> {
   const response = await apiFetch("/api/hardware");
   if (!response.ok) {
-    throw new Error(`Failed to fetch hardware: ${response.status}`);
+    throw new Error(t("api.failed_to_fetch_hardware", { status: response.status }));
   }
   return await response.json() as HardwareResponse;
 }

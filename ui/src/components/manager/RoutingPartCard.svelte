@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import type { Snippet } from "svelte";
   import { LoaderCircle } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
@@ -37,25 +38,25 @@
     </fieldset>
     {#if m.waiting && m.scope === part}
       <div role="status" class="space-y-2">
-        <p class="flex items-center gap-2"><LoaderCircle class="size-4 shrink-0 animate-spin" />{m.task?.message || "Waiting for the config update…"}</p>
+        <p class="flex items-center gap-2"><LoaderCircle class="size-4 shrink-0 animate-spin" />{m.task?.message || t("routingpartcard.waiting_for_the_config_update")}</p>
         {#if m.routing?.running?.length}
-          <p>Loaded models block the reload: {m.routing.running.join(", ")}</p>
-          <Button size="sm" variant="outline" disabled={m.loading} onclick={() => m.unloadAndContinue()}>Unload models and continue</Button>
+          <p>{t("routingpartcard.loaded_models_block_the_reload")} {m.routing.running.join(", ")}</p>
+          <Button size="sm" variant="outline" disabled={m.loading} onclick={() => m.unloadAndContinue()}>{t("routingpartcard.unload_models_and_continue")}</Button>
         {/if}
       </div>
     {:else}
       {#if m.invalidPart[part]}<p class="text-destructive" role="alert">{m.invalidPart[part]}</p>{/if}
       <div class="flex flex-wrap items-center gap-2">
-        {#if m.dirtyPart[part]}<span class="text-xs text-muted-foreground">Unsaved changes</span>{/if}
+        {#if m.dirtyPart[part]}<span class="text-xs text-muted-foreground">{t("routingpartcard.unsaved_changes")}</span>{/if}
         <Button
           class="ml-auto"
           size="sm"
           variant="outline"
           disabled={!m.dirtyPart[part] || m.loading}
-          onclick={() => m.discardPart(part)}>Discard</Button
+          onclick={() => m.discardPart(part)}>{t("routingpartcard.discard")}</Button
         >
         <Button size="sm" type="submit" disabled={!m.dirtyPart[part] || m.loading || !!m.invalidPart[part] || m.waiting}
-          >Save</Button
+          >{t("routingpartcard.save")}</Button
         >
       </div>
     {/if}
@@ -65,18 +66,18 @@
 <Dialog.Root bind:open={() => m.confirmingPart === part, (open) => (m.confirmingPart = open ? part : "")}>
   <Dialog.Content>
     <Dialog.Header>
-      <Dialog.Title>Save {title.toLowerCase()}?</Dialog.Title>
+      <Dialog.Title>{t("routingpartcard.save")} {title.toLowerCase()}?</Dialog.Title>
       <Dialog.Description>
         {#if part === "router" && m.routing?.placement && m.routingDraft?.use === "group"}
-          This disables Automatic (Fulcro) GPU placement. Its configuration stays in the file and can be reactivated by switching back to capacity. No model is unloaded by this change.
+          {t("routingpartcard.this_disables_automatic_fulcro_gpu_placement_its_configuration_stays_i")}
         {:else}{confirm}{/if}
-        llama-swap reloads its config when no model is loaded. A backup is kept.
+        {t("routingpartcard.llama_swap_reloads_its_config_when_no_model_is_loaded_a_backup_is_kept")}
       </Dialog.Description>
     </Dialog.Header>
     <Dialog.Footer>
-      <Button variant="outline" onclick={() => (m.confirmingPart = "")}>Cancel</Button>
+      <Button variant="outline" onclick={() => (m.confirmingPart = "")}>{t("routingpartcard.cancel")}</Button>
       <Button disabled={m.loading || m.waiting || !m.dirtyPart[part] || !!m.invalidPart[part]} onclick={() => m.savePart(part)}
-        >Confirm save</Button
+        >{t("routingpartcard.confirm_save")}</Button
       >
     </Dialog.Footer>
   </Dialog.Content>

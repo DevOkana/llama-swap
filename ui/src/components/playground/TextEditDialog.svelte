@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { untrack, type Snippet } from "svelte";
   import { X } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -27,7 +28,7 @@
   }
 
   let {
-    value, title = "Edit Text", placeholder = "", saveLabel = "Done",
+    value, title, placeholder = "", saveLabel,
     onpaste, attachments, onsave, oncancel,
   }: Props = $props();
 
@@ -87,12 +88,12 @@
   style={viewport ? `top:${viewport.top}px;height:${viewport.height}px` : ""}
   role="dialog"
   aria-modal="true"
-  aria-label={title}
+  aria-label={title ?? t("texteditdialog.edit_text")}
 >
   <div class="bg-card flex h-full w-full flex-col sm:h-[80vh] sm:max-h-full sm:max-w-4xl sm:rounded-lg sm:border sm:shadow-xl">
     <div class="flex shrink-0 items-center justify-between border-b px-4 py-3">
-      <h3 class="pb-0 font-medium">{title}</h3>
-      <Button variant="ghost" size="icon-sm" onclick={oncancel} title="Close">
+      <h3 class="pb-0 font-medium">{title ?? t("texteditdialog.edit_text")}</h3>
+      <Button variant="ghost" size="icon-sm" onclick={oncancel} title={t("texteditdialog.close")}>
         <X />
       </Button>
     </div>
@@ -112,8 +113,8 @@
       />
     </div>
     <div class="flex shrink-0 justify-end gap-2 border-t p-3 sm:p-4">
-      <Button variant="outline" onclick={oncancel}>Cancel</Button>
-      <Button onclick={save}>{saveLabel}</Button>
+      <Button variant="outline" onclick={oncancel}>{t("texteditdialog.cancel")}</Button>
+      <Button onclick={save}>{saveLabel ?? t("texteditdialog.done")}</Button>
     </div>
   </div>
 </div>

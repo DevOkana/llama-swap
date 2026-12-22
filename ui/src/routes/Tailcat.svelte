@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { untrack } from "svelte";
   import { Check, Copy, Eye, EyeOff } from "@lucide/svelte";
   import type { ActivityLogEntry } from "../lib/types";
@@ -100,13 +101,13 @@
       {#if $tailcatStatus.enabled && $tailcatStatus.address}
         <Tabs value="token">
           <TabsList variant="line">
-            <TabsTrigger value="token">Token</TabsTrigger>
-            <TabsTrigger value="peer-config">Peer Config</TabsTrigger>
+            <TabsTrigger value="token">{t("tailcat.token")}</TabsTrigger>
+            <TabsTrigger value="peer-config">{t("tailcat.peer_config")}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="token" class="mt-4 space-y-2">
             <p class="text-muted-foreground text-sm">
-              Treat this case-sensitive token like a capability: anyone holding it can attempt to connect.
+              {t("tailcat.treat_this_case_sensitive_token_like_a_capability_anyone_holding_it_can_att")}
             </p>
             <div class="relative">
               <code class="bg-muted block overflow-x-auto rounded-md px-3 py-2 pr-18 text-xs">
@@ -117,7 +118,7 @@
                   variant="secondary"
                   size="icon-sm"
                   onclick={() => (tokenRevealed = !tokenRevealed)}
-                  aria-label={tokenRevealed ? "Hide Tailcat connection token" : "Reveal Tailcat connection token"}
+                  aria-label={tokenRevealed ? t("tailcat.hide_tailcat_connection_token") : t("tailcat.reveal_tailcat_connection_token")}
                 >
                   {#if tokenRevealed}<EyeOff class="size-4" />{:else}<Eye class="size-4" />{/if}
                 </Button>
@@ -125,7 +126,7 @@
                   variant="secondary"
                   size="icon-sm"
                   onclick={copyAddress}
-                  aria-label="Copy Tailcat connection token"
+                  aria-label={t("tailcat.copy_tailcat_connection_token")}
                 >
                   {#if copied}<Check class="size-4 text-green-600" />{:else}<Copy class="size-4" />{/if}
                 </Button>
@@ -136,12 +137,11 @@
           <TabsContent value="peer-config" class="mt-4 space-y-2">
             {#if $tailcatStatus.models.length === 0}
               <p class="text-muted-foreground text-sm">
-                This Tailcat listener isn't exposing any models yet, so there's nothing to share.
+                {t("tailcat.this_tailcat_listener_isn_t_exposing_any_models_yet_so_there_s_nothing_to_s")}
               </p>
             {:else}
               <p class="text-muted-foreground text-sm">
-                Copy a ready-to-paste <code>peers</code> entry, including the exposed models, for a friend to add to
-                their own config so they can route requests through this server.
+                {t("tailcat.copy_entry")} <code>peers</code> {t("tailcat.entry_description")}
               </p>
               <div class="relative">
                 <code class="bg-muted block overflow-x-auto rounded-md px-3 py-2 pr-18 text-xs whitespace-pre"
@@ -155,7 +155,7 @@
                     variant="secondary"
                     size="icon-sm"
                     onclick={() => (configRevealed = !configRevealed)}
-                    aria-label={configRevealed ? "Hide connection token" : "Reveal connection token"}
+                    aria-label={configRevealed ? t("tailcat.hide_connection_token") : t("tailcat.reveal_connection_token")}
                   >
                     {#if configRevealed}<EyeOff class="size-4" />{:else}<Eye class="size-4" />{/if}
                   </Button>
@@ -163,7 +163,7 @@
                     variant="secondary"
                     size="icon-sm"
                     onclick={copyPeerConfig}
-                    aria-label="Copy peer configuration"
+                    aria-label={t("tailcat.copy_peer_configuration")}
                   >
                     {#if configCopied}<Check class="size-4 text-green-600" />{:else}<Copy class="size-4" />{/if}
                   </Button>
@@ -173,7 +173,7 @@
           </TabsContent>
         </Tabs>
       {:else}
-        <p class="text-muted-foreground text-sm">Tailcat is not currently available.</p>
+        <p class="text-muted-foreground text-sm">{t("tailcat.tailcat_is_not_currently_available")}</p>
       {/if}
     </Card.Content>
   </Card.Root>
@@ -194,8 +194,8 @@
     {sort}
     {order}
     onSortChange={setSort}
-    title="Tailcat activity"
-    emptyMessage="No Tailcat activity recorded"
+    title={t("tailcat.tailcat_activity")}
+    emptyMessage={t("tailcat.no_tailcat_activity_recorded")}
     cardClass="min-h-[30rem] overflow-auto"
   />
 </div>

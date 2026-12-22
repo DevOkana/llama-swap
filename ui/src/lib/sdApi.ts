@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import type { SdApiTxt2ImgRequest, SdApiResponse, SdApiLora } from "./types";
 import { playgroundRequestHeaders } from "./playgroundSession";
 import { apiFetch } from "./uiAuth";
@@ -18,7 +19,7 @@ export async function generateSdImage(
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(`SDAPI error: ${response.status} - ${errorText}`);
+    throw new Error(t("sdapi.sdapi_error", { status: response.status, error: errorText }));
   }
 
   return response.json();
@@ -35,7 +36,7 @@ export async function fetchSdLoras(
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(`SDAPI loras error: ${response.status} - ${errorText}`);
+    throw new Error(t("sdapi.sdapi_loras_error", { status: response.status, error: errorText }));
   }
 
   return response.json();

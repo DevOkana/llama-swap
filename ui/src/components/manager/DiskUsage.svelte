@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { HardDrive, Check } from "@lucide/svelte";
   import StorageMeter from "../StorageMeter.svelte";
   import { diskName, type Disk } from "$lib/manager";
@@ -32,5 +33,5 @@
     {:else}
       <div class="rounded-lg border p-3">{@render usage(d)}</div>
     {/if}
-  {:else}<p>No storage directories configured.</p>{/each}
+  {:else}<p>{t("diskusage.no_storage_directories_configured")}</p>{/each}
 </div>

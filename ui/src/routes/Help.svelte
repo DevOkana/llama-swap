@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { onMount, tick } from "svelte";
   import { replace } from "svelte-spa-router";
   import { CircleQuestionMark, Minus, X } from "@lucide/svelte";
@@ -96,7 +97,7 @@
   bind:this={panel}
   role="dialog"
   aria-modal="false"
-  aria-label="Support chat"
+  aria-label={t("help.support_chat")}
   aria-hidden={!$supportChatOpen}
   hidden={!$supportChatOpen}
   inert={!$supportChatOpen}
@@ -108,7 +109,7 @@
 >
   <header
     role="group"
-    aria-label="Support chat title bar"
+    aria-label={t("help.support_chat_title_bar")}
     class="flex h-11 shrink-0 touch-none items-center gap-2 border-b bg-card px-3"
     class:cursor-move={!fullPage}
     onpointerdown={startDrag}
@@ -116,12 +117,12 @@
     onpointerup={stopDrag}
   >
     <CircleQuestionMark class="size-4 shrink-0" />
-    <h2 class="min-w-0 flex-1 truncate text-sm font-semibold">Support chat</h2>
+    <h2 class="min-w-0 flex-1 truncate text-sm font-semibold">{t("help.support_chat")}</h2>
     <button
       type="button"
       class="inline-flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      aria-label="Close support chat"
-      title="Minimize"
+      aria-label={t("help.close_support_chat")}
+      title={t("help.minimize")}
       onclick={minimize}
     ><Minus class="size-4 max-[640px]:hidden" /><X class="hidden size-4 max-[640px]:block" /></button>
   </header>
@@ -135,13 +136,13 @@
     bind:this={toggleButton}
     type="button"
     class="support-launcher fixed bottom-6 right-6 z-40 inline-flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-    aria-label={$supportChatUnread ? "Open support chat, new reply" : "Open support chat"}
+    aria-label={$supportChatUnread ? t("help.open_support_chat_new_reply") : t("help.open_support_chat")}
     aria-controls="support-chat"
-    title="Support chat"
+    title={t("help.support_chat")}
     onclick={openSupportChat}
   >
     <CircleQuestionMark class="size-6" />
-    {#if $supportChatUnread}<span class="absolute -right-0.5 -top-0.5 size-4 rounded-full border-2 border-background bg-destructive" aria-label="New reply"></span>{/if}
+    {#if $supportChatUnread}<span class="absolute -right-0.5 -top-0.5 size-4 rounded-full border-2 border-background bg-destructive" aria-label={t("help.new_reply")}></span>{/if}
   </button>
 {/if}
 

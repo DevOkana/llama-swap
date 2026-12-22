@@ -1,8 +1,9 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import type { Hit, Repo } from "./manager";
 
 export function repoEmptyMessage(repo: Repo, filter: string): string {
-  if (!repo.quants?.length) return "This repository has no GGUF files";
-  return filter ? "No GGUF files match the filter" : "No GGUF files are visible";
+  if (!repo.quants?.length) return t("reposuggestions.this_repository_has_no_gguf_files");
+  return filter ? t("reposuggestions.no_gguf_files_match_the_filter") : t("reposuggestions.no_gguf_files_are_visible");
 }
 
 export async function ggufSuggestions(

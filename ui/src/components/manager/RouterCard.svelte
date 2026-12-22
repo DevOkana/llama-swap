@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t, intlLocale } from "$lib/i18n/index.svelte.js";
   import { secondCopyLabel } from "$lib/managerRouting";
   import { onMount } from "svelte";
   import { tick } from "svelte";
@@ -20,10 +21,10 @@
     }
   })();
   onMount(() => m.startPlacementRuntimePolling());
-  const modes = [
-    { value: "group", label: "Groups", help: "The groups decide which models unload each other." },
-    { value: "capacity", label: "Capacity", help: "Models stay loaded together while their memory fits." },
-  ];
+  const modes = $derived([
+    { value: "group", label: t("routercard.groups"), help: t("routercard.the_groups_decide_which_models_unload_each_other") },
+    { value: "capacity", label: t("routercard.capacity"), help: t("routercard.models_stay_loaded_together_while_their_memory_fits") },
+  ]);
   async function revealCapacity(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
     if (input.value !== "capacity") return;
@@ -33,24 +34,24 @@
     const card = input.closest("section");
     if (pane && card) pane.scrollBy({ top: card.getBoundingClientRect().top - pane.getBoundingClientRect().top - 12 });
   }
-  const mib = (n: number) => n.toLocaleString() + " MiB";
+  const mib = (n: number) => n.toLocaleString(intlLocale()) + " MiB";
   const declarationMismatch = (declared: number | undefined, estimate: number) =>
     declared != null && estimate > 0 && Math.abs(declared - estimate) / estimate > 0.15;
   const from = (r: { estimated: boolean; estimate: string; fallback: boolean; vram: number }, pool: number) =>
-    r.estimated ? "Estimate · " + r.estimate : r.fallback && r.vram === pool ? "Whole pool reserved" : "Manual reservation";
+    r.estimated ? "Estimate · " + r.estimate : r.fallback && r.vram === pool ? t("routercard.whole_pool_reserved") : t("routercard.manual_reservation");
 </script>
 
 <RoutingPartCard
   {m}
   part="router"
-  title="Router"
-  confirm="The router choice is written to the config."
+  title={t("routercard.router")}
+  confirm={t("routercard.the_router_choice_is_written_to_the_config")}
   wide
 >
   {#if m.routingDraft}
     {@const d = m.routingDraft}
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <div class="inline-flex rounded-md border p-0.5" role="radiogroup" aria-label="Router">
+      <div class="inline-flex rounded-md border p-0.5" role="radiogroup" aria-label={t("routercard.router")}>
         {#each modes as mode (mode.value)}
           <label
             class="relative cursor-pointer rounded has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring px-3 py-1 text-xs has-[:checked]:bg-primary has-[:checked]:text-primary-foreground"
@@ -63,7 +64,7 @@
               value={mode.value}
               bind:group={d.use}
               onchange={revealCapacity}
-            />{mode.value === "capacity" && d.placement ? "Automatic (Fulcro)" : mode.label}
+            />{mode.value === "capacity" && d.placement ? t("routercard.automatic_fulcro") : mode.label}
           </label>
         {/each}
       </div>
@@ -71,9 +72,9 @@
     </div>
     {#if d.use === "capacity"}
       {#if d.placement}
-        <section class="space-y-3 rounded-md border p-3" aria-label="Automatic Fulcro GPU placement">
-          <h5 class="font-medium">Automatic (Fulcro)</h5>
-          <p class="text-xs text-muted-foreground">Capacity is per GPU: a complete model must fit on one card. The combined total is not available to one model.</p>
+        <section class="space-y-3 rounded-md border p-3" aria-label={t("routercard.automatic_fulcro_gpu_placement")}>
+          <h5 class="font-medium">{t("routercard.automatic_fulcro")}</h5>
+          <p class="text-xs text-muted-foreground">{t("routercard.capacity_is_per_gpu_a_complete_model_must_fit_on_one_card_the_combined")}</p>
           <div class="grid gap-2 sm:grid-cols-2">
             {#each d.placement.gpus as budget (budget.uuid)}
               {@const detected = d.detectedGPUs.find((gpu) => gpu.uuid === budget.uuid)}
@@ -82,67 +83,66 @@
               {@const loaded = d.placementRuntime?.instances?.filter((instance) => instance.gpus.includes(budget.uuid)) ?? []}
               <div class="rounded border p-2 text-xs" title={budget.uuid}>
                 <strong>GPU{detected?.index ?? "?"} · {detected?.name ?? budget.uuid}</strong>
-                <p>Capacity {budget.capacityAuto ? `auto (driver: ${mib(budget.capacityMiB)})` : mib(budget.capacityMiB)} · margin {mib(budget.marginMiB)} · external {mib(externalMiB)}</p>
-                <p>Usable {mib(Math.max(0, budget.capacityMiB - budget.marginMiB - externalMiB))}</p>
-                <p>Measured use: {actual?.usedBytes != null ? mib(Math.ceil(actual.usedBytes / 1048576)) : "Unavailable"}</p>
-                {#if actual?.unavailableReason}<p role="status" class="text-destructive">Unavailable: {actual.unavailableReason}</p>{/if}
-                {#if actual?.memoryFresh === false && actual.unavailableReason}<p role="status" class="text-destructive">Driver memory sample is stale or unavailable; new loads are blocked.</p>{/if}
-                <p class="text-muted-foreground">Loaded models: {loaded.length ? loaded.map((instance) => instance.model).join(", ") : "None reported"}</p>
+                <p>{t("routercard.capacity")} {budget.capacityAuto ? t("routercard.auto_driver", { value: mib(budget.capacityMiB) }) : mib(budget.capacityMiB)} {t("routercard.margin")} {mib(budget.marginMiB)} {t("routercard.external")} {mib(externalMiB)}</p>
+                <p>{t("routercard.usable")} {mib(Math.max(0, budget.capacityMiB - budget.marginMiB - externalMiB))}</p>
+                <p>{t("routercard.measured_use")} {actual?.usedBytes != null ? mib(Math.ceil(actual.usedBytes / 1048576)) : t("routercard.unavailable_alt")}</p>
+                {#if actual?.unavailableReason}<p role="status" class="text-destructive">{t("routercard.unavailable")} {actual.unavailableReason}</p>{/if}
+                {#if actual?.memoryFresh === false && actual.unavailableReason}<p role="status" class="text-destructive">{t("routercard.driver_memory_sample_is_stale_or_unavailable_new_loads_are_blocked")}</p>{/if}
+                <p class="text-muted-foreground">{t("routercard.loaded_models")} {loaded.length ? loaded.map((instance) => instance.model).join(", ") : t("routercard.none_reported")}</p>
               </div>
             {/each}
           </div>
-          {#if m.placementRuntimeError}<p role="status" class="text-destructive">Could not refresh runtime GPU status: {m.placementRuntimeError}</p>{/if}
+          {#if m.placementRuntimeError}<p role="status" class="text-destructive">{t("routercard.could_not_refresh_runtime_gpu_status")} {m.placementRuntimeError}</p>{/if}
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
-              <thead class="text-muted-foreground"><tr><th class="py-1">Model</th><th>singleMiB</th><th>Estimate</th><th>Second copy</th></tr></thead>
+              <thead class="text-muted-foreground"><tr><th class="py-1">{t("routercard.model")}</th><th>{t("routercard.singlemib")}</th><th>{t("routercard.estimate")}</th><th>{t("routercard.second_copy")}</th></tr></thead>
               <tbody class="divide-y">
                 {#each d.rows as row (row.id)}
                   <tr>
                     <td class="py-2 font-mono">{row.id}
                       {#if row.estimated && declarationMismatch(row.placementSingleMiB, row.vram)}
                         <div role="status" class="mt-1 max-w-lg whitespace-normal rounded border border-amber-500/40 bg-amber-500/5 p-2 font-sans text-amber-800 dark:text-amber-200">
-                          Declared memory differs from the estimate by more than 15%.
-                          {#if row.suggestedSingleMiB}{#if manager}{@const mm = manager}<Button class="mt-1" size="sm" variant="outline" disabled={mm.loading} onclick={async () => { await mm.edit(row.id); if (mm.editor) mm.editor.values[placement.single] = String(row.suggestedSingleMiB); }}>Use suggested value ({mib(row.suggestedSingleMiB)})</Button>{:else}<p class="mt-1 text-xs text-muted-foreground">Suggested: {mib(row.suggestedSingleMiB)}</p>{/if}{/if}
+                          {t("routercard.declared_memory_differs_from_the_estimate_by_more_than_15")}
+                          {#if row.suggestedSingleMiB}{#if manager}{@const mm = manager}<Button class="mt-1" size="sm" variant="outline" disabled={mm.loading} onclick={async () => { await mm.edit(row.id); if (mm.editor) mm.editor.values[placement.single] = String(row.suggestedSingleMiB); }}>{t("routercard.use_suggested_value")}{mib(row.suggestedSingleMiB)})</Button>{:else}<p class="mt-1 text-xs text-muted-foreground">{t("routercard.suggested")} {mib(row.suggestedSingleMiB)}</p>{/if}{/if}
                         </div>
                       {/if}
                     </td>
-                    <td>{row.placementSingleMiB ? mib(row.placementSingleMiB) : "Not set"}</td>
-                    <td>{row.estimated ? mib(row.vram) : "Unavailable"}</td>
+                    <td>{row.placementSingleMiB ? mib(row.placementSingleMiB) : t("routercard.not_set")}</td>
+                    <td>{row.estimated ? mib(row.vram) : t("routercard.unavailable_alt")}</td>
                     <td>{secondCopyLabel(row, m.placementRuntime)}
-                      {#if manager}{@const mm = manager}<Button size="sm" variant="outline" disabled={mm.loading} onclick={() => mm.edit(row.id)}>Edit model</Button>{/if}
+                      {#if manager}{@const mm = manager}<Button size="sm" variant="outline" disabled={mm.loading} onclick={() => mm.edit(row.id)}>{t("routercard.edit_model")}</Button>{/if}
                     </td>
                   </tr>
-                {:else}<tr><td colspan="4" class="py-2 text-muted-foreground">No models configured.</td></tr>{/each}
+                {:else}<tr><td colspan="4" class="py-2 text-muted-foreground">{t("routercard.no_models_configured")}</td></tr>{/each}
               </tbody>
             </table>
           </div>
         </section>
       {:else}
       <div role="note" class="space-y-1.5 rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-xs">
-        <p class="flex items-center gap-1.5 font-medium"><TriangleAlert class="size-4 text-amber-500" />What changes</p>
+        <p class="flex items-center gap-1.5 font-medium"><TriangleAlert class="size-4 text-amber-500" />{t("routercard.what_changes")}</p>
         <ul class="list-disc space-y-1 pl-5 text-muted-foreground">
-          <li>Groups stop applying. A model unloads when another one needs its memory, or after its idle time.</li>
-          <li>llama-swap does not measure memory: it uses the sizes below. If one is too low, the second model fails to start.</li>
-          <li>A request that needs memory waits until the models it unloads finish their requests.</li>
-          <li>After a config reload, the old and new processes overlap for a moment.</li>
+          <li>{t("routercard.groups_stop_applying_a_model_unloads_when_another_one_needs_its_memory")}</li>
+          <li>{t("routercard.llama_swap_does_not_measure_memory_it_uses_the_sizes_below_if_one_is_t")}</li>
+          <li>{t("routercard.a_request_that_needs_memory_waits_until_the_models_it_unloads_finish_t")}</li>
+          <li>{t("routercard.after_a_config_reload_the_old_and_new_processes_overlap_for_a_moment")}</li>
         </ul>
       </div>
       <p class="text-xs">
         GPU: <strong>{mib(d.pools.vram)}</strong>{#if d.usesRam}, RAM: <strong>{mib(d.pools.ram)}</strong>{/if}
-        <span class="text-muted-foreground">(Settings → Model Manager limits)</span>
+        <span class="text-muted-foreground">{t("routercard.settings_model_manager_limits")}</span>
       </p>
       <p class="text-xs text-muted-foreground">
-        Capacity reserves memory for scheduling. Runtime memory stays in RAM even with GPU offload.
-        A full GPU reservation isolates models without a GGUF estimate. A dash means RAM use is unknown.
+        {t("routercard.capacity_reserves_memory_for_scheduling_runtime_memory_stays_in_ram_ev")}
       </p>
       <div class="@container overflow-x-auto">
         <table class="w-full text-left text-xs">
           <thead class="text-muted-foreground">
             <tr>
-              <th class="py-1 font-normal">Model</th>
+              <th class="py-1 font-normal">{t("routercard.model")}</th>
               <th class="px-2 font-normal">VRAM</th>
               {#if d.usesRam}<th class="px-2 font-normal">RAM</th>{/if}
-              <th class="hidden px-2 font-normal @lg:table-cell">From</th>
+              <th class="hidden px-2 font-normal @lg:table-cell">{t("routercard.from")}</th>
             </tr>
           </thead>
           <tbody class="divide-y">
@@ -152,20 +152,20 @@
                   <span class="font-mono">{row.id}</span>
                   {#if row.files?.length}
                     <details class="mt-1 text-muted-foreground">
-                      <summary class="cursor-pointer">Model asset set · {mib(row.assetBytes ?? 0)}</summary>
+                      <summary class="cursor-pointer">{t("routercard.model_asset_set")} {mib(row.assetBytes ?? 0)}</summary>
                       <ul class="mt-1 space-y-1">{#each row.files as file (file)}<li class="break-all font-mono">{file}</li>{/each}</ul>
-                      <p>Memory is manual for this model type.</p>
+                      <p>{t("routercard.memory_is_manual_for_this_model_type")}</p>
                     </details>
                   {/if}
                   {#if row.lazyMiB}
-                    <div class="text-muted-foreground">{mib(row.lazyMiB)} on demand from disk</div>
+                    <div class="text-muted-foreground">{mib(row.lazyMiB)} {t("routercard.on_demand_from_disk")}</div>
                   {/if}
                   {#if row.suggestion}
                     <details class="mt-1 text-muted-foreground">
-                      <summary class="cursor-pointer">GPU first preview</summary>
-                      <p>VRAM {mib(row.suggestion.vram)} · RAM {mib(row.suggestion.ram)} · 5% reserve</p>
+                      <summary class="cursor-pointer">{t("routercard.gpu_first_preview")}</summary>
+                      <p>VRAM {mib(row.suggestion.vram)} · RAM {mib(row.suggestion.ram)} {t("routercard.label_5_reserve")}</p>
                       <code>{row.suggestion.flags}</code>
-                      <p>Requires a launch command change. Saving the router keeps the current command.</p>
+                      <p>{t("routercard.requires_a_launch_command_change_saving_the_router_keeps_the_current_c")}</p>
                     </details>
                   {/if}
                 </td>
@@ -184,13 +184,13 @@
                 {#if d.usesRam}<td class="px-2 tabular-nums">
                   {row.estimated || row.ram ? mib(row.ram) : "—"}
                   {#if row.estimated}
-                    <span class="hidden text-muted-foreground @xl:block">{mib(row.cpuMiB)} CPU weights + KV</span>
+                    <span class="hidden text-muted-foreground @xl:block">{mib(row.cpuMiB)} {t("routercard.cpu_weights_kv")}</span>
                   {/if}
                 </td>{/if}
                 <td class="hidden px-2 whitespace-nowrap text-muted-foreground @lg:table-cell" title={row.estimate}>{from(row, d.pools.vram)}</td>
               </tr>
             {:else}
-              <tr><td class="py-3 text-muted-foreground" colspan={d.usesRam ? 4 : 3}>No models configured.</td></tr>
+              <tr><td class="py-3 text-muted-foreground" colspan={d.usesRam ? 4 : 3}>{t("routercard.no_models_configured")}</td></tr>
             {/each}
           </tbody>
         </table>

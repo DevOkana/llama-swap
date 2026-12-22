@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import type { SpeechGenerationRequest } from "./types";
 import { playgroundRequestHeaders } from "./playgroundSession";
 import { apiFetch } from "./uiAuth";
@@ -26,7 +27,7 @@ export async function generateSpeech(
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(`Speech API error: ${response.status} - ${errorText}`);
+    throw new Error(t("speechapi.speech_api_error", { status: response.status, error: errorText }));
   }
 
   return response.blob();

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t, intlLocale } from "$lib/i18n/index.svelte.js";
   import type { ActivityLogEntry, InflightRequestEntry, ReqRespCapture } from "../lib/types";
   import { cancelInflightRequest, deleteCapture, getCapture, gpuDevices, uiConfig } from "../stores/api";
   import { persistentStore } from "../stores/persistent";
@@ -97,7 +98,7 @@
     onSortChange,
     title,
     compact = false,
-    emptyMessage = "No activity recorded",
+    emptyMessage,
     cardClass = "",
     filters,
     onFiltersChange,
@@ -116,31 +117,31 @@
   function buildColumnMeta(withModel: boolean, withSource: boolean): ColMeta[] {
     const cols: ColMeta[] = [
       { id: "id", label: "ID", defaultVisible: true },
-      { id: "time", label: "Time", defaultVisible: true },
+      { id: "time", label: t("activitytable.time"), defaultVisible: true },
     ];
-    if (withSource) cols.push({ id: "src", label: "Source/Caller", defaultVisible: true });
-    if (withModel) cols.push({ id: "model", label: "Model", defaultVisible: true });
+    if (withSource) cols.push({ id: "src", label: t("activitytable.source_caller"), defaultVisible: true });
+    if (withModel) cols.push({ id: "model", label: t("activitytable.model"), defaultVisible: true });
     cols.push({ id: "gpu", label: "GPU", defaultVisible: true });
     cols.push(
-      { id: "task", label: "Task", defaultVisible: true },
-      { id: "req_path", label: "Path", defaultVisible: false },
-      { id: "resp_status_code", label: "Status", defaultVisible: true },
-      { id: "resp_content_type", label: "Content-Type", defaultVisible: false },
-      { id: "cached", label: "Cached", defaultVisible: true },
-      { id: "prompt", label: "Prompt", defaultVisible: true },
-      { id: "generated", label: "Generated", defaultVisible: true },
-      { id: "drafted", label: "Drafted", defaultVisible: false },
-      { id: "draft_acc_per_round", label: "Accepted/Round", defaultVisible: false },
-      { id: "draft_per_round", label: "Drafted/Round", defaultVisible: false },
-      { id: "queue_ms", label: "Queue", defaultVisible: false },
-      { id: "cache_restore_ms", label: "KV restore", defaultVisible: false },
-      { id: "prompt_ms", label: "Prefill time", defaultVisible: false },
-      { id: "decode_ms", label: "Decode time", defaultVisible: false },
-      { id: "prompt_speed", label: "Prefill", defaultVisible: true },
-      { id: "gen_speed", label: "Decode", defaultVisible: true },
-      { id: "duration", label: "Duration", defaultVisible: true },
-      { id: "capture", label: "Capture", defaultVisible: true },
-      { id: "meta", label: "Meta", defaultVisible: false }
+      { id: "task", label: t("activitytable.task"), defaultVisible: true },
+      { id: "req_path", label: t("activitytable.path"), defaultVisible: false },
+      { id: "resp_status_code", label: t("activitytable.status"), defaultVisible: true },
+      { id: "resp_content_type", label: t("activitytable.content_type"), defaultVisible: false },
+      { id: "cached", label: t("activitytable.cached"), defaultVisible: true },
+      { id: "prompt", label: t("activitytable.prompt"), defaultVisible: true },
+      { id: "generated", label: t("activitytable.generated"), defaultVisible: true },
+      { id: "drafted", label: t("activitytable.drafted"), defaultVisible: false },
+      { id: "draft_acc_per_round", label: t("activitytable.accepted_round"), defaultVisible: false },
+      { id: "draft_per_round", label: t("activitytable.drafted_round"), defaultVisible: false },
+      { id: "queue_ms", label: t("activitytable.queue"), defaultVisible: false },
+      { id: "cache_restore_ms", label: t("activitytable.kv_restore"), defaultVisible: false },
+      { id: "prompt_ms", label: t("activitytable.prefill_time"), defaultVisible: false },
+      { id: "decode_ms", label: t("activitytable.decode_time"), defaultVisible: false },
+      { id: "prompt_speed", label: t("activitytable.prefill"), defaultVisible: true },
+      { id: "gen_speed", label: t("activitytable.decode"), defaultVisible: true },
+      { id: "duration", label: t("activitytable.duration"), defaultVisible: true },
+      { id: "capture", label: t("activitytable.capture"), defaultVisible: true },
+      { id: "meta", label: t("activitytable.meta"), defaultVisible: false }
     );
     return cols;
   }
@@ -202,17 +203,17 @@
 
   function buildInflightColumnMeta(withModel: boolean): ColMeta[] {
     const cols: ColMeta[] = [
-      { id: "cancel", label: "Cancel", defaultVisible: true },
-      { id: "elapsed", label: "Elapsed", defaultVisible: true },
+      { id: "cancel", label: t("activitytable.cancel"), defaultVisible: true },
+      { id: "elapsed", label: t("activitytable.elapsed"), defaultVisible: true },
     ];
-    if (withModel) cols.push({ id: "model", label: "Model", defaultVisible: true });
+    if (withModel) cols.push({ id: "model", label: t("activitytable.model"), defaultVisible: true });
     cols.push(
       { id: "gpu", label: "GPU", defaultVisible: true },
-      { id: "request", label: "Request", defaultVisible: true },
-      { id: "identity", label: "Address", defaultVisible: true },
-      { id: "user_agent", label: "User Agent", defaultVisible: true },
-      { id: "session_id", label: "Session ID", defaultVisible: true },
-      { id: "bytes_received", label: "Bytes Received", defaultVisible: true }
+      { id: "request", label: t("activitytable.request"), defaultVisible: true },
+      { id: "identity", label: t("activitytable.address"), defaultVisible: true },
+      { id: "user_agent", label: t("activitytable.user_agent"), defaultVisible: true },
+      { id: "session_id", label: t("activitytable.session_id"), defaultVisible: true },
+      { id: "bytes_received", label: t("activitytable.bytes_received"), defaultVisible: true }
     );
     return cols;
   }
@@ -368,7 +369,7 @@
   // Meta is free-form and unbounded. Both are temporarily hidden (if currently
   // visible) so the raster omits those columns, then restored afterwards.
   async function captureScreenshot(): Promise<Blob> {
-    if (!tableEl) throw new Error("No table to export");
+    if (!tableEl) throw new Error(t("activitytable.no_table_to_export"));
     const restore: string[] = [];
     for (const id of ["meta", "capture"]) {
       const column = table.getColumn(id);
@@ -418,7 +419,7 @@
       {
         id: "time",
         accessorKey: "timestamp",
-        header: "Time",
+        header: t("activitytable.time"),
         cell: ({ row }) => formatRelativeTime(row.original.timestamp),
       },
     ];
@@ -427,7 +428,7 @@
       cols.push({
         id: "src",
         accessorKey: "src",
-        header: "Source/Caller",
+        header: t("activitytable.source_caller"),
         cell: ({ row }) => renderComponent(SourceCell, { source: row.original.src }),
       });
     }
@@ -436,7 +437,7 @@
       cols.push({
         id: "model",
         accessorKey: "model",
-        header: "Model",
+        header: t("activitytable.model"),
         cell: ({ row }) =>
           renderComponent(ModelLink, { model: row.original.model }),
       });
@@ -456,52 +457,52 @@
       {
         id: "task",
         accessorKey: "task",
-        header: "Task",
+        header: t("activitytable.task"),
         cell: ({ row }) => row.original.task || "-",
       },
       {
         id: "req_path",
         accessorKey: "req_path",
-        header: "Path",
+        header: t("activitytable.path"),
         cell: ({ row }) => row.original.req_path || "-",
       },
       {
         id: "resp_status_code",
         accessorKey: "resp_status_code",
-        header: "Status",
+        header: t("activitytable.status"),
         cell: ({ row }) => String(row.original.resp_status_code || "-"),
       },
       {
         id: "resp_content_type",
         accessorKey: "resp_content_type",
-        header: "Content-Type",
+        header: t("activitytable.content_type"),
         cell: ({ row }) => row.original.resp_content_type || "-",
       },
       {
         id: "cached",
         accessorFn: (row) => row.tokens.cache_tokens,
-        header: () => renderComponent(HeaderLabel, { label: "Cached", tooltip: "prompt tokens from cache" }),
+        header: () => renderComponent(HeaderLabel, { label: t("activitytable.cached"), tooltip: t("activitytable.prompt_tokens_from_cache") }),
         cell: ({ row }) =>
           row.original.tokens.cache_tokens > 0
-            ? row.original.tokens.cache_tokens.toLocaleString()
+            ? row.original.tokens.cache_tokens.toLocaleString(intlLocale())
             : "-",
       },
       {
         id: "prompt",
         accessorFn: (row) => row.tokens.input_tokens,
-        header: () => renderComponent(HeaderLabel, { label: "Prompt", tooltip: "whole prompt, cached tokens included" }),
-        cell: ({ row }) => row.original.tokens.input_tokens.toLocaleString(),
+        header: () => renderComponent(HeaderLabel, { label: t("activitytable.prompt"), tooltip: t("activitytable.whole_prompt_cached_tokens_included") }),
+        cell: ({ row }) => row.original.tokens.input_tokens.toLocaleString(intlLocale()),
       },
       {
         id: "generated",
         accessorFn: (row) => row.tokens.output_tokens,
-        header: "Generated",
-        cell: ({ row }) => row.original.tokens.output_tokens.toLocaleString(),
+        header: t("activitytable.generated"),
+        cell: ({ row }) => row.original.tokens.output_tokens.toLocaleString(intlLocale()),
       },
       {
         id: "drafted",
         accessorFn: (row) => row.tokens.draft_tokens,
-        header: () => renderComponent(HeaderLabel, { label: "Drafted", tooltip: "acceptance rate (accepted/drafted)" }),
+        header: () => renderComponent(HeaderLabel, { label: t("activitytable.drafted"), tooltip: t("activitytable.acceptance_rate_accepted_drafted") }),
         cell: ({ row }) =>
           formatDrafted(row.original.tokens.draft_tokens, row.original.tokens.draft_acc_tokens),
       },
@@ -513,9 +514,9 @@
             : -1,
         header: () =>
           renderComponent(HeaderLabel, {
-            label: "Accepted/Round",
+            label: t("activitytable.accepted_round"),
             tooltip:
-              "accepted draft tokens per speculative decoding round (only servers that report rounds fill this)",
+              t("activitytable.accepted_draft_tokens_per_speculative_decoding_round_only_servers_that_repo"),
           }),
         cell: ({ row }) =>
           formatPerRound(row.original.tokens.draft_acc_tokens, row.original.tokens.draft_rounds),
@@ -526,9 +527,9 @@
           row.tokens.draft_rounds > 0 ? row.tokens.draft_tokens / row.tokens.draft_rounds : -1,
         header: () =>
           renderComponent(HeaderLabel, {
-            label: "Drafted/Round",
+            label: t("activitytable.drafted_round"),
             tooltip:
-              "drafted tokens per speculative decoding round (only servers that report rounds fill this)",
+              t("activitytable.drafted_tokens_per_speculative_decoding_round_only_servers_that_report_roun"),
           }),
         cell: ({ row }) =>
           formatPerRound(row.original.tokens.draft_tokens, row.original.tokens.draft_rounds),
@@ -538,8 +539,8 @@
         accessorKey: "tokens.queue_ms",
         header: () =>
           renderComponent(HeaderLabel, {
-            label: "Queue",
-            tooltip: "time the request waited in the server queue before processing (only gufo reports this)",
+            label: t("activitytable.queue"),
+            tooltip: t("activitytable.time_the_request_waited_in_the_server_queue_before_processing_only_gufo_rep"),
           }),
         cell: ({ row }) =>
           row.original.tokens.queue_ms < 0
@@ -551,8 +552,8 @@
         accessorKey: "tokens.cache_restore_ms",
         header: () =>
           renderComponent(HeaderLabel, {
-            label: "KV restore",
-            tooltip: "KV-cache state restored before prefill (only gufo reports this)",
+            label: t("activitytable.kv_restore"),
+            tooltip: t("activitytable.kv_cache_state_restored_before_prefill_only_gufo_reports_this"),
           }),
         cell: ({ row }) =>
           row.original.tokens.cache_restore_ms < 0
@@ -564,8 +565,8 @@
         accessorKey: "tokens.prompt_ms",
         header: () =>
           renderComponent(HeaderLabel, {
-            label: "Prefill time",
-            tooltip: "server-reported prefill duration (only servers that report phase timings fill this)",
+            label: t("activitytable.prefill_time"),
+            tooltip: t("activitytable.server_reported_prefill_duration_only_servers_that_report_phase_timings_fil"),
           }),
         cell: ({ row }) =>
           row.original.tokens.prompt_ms < 0
@@ -577,8 +578,8 @@
         accessorKey: "tokens.decode_ms",
         header: () =>
           renderComponent(HeaderLabel, {
-            label: "Decode time",
-            tooltip: "server-reported decode duration (only servers that report phase timings fill this)",
+            label: t("activitytable.decode_time"),
+            tooltip: t("activitytable.server_reported_decode_duration_only_servers_that_report_phase_timings_fill"),
           }),
         cell: ({ row }) =>
           row.original.tokens.decode_ms < 0
@@ -588,24 +589,24 @@
       {
         id: "prompt_speed",
         accessorFn: (row) => row.tokens.prompt_per_second,
-        header: "Prefill",
+        header: t("activitytable.prefill"),
         cell: ({ row }) => formatSpeed(row.original.tokens.prompt_per_second),
       },
       {
         id: "gen_speed",
         accessorFn: (row) => row.tokens.tokens_per_second,
-        header: "Decode",
+        header: t("activitytable.decode"),
         cell: ({ row }) => formatSpeed(row.original.tokens.tokens_per_second),
       },
       {
         id: "duration",
         accessorKey: "duration_ms",
-        header: "Duration",
+        header: t("activitytable.duration"),
         cell: ({ row }) => formatDuration(row.original.duration_ms),
       },
       {
         id: "capture",
-        header: "Capture",
+        header: t("activitytable.capture"),
         enableSorting: false,
         cell: ({ row }) =>
           renderComponent(ViewCaptureButton, {
@@ -618,7 +619,7 @@
       },
       {
         id: "meta",
-        header: "Meta",
+        header: t("activitytable.meta"),
         enableSorting: false,
         cell: ({ row }) =>
           renderComponent(MetaCell, { metadata: row.original.metadata }),
@@ -844,9 +845,9 @@
 {#if showInflight}
 <Card.Root class="relative p-3">
   <div class="flex items-center gap-2 pr-16 text-sm">
-    <span class="text-muted-foreground text-xs uppercase tracking-wider">In-flight Requests</span>
+    <span class="text-muted-foreground text-xs uppercase tracking-wider">{t("activitytable.in_flight_requests")}</span>
     <span>
-      <span class="font-semibold">{inflightRequests.length}</span> active
+      <span class="font-semibold">{inflightRequests.length}</span> {t("activitytable.active")}
     </span>
   </div>
 
@@ -854,13 +855,13 @@
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
         class="text-muted-foreground hover:bg-muted inline-flex size-6 items-center justify-center rounded-full"
-        title="Select in-flight columns"
+        title={t("activitytable.select_in_flight_columns")}
       >
         <Columns3 class="size-4" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end" class="min-w-[18rem] max-h-[60vh] overflow-y-auto p-0">
         <DropdownMenu.Label class="text-muted-foreground border-b px-3 py-2 text-xs font-medium uppercase tracking-wider">
-          Columns <span class="text-[10px] normal-case tracking-normal">(drag to reorder)</span>
+          {t("activitytable.columns")} <span class="text-[10px] normal-case tracking-normal">{t("activitytable.drag_to_reorder")}</span>
         </DropdownMenu.Label>
         {#each inflightColumnOrder as columnId (columnId)}
           <div
@@ -868,7 +869,7 @@
             draggable="true"
             role="button"
             tabindex="-1"
-            aria-label="Drag to reorder {inflightColumnLabelMap[columnId] ?? columnId}"
+            aria-label={t("activitytable.drag_column", { column: inflightColumnLabelMap[columnId] ?? columnId })}
             ondragstart={(event) => handleInflightColDragStart(event, columnId)}
             ondragover={(event) => handleInflightColDragOver(event, columnId)}
             ondrop={handleInflightColDrop}
@@ -893,7 +894,7 @@
       size="icon-xs"
       class="text-muted-foreground rounded-full"
       onclick={() => setInflightOpen(!inflightOpen)}
-      title={inflightOpen ? "Hide in-flight requests" : "Show in-flight requests"}
+      title={inflightOpen ? t("activitytable.hide_in_flight_requests") : t("activitytable.show_in_flight_requests")}
     >
       {#if inflightOpen}
         <X />
@@ -925,8 +926,8 @@
                       class="text-muted-foreground hover:text-destructive size-6"
                       onclick={() => cancelInflight(request.id)}
                       disabled={cancelingInflightIds.includes(request.id)}
-                      title="Cancel request"
-                      aria-label="Cancel inflight request"
+                      title={t("activitytable.cancel_request")}
+                      aria-label={t("activitytable.cancel_inflight_request")}
                     >
                       <CircleX class="size-4" />
                     </Button>
@@ -960,7 +961,7 @@
           {:else}
             <Table.Row>
               <Table.Cell colspan={Math.max(visibleInflightColumns.length, 1)} class="text-muted-foreground py-4 text-center text-sm">
-                No in-flight requests
+                {t("activitytable.no_in_flight_requests")}
               </Table.Cell>
             </Table.Row>
           {/each}
@@ -985,7 +986,7 @@
       <button
         type="button"
         class="hover:bg-muted inline-flex size-7 items-center justify-center rounded-[min(var(--radius-md),12px)]"
-        title="Export as markdown"
+        title={t("activitytable.export_as_markdown")}
         onclick={openExport}
       >
         <Download class="size-4" />
@@ -996,7 +997,7 @@
           class="hover:bg-muted relative inline-flex size-7 items-center justify-center rounded-[min(var(--radius-md),12px)] {filterOpen
             ? 'bg-muted'
             : ''}"
-          title={filterOpen ? "Hide filters" : "Show filters"}
+          title={filterOpen ? t("activitytable.hide_filters") : t("activitytable.show_filters")}
           aria-expanded={filterOpen}
           onclick={() => setFilterOpen(!filterOpen)}
         >
@@ -1012,13 +1013,13 @@
       <DropdownMenu.Root>
         <DropdownMenu.Trigger
           class="hover:bg-muted inline-flex size-7 items-center justify-center rounded-[min(var(--radius-md),12px)]"
-          title="Select columns"
+          title={t("activitytable.select_columns")}
         >
           <Columns3 class="size-4" />
         </DropdownMenu.Trigger>
         <DropdownMenu.Content align="end" class="min-w-[18rem] max-h-[60vh] overflow-y-auto p-0">
           <DropdownMenu.Label class="text-muted-foreground border-b px-3 py-2 text-xs font-medium uppercase tracking-wider">
-            Columns <span class="text-[10px] normal-case tracking-normal">(drag to reorder)</span>
+            {t("activitytable.columns")} <span class="text-[10px] normal-case tracking-normal">{t("activitytable.drag_to_reorder")}</span>
           </DropdownMenu.Label>
           {#each menuColumnIds as columnId (columnId)}
             {@const column = table.getColumn(columnId)}
@@ -1027,7 +1028,7 @@
               draggable="true"
               role="button"
               tabindex="-1"
-              aria-label="Drag to reorder {columnLabelMap[columnId] ?? columnId}"
+              aria-label={t("activitytable.drag_column", { column: columnLabelMap[columnId] ?? columnId })}
               ondragstart={(e) => handleColDragStart(e, columnId)}
               ondragover={(e) => handleColDragOver(e, columnId)}
               ondrop={handleColDrop}
@@ -1109,7 +1110,7 @@
         {#if table.getRowModel().rows.length === 0}
           <Table.Row>
             <Table.Cell colspan={visibleColumnCount} class="text-muted-foreground py-6 text-center text-sm">
-              {emptyMessage}
+              {emptyMessage ?? t("activitytable.no_activity_recorded")}
             </Table.Cell>
           </Table.Row>
         {/if}
@@ -1119,7 +1120,7 @@
     {#if showPagination && total > 0}
       <div class="flex items-center justify-between gap-2 border-t px-4 py-2 text-sm">
         <span class="text-muted-foreground text-xs">
-          Page {page} of {pageCount} · {total} total
+          {t("activitytable.page_summary", { page, pageCount, total })}
         </span>
         <div class="flex items-center gap-1">
           <Button
@@ -1127,7 +1128,7 @@
             size="icon-sm"
             onclick={() => setServerPage(1)}
             disabled={page <= 1}
-            title="First page"
+            title={t("activitytable.first_page")}
           >
             <ChevronsLeft />
           </Button>
@@ -1136,7 +1137,7 @@
             size="icon-sm"
             onclick={() => setServerPage(page - 1)}
             disabled={page <= 1}
-            title="Previous page"
+            title={t("activitytable.previous_page")}
           >
             <ChevronLeft />
           </Button>
@@ -1156,7 +1157,7 @@
             size="icon-sm"
             onclick={() => setServerPage(page + 1)}
             disabled={page >= pageCount}
-            title="Next page"
+            title={t("activitytable.next_page")}
           >
             <ChevronRight />
           </Button>
@@ -1165,7 +1166,7 @@
             size="icon-sm"
             onclick={() => setServerPage(pageCount)}
             disabled={page >= pageCount}
-            title="Last page"
+            title={t("activitytable.last_page")}
           >
             <ChevronsRight />
           </Button>

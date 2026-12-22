@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { Maximize2 } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
@@ -47,7 +48,7 @@
     size="icon-sm"
     class="mt-2 shrink-0 self-start opacity-60 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 md:opacity-0"
     onclick={() => (isExpanded = true)}
-    title="Expand to edit"
+    title={t("expandabletextarea.expand_to_edit")}
     type="button"
     {disabled}
   >

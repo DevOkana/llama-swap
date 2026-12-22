@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import { apiFetch, loginRequired } from "./uiAuth";
 
 function startServerEvents(
@@ -21,7 +22,7 @@ function startServerEvents(
       if (!response.ok || !response.body ||
           !response.headers.get("Content-Type")?.startsWith("text/event-stream")) {
         await response.body?.cancel();
-        throw new Error(`Event stream returned HTTP ${response.status}`);
+        throw new Error(t("serverevents.http_error", { status: response.status }));
       }
 
       delay = 1000;

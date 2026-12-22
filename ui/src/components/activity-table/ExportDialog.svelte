@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
@@ -92,18 +93,18 @@
   }
 
   function actionLabel(which: "download" | "copy"): string {
-    if (busy) return "Working…";
+    if (busy) return t("exportdialog.working");
     if (which === "download") {
-      if (downloadFeedback === "ok") return "Saved!";
-      return downloadFeedback === "failed" ? "Save failed" : "Download image";
+      if (downloadFeedback === "ok") return t("exportdialog.saved");
+      return downloadFeedback === "failed" ? t("exportdialog.save_failed") : t("exportdialog.download_image");
     }
-    if (copyFeedback === "ok") return "Copied!";
-    return copyFeedback === "failed" ? "Copy failed" : "Copy image";
+    if (copyFeedback === "ok") return t("exportdialog.copied");
+    return copyFeedback === "failed" ? t("exportdialog.copy_failed") : t("exportdialog.copy_image");
   }
 
   async function ensureBlob(): Promise<Blob> {
     const capture = captureScreenshot;
-    if (!capture) throw new Error("No screenshot source");
+    if (!capture) throw new Error(t("exportdialog.no_screenshot_source"));
     if (blobCache) return blobCache;
     if (!capturePending) {
       const seq = captureSeq;
@@ -256,18 +257,18 @@
     class="flex max-h-[90vh] w-[90%] flex-col gap-0 p-0 sm:max-w-[90%]"
   >
     <Dialog.Header class="border-border border-b px-4 py-3">
-      <Dialog.Title class="text-lg font-bold">Export</Dialog.Title>
+      <Dialog.Title class="text-lg font-bold">{t("exportdialog.export")}</Dialog.Title>
       <Dialog.Description class="text-muted-foreground text-sm">
-        The current page of results as markdown source or a screenshot.
+        {t("exportdialog.the_current_page_of_results_as_markdown_source_or_a_screenshot")}
       </Dialog.Description>
     </Dialog.Header>
 
     <Tabs.Root bind:value={tab} class="min-h-0 flex-1">
       <div class="px-4 pt-3">
         <Tabs.List>
-          <Tabs.Trigger value="markdown">Markdown</Tabs.Trigger>
+          <Tabs.Trigger value="markdown">{t("exportdialog.markdown")}</Tabs.Trigger>
           <Tabs.Trigger value="screenshot" disabled={!captureScreenshot}>
-            Screenshot
+            {t("exportdialog.screenshot")}
           </Tabs.Trigger>
         </Tabs.List>
       </div>
@@ -276,24 +277,23 @@
         <div class="bg-background border-border max-h-[50vh] overflow-auto rounded-md border">
           <pre
             bind:this={preEl}
-            class="p-3 font-mono text-xs whitespace-pre">{markdown || "(no rows)"}</pre>
+            class="p-3 font-mono text-xs whitespace-pre">{markdown || t("exportdialog.no_rows")}</pre>
         </div>
       </Tabs.Content>
 
       <Tabs.Content value="screenshot" class="overflow-auto px-4 py-3">
         <div class="bg-background border-border max-h-[50vh] overflow-auto rounded-md border">
           {#if imageUrl}
-            <img src={imageUrl} alt="Table screenshot" class="block max-w-full" />
+            <img src={imageUrl} alt={t("exportdialog.table_screenshot")} class="block max-w-full" />
           {:else if preview === "failed"}
-            <div class="text-muted-foreground p-6 text-sm">Failed to render the screenshot.</div>
+            <div class="text-muted-foreground p-6 text-sm">{t("exportdialog.failed_to_render_the_screenshot")}</div>
           {:else}
-            <div class="text-muted-foreground p-6 text-sm">Rendering…</div>
+            <div class="text-muted-foreground p-6 text-sm">{t("exportdialog.rendering")}</div>
           {/if}
         </div>
         {#if copyHint}
           <p class="text-muted-foreground mt-2 text-xs">
-            Programmatic copy needs a secure context (https). Right-click the
-            image and choose "Copy image" or "Save image as".
+            {t("exportdialog.programmatic_copy_needs_a_secure_context_https_right_click_the_image_and_ch")}
           </p>
         {/if}
       </Tabs.Content>
@@ -307,10 +307,10 @@
     <Dialog.Footer
       class="border-border bg-card mx-0 mb-0 flex flex-wrap items-center gap-2 border-t px-4 py-3 sm:justify-end"
     >
-      <Button variant="outline" onclick={onclose}>Close</Button>
+      <Button variant="outline" onclick={onclose}>{t("exportdialog.close")}</Button>
       {#if tab === "markdown"}
         <Button onclick={copy} disabled={!markdown}>
-          {status === "copied" ? "Copied!" : status === "failed" ? "Press Ctrl+C" : "Copy markdown"}
+          {status === "copied" ? t("exportdialog.copied") : status === "failed" ? t("exportdialog.press_ctrl_c") : t("exportdialog.copy_markdown")}
         </Button>
       {:else}
         <Button

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t, intlLocale } from "$lib/i18n/index.svelte.js";
   import type { ActivityDiagnostics, ActivityDiagnosticValues, ActivityStatusGroup } from "../lib/types";
   import ActivityComparison, { type ComparisonRow } from "./ActivityComparison.svelte";
   import ActivityModelDots, { type ModelDot } from "./ActivityModelDots.svelte";
@@ -20,21 +21,21 @@
     prefill: "var(--diagnostic-teal)",
     decode: "var(--diagnostic-purple)",
   };
-  const statuses = [
-    { label: "429 rate limits", color: "var(--diagnostic-amber)" },
-    { label: "499 client closed", color: "var(--diagnostic-gray)" },
-    { label: "Other 4xx", color: "var(--diagnostic-purple)" },
-    { label: "5xx+", color: "var(--diagnostic-red)" },
-  ];
-  const speedModes = [{ label: "Prefill", key: "prefill" }, { label: "Decode", key: "decode" }] as const;
-  const errorGroups = [{ label: "Route", key: "routes" }, { label: "Task", key: "tasks" }] as const;
+  const statuses = $derived([
+    { label: t("activitygraphs.rate_limits"), color: "var(--diagnostic-amber)" },
+    { label: t("activitygraphs.client_closed"), color: "var(--diagnostic-gray)" },
+    { label: t("activitygraphs.other_4xx"), color: "var(--diagnostic-purple)" },
+    { label: t("activitygraphs.server_errors"), color: "var(--diagnostic-red)" },
+  ]);
+  const speedModes = $derived([{ label: t("activitygraphs.prefill"), key: "prefill" }, { label: t("activitygraphs.decode"), key: "decode" }] as const);
+  const errorGroups = $derived([{ label: t("activitygraphs.route"), key: "routes" }, { label: t("activitygraphs.task"), key: "tasks" }] as const);
 
-  const integer = new Intl.NumberFormat();
-  const decimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
-  const percent = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 2 });
+  const integer = $derived(new Intl.NumberFormat(intlLocale()));
+  const decimal = $derived(new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 1 }));
+  const percent = $derived(new Intl.NumberFormat(intlLocale(), { style: "percent", maximumFractionDigits: 2 }));
   const asPercent = (value: number) => value > 0 && value < 0.01 ? "<0.01%" : percent.format(value / 100);
   const asDuration = (value: number) => value >= 1000 ? `${decimal.format(value / 1000)} s` : `${integer.format(value)} ms`;
-  const sampleCount = (n: number) => `${integer.format(n)} ${n === 1 ? "sample" : "samples"}`;
+  const sampleCount = (n: number) => n === 1 ? t("activitygraphs.sample", { count: integer.format(n) }) : t("activitygraphs.samples", { count: integer.format(n) });
 
   let speedIndex = $state(0);
   let statusIndex = $state(0);
@@ -46,9 +47,9 @@
     height: 115,
   });
   const ratioCards = [
-    { key: "cache", title: "Cache hit rate", subtitle: "Share of reported input tokens served from cache", numerator: "cached", denominator: "input tokens" },
-    { key: "draft", title: "Speculative decoding acceptance", subtitle: "Share of reported draft tokens the model kept", numerator: "accepted", denominator: "draft tokens" },
-    { key: "reasoning", title: "Reasoning share of output", subtitle: "Share of reported output tokens used for reasoning", numerator: "reasoning", denominator: "output tokens" },
+    { key: "cache", title: "activitygraphs.cache_hit_rate", subtitle: "activitygraphs.share_of_reported_input_tokens_served_from_cache", ratio: "activitygraphs.cached_ratio" },
+    { key: "draft", title: "activitygraphs.speculative_decoding_acceptance", subtitle: "activitygraphs.share_of_reported_draft_tokens_the_model_kept", ratio: "activitygraphs.draft_ratio" },
+    { key: "reasoning", title: "activitygraphs.reasoning_share_of_output", subtitle: "activitygraphs.share_of_reported_output_tokens_used_for_reasoning", ratio: "activitygraphs.reasoning_ratio" },
   ] as const;
 
   const ratioSeries = (key: Ratio, label: string): TimelineSeries[] => [{
@@ -64,22 +65,22 @@
       const { numerator, denominator } = row[card.key];
       if (!denominator) return [];
       return [{
-        model: row.model || "Unknown model",
+        model: row.model || t("activitygraphs.unknown_model"),
         first: 100 * numerator / denominator,
-        detail: `${integer.format(numerator)} ${card.numerator} / ${integer.format(denominator)} ${card.denominator}`,
+        detail: t(card.ratio, { numerator: integer.format(numerator), denominator: integer.format(denominator) }),
       }];
     }).sort((a, b) => b.first - a.first);
   }
 
   const latencySeries: TimelineSeries[] = $derived([
-    { label: "Median (p50)", color: colors.p50, values: data.buckets.map((row) => row.latency?.p50_ms ?? null) },
-    { label: "95th percentile (p95)", color: colors.p95, values: data.buckets.map((row) => row.latency?.p95_ms ?? null) },
+    { label: t("activitygraphs.median"), color: colors.p50, values: data.buckets.map((row) => row.latency?.p50_ms ?? null) },
+    { label: t("activitygraphs.percentile"), color: colors.p95, values: data.buckets.map((row) => row.latency?.p95_ms ?? null) },
   ]);
   const modelDurations = $derived(data.models.flatMap((row) => {
     if (!row.latency) return [];
     const { samples, p50_ms, p95_ms } = row.latency;
     return [{
-      model: row.model || "Unknown model",
+      model: row.model || t("activitygraphs.unknown_model"),
       first: p50_ms,
       second: p95_ms,
       detail: sampleCount(samples),
@@ -97,7 +98,7 @@
     return {
       label: group.label,
       value: asPercent(100 * errors / group.requests),
-      detail: `${integer.format(errors)} / ${integer.format(group.requests)} requests` +
+      detail: t("activitygraphs.request_ratio", { errors: integer.format(errors), total: integer.format(group.requests) }) +
         (all.length ? ` · ${all.map(([code, count]) => `${code}: ${integer.format(count)}`).join(", ")}` : ""),
       bars: statuses.map((status, i) => ({ color: status.color, value: counts[i] / group.requests })),
     };
@@ -110,23 +111,23 @@
   {@const models = modelRatios(card)}
   <Card.Root class="min-w-0 gap-3 p-4 sm:p-5">
     <div>
-      <h2 class="pb-0 text-base font-semibold">{card.title}</h2>
-      <p class="text-muted-foreground mt-0.5 text-sm">{card.subtitle}</p>
+      <h2 class="pb-0 text-base font-semibold">{t(card.title)}</h2>
+      <p class="text-muted-foreground mt-0.5 text-sm">{t(card.subtitle)}</p>
     </div>
     <ActivityTimeline
       {...timeline}
-      emptyMessage={data.buckets.some((row) => row[card.key].denominator > 0) ? undefined : "No requests reported these token counts in this window."}
-      label={card.title}
-      series={ratioSeries(card.key, card.title)}
+      emptyMessage={data.buckets.some((row) => row[card.key].denominator > 0) ? undefined : t("activitygraphs.no_token_counts_this_window")}
+      label={t(card.title)}
+      series={ratioSeries(card.key, t(card.title))}
       maximum={100}
       format={asPercent}
       trend="line"
       notes={data.buckets.map((row) => row[card.key].denominator
-        ? `${integer.format(row[card.key].numerator)} ${card.numerator} / ${integer.format(row[card.key].denominator)} ${card.denominator}`
+        ? t(card.ratio, { numerator: integer.format(row[card.key].numerator), denominator: integer.format(row[card.key].denominator) })
         : "")}
     />
     {#if compareModels && models.length}
-      <ActivityModelDots label={`${card.title} by model`} valueLabel="Share" rows={models}
+      <ActivityModelDots label={t("activitygraphs.ratio_by_model", { title: t(card.title) })} valueLabel={t("activitygraphs.share")} rows={models}
         maximum={100} format={asPercent} colors={[colors[card.key]]} />
     {/if}
   </Card.Root>
@@ -137,20 +138,20 @@
 
   <Card.Root class="min-w-0 gap-3 p-4 sm:p-5">
     <div>
-      <h2 class="pb-0 text-base font-semibold">Request duration</h2>
-      <p class="text-muted-foreground mt-0.5 text-sm">Median duration and the time within which 95% of requests finished</p>
+      <h2 class="pb-0 text-base font-semibold">{t("activitygraphs.request_duration")}</h2>
+      <p class="text-muted-foreground mt-0.5 text-sm">{t("activitygraphs.median_duration_95pct")}</p>
     </div>
     <ActivityTimeline
       {...timeline}
-      emptyMessage={modelDurations.length ? undefined : "No request durations were recorded in this window."}
-      label="Request duration over time"
+      emptyMessage={modelDurations.length ? undefined : t("activitygraphs.no_request_durations_were_recorded_in_this_window")}
+      label={t("activitygraphs.request_duration_over_time")}
       series={latencySeries}
       format={asDuration}
       trend="band"
       notes={data.buckets.map((row) => row.latency ? sampleCount(row.latency.samples) : "")}
     />
     {#if compareModels && modelDurations.length}
-      <ActivityModelDots label="Request duration by model, median / p95" valueLabel="Median / p95" rows={modelDurations}
+      <ActivityModelDots label={t("activitygraphs.request_duration_by_model")} valueLabel={t("activitygraphs.median_p95")} rows={modelDurations}
         maximum={durationScale} format={asDuration} colors={[colors.p50, colors.p95]} />
     {/if}
   </Card.Root>
@@ -158,23 +159,23 @@
   <Card.Root class="min-w-0 gap-3 p-4 sm:p-5">
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div>
-        <h2 class="pb-0 text-base font-semibold">Speed vs. prompt size</h2>
-        <p class="text-muted-foreground mt-0.5 text-sm">Speed distribution by uncached input tokens</p>
+      <h2 class="pb-0 text-base font-semibold">{t("activitygraphs.speed_vs_prompt_size")}</h2>
+      <p class="text-muted-foreground mt-0.5 text-sm">{t("activitygraphs.speed_distribution_uncached_tokens")}</p>
       </div>
       <SegmentedControl items={speedModes} selected={speedIndex} onSelect={(i) => speedIndex = i} />
     </div>
     {#if data.prompt_sizes.some((size) => size[speedModes[speedIndex].key].samples > 0)}
       <ActivitySpeedDistribution sizes={data.prompt_sizes} mode={speedModes[speedIndex].key} color={colors[speedModes[speedIndex].key]} />
     {:else}
-      <p class="text-muted-foreground py-4 text-sm">No requests reported both uncached input size and this speed.</p>
+      <p class="text-muted-foreground py-4 text-sm">{t("activitygraphs.no_requests_uncached_and_speed")}</p>
     {/if}
   </Card.Root>
 
   <Card.Root class="min-w-0 gap-3 p-4 sm:p-5">
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div>
-        <h2 class="pb-0 text-base font-semibold">HTTP error rate</h2>
-        <p class="text-muted-foreground mt-0.5 text-sm">Error responses as a share of recorded requests</p>
+      <h2 class="pb-0 text-base font-semibold">{t("activitygraphs.http_error_rate")}</h2>
+      <p class="text-muted-foreground mt-0.5 text-sm">{t("activitygraphs.error_responses_share")}</p>
       </div>
       <SegmentedControl items={errorGroups} selected={statusIndex} onSelect={(i) => statusIndex = i} />
     </div>
@@ -184,9 +185,9 @@
           <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-[2px]" style:background={status.color}></span>{status.label}</span>
         {/each}
       </div>
-      <ActivityComparison label={`HTTP error rate by ${errorGroups[statusIndex].label.toLowerCase()}`} rows={statusRows} scroll />
+      <ActivityComparison label={statusIndex === 0 ? t("activitygraphs.http_by_route") : t("activitygraphs.http_by_task")} rows={statusRows} scroll />
     {:else}
-      <p class="text-muted-foreground py-4 text-sm">No requests were recorded in this window.</p>
+      <p class="text-muted-foreground py-4 text-sm">{t("activitygraphs.no_requests_this_window")}</p>
     {/if}
   </Card.Root>
 

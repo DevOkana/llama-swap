@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import { ArrowLeft, Download, LoaderCircle, Activity } from "@lucide/svelte";
@@ -40,7 +41,7 @@
         m.error = "";
       }}
     >
-      <ArrowLeft />Back
+      <ArrowLeft />{t("repopanel.back")}
     </Button>
     <h4 class="font-semibold wrap-anywhere">{repo.repo}</h4>
   </div>
@@ -49,13 +50,13 @@
   <div class="flex flex-wrap items-center gap-3">
     <Input
       class="min-w-44 flex-1"
-      placeholder="Filter quantizations"
-      aria-label="Filter quantizations"
+      placeholder={t("repopanel.filter_quantizations")}
+      aria-label={t("repopanel.filter_quantizations")}
       bind:value={m.filter}
     />
     {#if choices.some((q) => auxiliary(q.name))}
       <Button size="sm" variant="outline" aria-pressed={m.showAux} onclick={() => (m.showAux = !m.showAux)}>
-        {m.showAux ? "Hide" : "Show"} MTP and DFlash files
+        {m.showAux ? t("repopanel.hide") : t("repopanel.show")} {t("repopanel.mtp_and_dflash_files")}
       </Button>
     {/if}
   </div>
@@ -67,29 +68,29 @@
       <div class="space-y-3 p-3">
         <div class="flex flex-wrap items-center gap-3">
           <div class="w-full sm:min-w-40 sm:flex-1">
-            <div class="font-medium wrap-anywhere">{q.name} {auxiliary(q.name) ? "(auxiliary)" : ""}</div>
+            <div class="font-medium wrap-anywhere">{q.name} {auxiliary(q.name) ? t("repopanel.auxiliary") : ""}</div>
             <span class="text-xs text-muted-foreground">{bytes(size)} · {count} {count === 1 ? "file" : "files"}</span>
           </div>
-          <Why why={m.invalid ? "Fix the context value first" : ""}>
+          <Why why={m.invalid ? t("repopanel.fix_the_context_value_first") : ""}>
             <Button size="sm" variant="outline" disabled={m.loading || m.invalid} onclick={() => m.estimate(q.name)}>
-              {#if m.estimating === q.name}<LoaderCircle class="animate-spin" />Estimating{:else}<Activity />Estimate{/if}
+              {#if m.estimating === q.name}<LoaderCircle class="animate-spin" />{t("repopanel.estimating")}{:else}<Activity />{t("repopanel.estimate")}{/if}
             </Button>
           </Why>
-          <Why why={full ? "This disk is already below its free-space margin; pick another disk" : ""}>
+          <Why why={full ? t("repopanel.this_disk_is_already_below_its_free_space_margin_pick_another_disk") : ""}>
             <Button size="sm" disabled={m.loading || full} onclick={() => m.download(q.name)}>
-              <Download />{full ? "No space" : "Download"}
+              <Download />{full ? t("repopanel.no_space") : t("repopanel.download")}
             </Button>
           </Why>
         </div>
         {#if m.disk && !hasRoom(m.disk, size, m.margin)}
           {@const other = m.disks.find((d) => d.id !== m.dir && hasRoom(d, size, m.margin))}
           <p class="flex flex-wrap items-center gap-2 text-xs text-amber-700 dark:text-amber-400">
-            Does not fit on {diskName(m.disk)}: needs {bytes(size)}, {bytes(usable(m.disk, m.margin))} usable{m.margin
-              ? ` (${m.margin}% kept free)`
+            {t("repopanel.does_not_fit_on")} {diskName(m.disk)}{t("repopanel.needs")} {bytes(size)}, {bytes(usable(m.disk, m.margin))} {t("repopanel.usable")}{m.margin
+              ? t("repopanel.kept_free", { margin: m.margin })
               : ""}.
-            {#if !full}Only a partial download already on this disk can still finish.{/if}
+            {#if !full}{t("repopanel.only_a_partial_download_already_on_this_disk_can_still_finish")}{/if}
             {#if other}
-              <Button size="sm" variant="outline" onclick={() => (m.dir = other.id)}>Use {diskName(other)}</Button>
+              <Button size="sm" variant="outline" onclick={() => (m.dir = other.id)}>{t("repopanel.use")} {diskName(other)}</Button>
             {/if}
           </p>
         {/if}
@@ -99,10 +100,10 @@
       <div class="space-y-2 p-4">
         <p>{repoEmptyMessage(repo, m.filter)}</p>
         {#if repo.quants?.length && m.filter}
-          <Button size="sm" variant="outline" onclick={() => (m.filter = "")}>Clear filter</Button>
+          <Button size="sm" variant="outline" onclick={() => (m.filter = "")}>{t("repopanel.clear_filter")}</Button>
         {/if}
         {#if suggestions.length}
-          <p>GGUF repositories for this model:</p>
+          <p>{t("repopanel.gguf_repositories_for_this_model")}</p>
           {#each suggestions as hit (hit.id)}
             <button class="block text-left underline" disabled={m.loading} onclick={() => m.search(hit.id)}>{hit.id}</button>
           {/each}

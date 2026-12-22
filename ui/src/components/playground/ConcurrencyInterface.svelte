@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { playgroundModels, selectorModels } from "../../stores/api";
   import { persistentStore } from "../../stores/persistent";
   import { streamChatCompletion } from "../../lib/chatApi";
@@ -57,9 +58,9 @@
     $playgroundModels.filter((model) => model.playgroundType === "peer")
   );
   let modeSections = $derived([
-    { label: "Selectors", ids: $selectorModels.map((model) => model.id) },
-    { label: "Models", ids: availableModels.map((model) => model.id) },
-    { label: "Peers", ids: peerModels.map((model) => model.id) },
+    { label: t("concurrencyinterface.selectors"), ids: $selectorModels.map((model) => model.id) },
+    { label: t("concurrencyinterface.models_group"), ids: availableModels.map((model) => model.id) },
+    { label: t("concurrencyinterface.peers"), ids: peerModels.map((model) => model.id) },
   ].filter((section) => section.ids.length > 0));
   let hasModels = $derived(modeSections.length > 0);
   let validMaxTokens = $derived(Number.isInteger($maxTokensStore) && $maxTokensStore >= 1);
@@ -421,30 +422,30 @@
     <div class="flex items-center gap-2">
       {#if isRunning}
         <Button variant="destructive" onclick={stop}>
-          <span class="mr-1 inline-block h-3 w-3 bg-current align-middle"></span>Stop
+          <span class="mr-1 inline-block h-3 w-3 bg-current align-middle"></span>{t("concurrencyinterface.stop")}
         </Button>
       {:else}
         <Button
           onclick={run}
           disabled={!canRun}
-          title={$testListStore.length === 0 ? "Add models from the list below" : "Run concurrent requests"}
+          title={$testListStore.length === 0 ? t("concurrencyinterface.add_models_from_the_list_below") : t("concurrencyinterface.run_concurrent_requests")}
         >
-          <span class="mr-1 inline-block align-middle" aria-hidden="true">▶</span>Go
+          <span class="mr-1 inline-block align-middle" aria-hidden="true">▶</span>{t("concurrencyinterface.go")}
         </Button>
       {/if}
       <Button variant="outline" size="sm" onclick={clearAll} disabled={isRunning || $testListStore.length === 0}>
-        Clear ({$testListStore.length})
+        {t("concurrencyinterface.clear")}{$testListStore.length})
       </Button>
     </div>
 
     <!-- Available models -->
     <div class="flex flex-col min-h-0 flex-1">
       <div class="text-xs font-medium text-muted-foreground mb-1">
-        Models <span class="text-[10px] font-normal">— click to queue (add the same model more than once to test parallel requests)</span>
+        {t("concurrencyinterface.models")} <span class="text-[10px] font-normal">{t("concurrencyinterface.click_to_queue_add_the_same_model_more_than_once_to_test_parallel_requ")}</span>
       </div>
       <div class="flex-1 border border-border rounded-md overflow-y-auto min-h-0">
         {#if !hasModels}
-          <div class="p-3 text-sm text-muted-foreground text-center">No models configured.</div>
+          <div class="p-3 text-sm text-muted-foreground text-center">{t("concurrencyinterface.no_models_configured")}</div>
         {:else}
           <div class="divide-y divide-border">
             {#each modeSections as section (section.label)}
@@ -459,7 +460,7 @@
                       class="hover:bg-accent hover:text-foreground flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-sm font-normal transition-colors disabled:pointer-events-none disabled:opacity-50"
                       onclick={() => addModel(id)}
                       disabled={isRunning}
-                      title="Add {id}"
+                      title={t("concurrencyinterface.add_model", { count: id })}
                     >
                       <span class="text-primary" aria-hidden="true">+</span>
                       <span class="truncate flex-1">{id}</span>
@@ -476,7 +477,7 @@
     <!-- Settings -->
     <div class="flex flex-col gap-2 border-t border-border pt-3">
       <div class="flex items-center justify-between">
-        <label for="concurrency-prompt" class="text-xs font-medium text-muted-foreground">Prompt</label>
+        <label for="concurrency-prompt" class="text-xs font-medium text-muted-foreground">{t("concurrencyinterface.prompt")}</label>
         <Button
           variant="link"
           size="sm"
@@ -484,7 +485,7 @@
           onclick={resetDefaults}
           disabled={isRunning}
         >
-          reset defaults
+          {t("concurrencyinterface.reset_defaults")}
         </Button>
       </div>
       <Textarea
@@ -494,7 +495,7 @@
         bind:value={$promptStore}
         disabled={isRunning}
       ></Textarea>
-      <label for="concurrency-max-tokens" class="text-xs font-medium text-muted-foreground">max_tokens</label>
+      <label for="concurrency-max-tokens" class="text-xs font-medium text-muted-foreground">{t("concurrencyinterface.max_tokens")}</label>
       <Input
         id="concurrency-max-tokens"
         type="number"
@@ -504,9 +505,9 @@
         disabled={isRunning}
       />
       {#if $maxTokensStore > MAX_TOKENS_WARNING}
-        <p class="text-[10px] text-amber-500" role="status">Long context generation above {MAX_TOKENS_WARNING.toLocaleString()} tokens can hold a GPU for much longer.</p>
+        <p class="text-[10px] text-amber-500" role="status">{t("concurrencyinterface.long_context_generation_above")} {MAX_TOKENS_WARNING.toLocaleString()} {t("concurrencyinterface.tokens_can_hold_a_gpu_for_much_longer")}</p>
       {:else}
-        <p class="text-[10px] text-muted-foreground">Higher values can hold a GPU longer.</p>
+        <p class="text-[10px] text-muted-foreground">{t("concurrencyinterface.higher_values_can_hold_a_gpu_longer")}</p>
       {/if}
     </div>
   </div>
@@ -516,17 +517,16 @@
     {#if $testListStore.length === 0}
       <div class="h-full flex items-center justify-center px-6">
         <div class="max-w-md text-sm text-muted-foreground space-y-4">
-          <h4 class="text-base font-semibold text-foreground pb-0">Load Test</h4>
+          <h4 class="text-base font-semibold text-foreground pb-0">{t("concurrencyinterface.load_test")}</h4>
           <p>
-            Fire several streaming chat completions at llama-swap at the same time to see how it handles parallel
-            loading and concurrent inference. Each request streams into its own panel with a live timer and status.
+            {t("concurrencyinterface.fire_several_streaming_chat_completions_at_llama_swap_at_the_same_time")}
           </p>
           <ol class="list-decimal list-inside space-y-1">
-            <li>Click models on the left to queue them — repeat a model to hit it with parallel requests.</li>
-            <li>Tweak the prompt and <code>max_tokens</code> if you want.</li>
-            <li>Press <span class="font-semibold text-foreground">Go</span> to launch them concurrently.</li>
+            <li>{t("concurrencyinterface.click_models_on_the_left_to_queue_them_repeat_a_model_to_hit_it_with_p")}</li>
+            <li>{t("concurrencyinterface.tweak_the_prompt_and")} <code>max_tokens</code> {t("concurrencyinterface.if_you_want")}</li>
+            <li>{t("concurrencyinterface.press")} <span class="font-semibold text-foreground">{t("concurrencyinterface.go")}</span> {t("concurrencyinterface.to_launch_them_concurrently")}</li>
           </ol>
-          <p class="text-xs">Tip: drag a result card's header to reorder, or hit × to drop it.</p>
+          <p class="text-xs">{t("concurrencyinterface.tip_drag_a_result_card_s_header_to_reorder_or_hit_to_drop_it")}</p>
         </div>
       </div>
     {:else}
@@ -546,19 +546,19 @@
             >
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
             </svg>
-            <span>Timeline</span>
+            <span>{t("concurrencyinterface.timeline")}</span>
             {#if !$timelineCollapsedStore}
               <span class="flex items-center gap-3 text-[10px] text-muted-foreground font-normal ml-3" aria-hidden="true">
-                <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-slate-200 dark:bg-white/10 border border-gray-300 dark:border-white/10"></span>queued</span>
-                <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-slate-400 dark:bg-slate-500"></span>loading</span>
-                <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-purple-500"></span>reasoning</span>
-                <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-amber-400 dark:bg-amber-500"></span>writing</span>
-                <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-green-500"></span>done</span>
-                <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-red-500"></span>error</span>
+                <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-slate-200 dark:bg-white/10 border border-gray-300 dark:border-white/10"></span>{t("concurrencyinterface.queued")}</span>
+                <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-slate-400 dark:bg-slate-500"></span>{t("concurrencyinterface.loading")}</span>
+                <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-purple-500"></span>{t("concurrencyinterface.reasoning")}</span>
+                <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-amber-400 dark:bg-amber-500"></span>{t("concurrencyinterface.writing")}</span>
+                <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-green-500"></span>{t("concurrencyinterface.done")}</span>
+                <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-red-500"></span>{t("concurrencyinterface.error")}</span>
               </span>
             {/if}
             <span class="ml-auto tabular-nums text-muted-foreground">
-              max {formatElapsed(timelineMaxMs)} · {$testListStore.length} request{$testListStore.length === 1 ? "" : "s"}
+              {t("concurrencyinterface.max")} {formatElapsed(timelineMaxMs)} · {$testListStore.length} {t("concurrencyinterface.request")}{$testListStore.length === 1 ? "" : "s"}
             </span>
           </button>
           {#if !$timelineCollapsedStore}
@@ -567,12 +567,12 @@
               <div class="flex" aria-hidden="true">
                 <div class="w-40 shrink-0"></div>
                 <div class="relative flex-1 h-4 border-b border-border">
-                  {#each timelineTicks as t (t)}
+                  {#each timelineTicks as tick (tick)}
                     <div
                       class="absolute top-0 bottom-0 border-l border-border"
-                      style="left: {(t / timelineMaxMs) * 100}%;"
+                      style="left: {(tick / timelineMaxMs) * 100}%;"
                     >
-                      <span class="absolute -top-0.5 left-1 text-[10px] text-muted-foreground tabular-nums">{formatTickMs(t)}</span>
+                      <span class="absolute -top-0.5 left-1 text-[10px] text-muted-foreground tabular-nums">{formatTickMs(tick)}</span>
                     </div>
                   {/each}
                 </div>
@@ -592,10 +592,10 @@
                       <span class="truncate" title={entry.model}>{entry.model}</span>
                     </div>
                     <div class="relative flex-1 h-4">
-                      {#each timelineTicks as t (t)}
+                      {#each timelineTicks as tick (tick)}
                         <div
                           class="absolute top-0 bottom-0 border-l border-border"
-                          style="left: {(t / timelineMaxMs) * 100}%;"
+                          style="left: {(tick / timelineMaxMs) * 100}%;"
                           aria-hidden="true"
                         ></div>
                       {/each}
@@ -603,28 +603,28 @@
                         <div
                           class="absolute top-0.5 bottom-0.5 rounded-l-sm transition-all {waitingBarClass(run)}"
                           style="left: 0; width: {waitingPct}%;"
-                          title="waiting {formatElapsed(run.waitingMs)}"
+                          title={t("concurrencyinterface.waiting_time", { count: formatElapsed(run.waitingMs) })}
                         ></div>
                       {/if}
                       {#if run && run.loadingMs > 0}
                         <div
                           class="absolute top-0.5 bottom-0.5 transition-all {loadingBarClass(run)} {run.waitingMs === 0 ? 'rounded-l-sm' : ''}"
                           style="left: {waitingPct}%; width: {loadingPct}%;"
-                          title="loading {formatElapsed(run.loadingMs)}"
+                          title={t("concurrencyinterface.loading_time", { count: formatElapsed(run.loadingMs) })}
                         ></div>
                       {/if}
                       {#if run && run.reasoningMs > 0}
                         <div
                           class="absolute top-0.5 bottom-0.5 transition-all {reasoningBarClass(run)} {run.waitingMs === 0 && run.loadingMs === 0 ? 'rounded-l-sm' : ''}"
                           style="left: {waitingPct + loadingPct}%; width: {reasoningPct}%;"
-                          title="reasoning {formatElapsed(run.reasoningMs)}"
+                          title={t("concurrencyinterface.reasoning_time", { count: formatElapsed(run.reasoningMs) })}
                         ></div>
                       {/if}
                       {#if run && run.contentMs > 0}
                         <div
                           class="absolute top-0.5 bottom-0.5 transition-all {contentBarClass(run)} {run.waitingMs === 0 && run.loadingMs === 0 && run.reasoningMs === 0 ? 'rounded-l-sm' : ''} {run.status === 'done' || run.status === 'error' ? 'rounded-r-sm' : ''}"
                           style="left: {waitingPct + loadingPct + reasoningPct}%; width: {contentPct}%;"
-                          title="content {formatElapsed(run.contentMs)}"
+                          title={t("concurrencyinterface.content_time", { count: formatElapsed(run.contentMs) })}
                         ></div>
                       {/if}
                     </div>
@@ -655,11 +655,11 @@
               draggable={!isRunning}
               role="button"
               tabindex="-1"
-              aria-label="Drag to reorder {entry.model}"
+              aria-label={t("concurrencyinterface.drag_model", { count: entry.model })}
               ondragstart={(e) => onDragStart(i, e)}
               ondragend={onDragEnd}
               class:cursor-grab={!isRunning}
-              title={isRunning ? "" : "Drag to reorder"}
+              title={isRunning ? "" : t("concurrencyinterface.drag_to_reorder")}
             >
               <span class="text-muted-foreground select-none" aria-hidden="true">⋮⋮</span>
               <span class="text-muted-foreground tabular-nums text-xs w-5 text-right">{i + 1}.</span>
@@ -675,7 +675,7 @@
                 class="h-5 w-5 text-muted-foreground hover:text-red-500"
                 onclick={() => removeEntry(entry.id)}
                 disabled={isRunning}
-                aria-label="Remove"
+                aria-label={t("concurrencyinterface.remove")}
                 tabindex={-1}
               >
                 <X class="size-3" />
@@ -692,7 +692,7 @@
                 <div class="whitespace-pre-wrap {run.reasoningContent ? 'mt-2' : ''}">{run.content}</div>
               {/if}
               {#if run?.status === "error" && run?.error}
-                <div class="text-red-500 mt-2">[error] {run.error}</div>
+                <div class="text-red-500 mt-2">{t("concurrencyinterface.error_2")} {run.error}</div>
               {/if}
             </div>
           </div>

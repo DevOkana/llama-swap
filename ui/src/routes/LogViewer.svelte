@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { connectLogStreams, httpLogs, proxyLogs, upstreamLogs } from "../stores/logs";
   import { screenWidth } from "../stores/theme";
   import { persistentStore } from "../stores/persistent";
@@ -36,9 +37,9 @@
     class="flex flex-1 w-full flex-col gap-2 overflow-hidden"
   >
     <TabsList variant="line">
-      <TabsTrigger value="panels">Both</TabsTrigger>
-      <TabsTrigger value="proxy">Proxy</TabsTrigger>
-      <TabsTrigger value="upstream">Upstream</TabsTrigger>
+      <TabsTrigger value="panels">{t("logviewer.both")}</TabsTrigger>
+      <TabsTrigger value="proxy">{t("logviewer.proxy")}</TabsTrigger>
+      <TabsTrigger value="upstream">{t("logviewer.upstream")}</TabsTrigger>
       <TabsTrigger value="http">HTTP</TabsTrigger>
     </TabsList>
 
@@ -46,24 +47,24 @@
       <TabsContent value="panels" class="h-full">
         <ResizablePanels {direction} storageKey="logviewer-panel-group">
           {#snippet leftPanel()}
-            <LogPanel id="proxy" title="Proxy Logs" logData={$proxyLogs} />
+            <LogPanel id="proxy" title={t("logviewer.proxy_logs")} logData={$proxyLogs} />
           {/snippet}
           {#snippet rightPanel()}
-            <LogPanel id="upstream" title="Upstream Logs" logData={$upstreamLogs} />
+            <LogPanel id="upstream" title={t("logviewer.upstream_logs")} logData={$upstreamLogs} />
           {/snippet}
         </ResizablePanels>
       </TabsContent>
 
       <TabsContent value="proxy" class="h-full">
-        <LogPanel id="proxy" title="Proxy Logs" logData={$proxyLogs} />
+        <LogPanel id="proxy" title={t("logviewer.proxy_logs")} logData={$proxyLogs} />
       </TabsContent>
 
       <TabsContent value="upstream" class="h-full">
-        <LogPanel id="upstream" title="Upstream Logs" logData={$upstreamLogs} />
+        <LogPanel id="upstream" title={t("logviewer.upstream_logs")} logData={$upstreamLogs} />
       </TabsContent>
 
       <TabsContent value="http" class="h-full">
-        <LogPanel id="http" title="HTTP Logs" logData={$httpLogs} />
+        <LogPanel id="http" title={t("logviewer.http_logs")} logData={$httpLogs} />
       </TabsContent>
     </div>
   </Tabs>

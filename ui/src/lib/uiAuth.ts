@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import { get, writable } from "svelte/store";
 import { apiUrl } from "./apiPath";
 import { incognito } from "../stores/incognito";
@@ -166,14 +167,14 @@ async function endSession(): Promise<string | undefined> {
   } catch {
     signingOut = false;
     return controller.signal.aborted
-      ? "llama-swap didn't confirm the sign-out. Try again."
-      : "Could not reach llama-swap to sign out.";
+      ? t("uiauth.signout_unconfirmed")
+      : t("uiauth.signout_unreachable");
   } finally {
     clearTimeout(timer);
   }
   if (!response.ok) {
     signingOut = false;
-    return `Sign-out failed (HTTP ${response.status}).`;
+    return t("uiauth.signout_http", { status: response.status });
   }
   window.location.reload();
 }

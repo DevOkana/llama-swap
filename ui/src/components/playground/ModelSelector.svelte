@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { tick } from "svelte";
   import { playgroundModels, profileModels, selectorModels } from "../../stores/api";
   import {
@@ -6,6 +7,7 @@
     filterModelOptions,
     type ModelMatcher,
     type ModelOption,
+    modelGroupLabel,
   } from "../../lib/modelUtils";
   import * as Combobox from "$lib/components/ui/combobox/index.js";
 
@@ -18,7 +20,7 @@
     onchange?: (value: string) => void;
   }
 
-  let { value = $bindable(), placeholder = "Select a model...", disabled = false, match, onchange }: Props = $props();
+  let { value = $bindable(), placeholder, disabled = false, match, onchange }: Props = $props();
 
   let open = $state(false);
   // What has been typed into the search box. Cleared whenever the list opens,
@@ -55,7 +57,7 @@
   // Searching while open, showing the selection while closed. The selected
   // model moves to the placeholder while searching so it stays visible.
   let text = $derived(open ? query : value);
-  let hint = $derived(open && value ? value : placeholder);
+  let hint = $derived(open && value ? value : (placeholder ?? t("modelselector.select_model")));
 
   // Bits UI keeps its own copy of the input text (it writes the label into it
   // on selection, for instance), so put ours back after every render that
@@ -125,7 +127,7 @@
         bind:ref={inputRef}
         placeholder={hint}
         {disabled}
-        aria-label="Model"
+        aria-label={t("modelselector.model")}
         autocomplete="off"
         spellcheck={false}
         onfocus={openList}
@@ -133,17 +135,17 @@
         onkeydown={handleKeyDown}
         oninput={handleInput}
       />
-      <Combobox.Trigger {disabled} aria-label="Show models" />
+      <Combobox.Trigger {disabled} aria-label={t("modelselector.show_models")} />
       <Combobox.Content class="max-h-[60vh]">
         {#if visible.length === 0}
-          <div class="text-muted-foreground px-3 py-3 text-sm">No models match &quot;{query}&quot;</div>
+          <div class="text-muted-foreground px-3 py-3 text-sm">{t("modelselector.no_models_match")}{query}&quot;</div>
         {/if}
         {#each sections as section, i (section.group + i)}
           {#if i > 0}
             <Combobox.Separator />
           {/if}
           <Combobox.Group>
-            <Combobox.GroupHeading>{section.group}</Combobox.GroupHeading>
+            <Combobox.GroupHeading>{modelGroupLabel(section.group)}</Combobox.GroupHeading>
             {#each section.options as option (option.group + option.value)}
               {@const nested = !!option.aliasOf && visibleValues.has(option.aliasOf)}
               <Combobox.Item value={option.value} label={option.value} class={nested ? "pl-5" : undefined}>
@@ -153,7 +155,7 @@
                   {/if}
                   <span class="truncate">{option.value}</span>
                   {#if option.aliasOf && !nested}
-                    <span class="text-muted-foreground shrink-0 pl-0.5 text-xs">alias of {option.aliasOf}</span>
+                    <span class="text-muted-foreground shrink-0 pl-0.5 text-xs">{t("modelselector.alias_of")} {option.aliasOf}</span>
                   {:else if option.name}
                     <span class="text-muted-foreground shrink-0 truncate pl-0.5 text-xs">{option.name}</span>
                   {/if}

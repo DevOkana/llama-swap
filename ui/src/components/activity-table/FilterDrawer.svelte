@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import {
     activeFilterCount,
     emptyActivityFilters,
@@ -33,13 +34,13 @@
 <div class="bg-muted/30 border-b px-4 py-3">
   <div class="flex flex-wrap items-end gap-3">
     <div class="flex flex-col gap-1">
-      <Label for="filter-min-id" class="text-muted-foreground text-xs">ID from</Label>
+      <Label for="filter-min-id" class="text-muted-foreground text-xs">{t("filterdrawer.id_from")}</Label>
       <Input
         id="filter-min-id"
         type="number"
         min="1"
         step="1"
-        placeholder="min"
+        placeholder={t("filterdrawer.min")}
         class="h-8 w-[6.5rem] text-xs"
         value={filters.minID}
         onchange={(event) => update({ minID: event.currentTarget.value })}
@@ -47,13 +48,13 @@
     </div>
 
     <div class="flex flex-col gap-1">
-      <Label for="filter-max-id" class="text-muted-foreground text-xs">ID to</Label>
+      <Label for="filter-max-id" class="text-muted-foreground text-xs">{t("filterdrawer.id_to")}</Label>
       <Input
         id="filter-max-id"
         type="number"
         min="1"
         step="1"
-        placeholder="max"
+        placeholder={t("filterdrawer.max")}
         class="h-8 w-[6.5rem] text-xs"
         value={filters.maxID}
         onchange={(event) => update({ maxID: event.currentTarget.value })}
@@ -67,7 +68,7 @@
       disabled={!canClear}
       onclick={() => onchange(emptyActivityFilters())}
     >
-      Clear filters
+      {t("filterdrawer.clear_filters")}
     </Button>
 
     {#if showRows && onLimitChange}
@@ -75,7 +76,7 @@
            right, is left alone by "Clear filters", and is not counted by the
            header's active-filter badge. -->
       <div class="ml-auto flex flex-col gap-1">
-        <span class="text-muted-foreground text-xs">Rows</span>
+        <span class="text-muted-foreground text-xs">{t("filterdrawer.rows")}</span>
         <Select.Root
           type="single"
           value={String(limit)}

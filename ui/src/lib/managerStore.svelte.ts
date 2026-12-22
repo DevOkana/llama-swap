@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import type { EditForm, EditReview } from "./modelEditor";
 import { createContext } from "svelte";
 import { ManagerError } from "./manager";
@@ -246,7 +247,7 @@ export class ManagerStore extends ManagerSession {
       // Only the default branch is listed: a link to another revision would
       // estimate and download that branch's files instead.
       if (revision && revision !== "main" && !info.sha.startsWith(revision)) {
-        throw new Error(`Links to revision ${revision} are not supported. Use a link to the main branch or ${repo}.`);
+        throw new Error(t("managerstoresvelte.revision_link", { revision, repo }));
       }
       this.repo = info;
       this.filter = quant ?? "";
@@ -419,8 +420,8 @@ export class ManagerStore extends ManagerSession {
       } catch (e) {
         if (request === this.contextRequest) {
           this.contextError = e instanceof ManagerError && e.code === "gpu_capacity_insufficient"
-            ? "Model does not fit on the selected GPU. Reduce the memory requirement or choose another GPU."
-            : e instanceof Error ? e.message : "Could not calculate context.";
+            ? t("managerstoresvelte.model_does_not_fit_on_the_selected_gpu_reduce_the_memory_requirement_or_cho")
+            : e instanceof Error ? e.message : t("managerstoresvelte.could_not_calculate_context");
           this.fail(e);
         }
       } finally {
@@ -436,7 +437,7 @@ export class ManagerStore extends ManagerSession {
         planSha: this.plan!.planSha,
       });
       this.close();
-      this.notice = "Model registered. Configuration backup: " + backup;
+      this.notice = t("managerstoresvelte.registered_backup", { backup });
       await this.refresh();
       await this.loadMergeSuggestions();
     });
@@ -455,7 +456,7 @@ export class ManagerStore extends ManagerSession {
       const result = await this.api<{ files: number; bytes: number }>("local/delete", data);
       this.close();
       this.notice =
-        "Deleted " + result.files + (result.files === 1 ? " file" : " files") + " (" + bytes(result.bytes) + ").";
+        t(result.files === 1 ? "managerstoresvelte.deleted_one" : "managerstoresvelte.deleted_many", { count: result.files, size: bytes(result.bytes) });
       await this.refresh();
       await this.loadMergeSuggestions();
     });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { Clock, Coins, Database, Gauge } from "@lucide/svelte";
   import type { PhaseStats } from "../../lib/types";
   import { formatDuration, formatSpeed } from "../../lib/format";
@@ -36,13 +37,13 @@
 {#if visible}
   <span class="text-muted-foreground inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums {className}" data-stats={kind}>
     {#if waiting}
-      <span class="flex items-center gap-1" title={DETAIL_TOOLTIP.waiting}>
+      <span class="flex items-center gap-1" title={t(DETAIL_TOOLTIP.waiting)}>
         <span class="bg-primary h-1.5 w-1.5 animate-pulse rounded-full"></span>
-        processing prompt…
+        {t("messagestats.processing_prompt")}
       </span>
     {/if}
     {#if showLabel}
-      <span class="font-medium" title={PHASE_TOOLTIP[kind]}>{PHASE_LABEL[kind]}</span>
+      <span class="font-medium" title={t(PHASE_TOOLTIP[kind])}>{t(PHASE_LABEL[kind])}</span>
     {/if}
     {#if tokens !== undefined}
       <span class="flex items-center gap-1" title={tip("tokens")}>
@@ -51,9 +52,9 @@
       </span>
     {/if}
     {#if cached}
-      <span class="flex items-center gap-1" title={DETAIL_TOOLTIP.cached}>
+      <span class="flex items-center gap-1" title={t(DETAIL_TOOLTIP.cached)}>
         <Database class="size-3" />
-        {cached.toLocaleString()} cached
+        {cached.toLocaleString()} {t("messagestats.cached")}
       </span>
     {/if}
     {#if ms !== undefined}

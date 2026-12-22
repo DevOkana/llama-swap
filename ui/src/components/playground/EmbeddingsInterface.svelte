@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { onMount } from "svelte";
   import { Check, Copy, LoaderCircle } from "@lucide/svelte";
   import { activeProfile, hasListedModels, playgroundModels, profiles } from "../../stores/api";
@@ -161,11 +162,11 @@
         if (signal.aborted) return;
 
         const data = response.data;
-        if (!data?.length) throw new Error("The response contained no embeddings");
+        if (!data?.length) throw new Error(t("embeddingsinterface.the_response_contained_no_embeddings"));
         const vector = (comparison ? data.find(({ index }) => index === 0) : data[0])?.embedding;
         const otherVector = comparison ? data.find(({ index }) => index === 1)?.embedding : undefined;
         if (!Array.isArray(vector) || (comparison && !Array.isArray(otherVector))) {
-          throw new Error("The response contained an invalid embedding vector");
+          throw new Error(t("embeddingsinterface.the_response_contained_an_invalid_embedding_vector"));
         }
 
         let pairedArtwork: Promise<EmbeddingArtwork> | undefined;
@@ -238,7 +239,7 @@
 
 {#snippet emptyResult()}
   <div class="text-muted-foreground flex min-h-72 flex-1 items-center justify-center text-sm">
-    {showProgress ? "Waiting for the embedding…" : "Embed some text to see its vector."}
+    {showProgress ? t("embeddingsinterface.waiting_for_the_embedding") : t("embeddingsinterface.embed_some_text_to_see_its_vector")}
   </div>
 {/snippet}
 
@@ -250,7 +251,7 @@
       <div class="flex">
         <ModelSelector
           bind:value={$selectedModelStore}
-          placeholder="Select an embedding model..."
+          placeholder={t("embeddingsinterface.select_an_embedding_model")}
           disabled={showProgress}
           match={matcher}
         />
@@ -260,24 +261,24 @@
         <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
           <div class="flex items-center gap-2">
             <Switch id="embeddings-auto" bind:checked={auto} />
-            <Label for="embeddings-auto">Auto</Label>
+            <Label for="embeddings-auto">{t("embeddingsinterface.auto")}</Label>
           </div>
           {#if $viewStore === "art"}
             <div class="flex items-center gap-2">
               <Switch id="embeddings-split" bind:checked={$splitStore} />
-              <Label for="embeddings-split">Split view</Label>
+              <Label for="embeddings-split">{t("embeddingsinterface.split_view")}</Label>
             </div>
           {/if}
         </div>
 
         <div class="flex flex-col gap-2">
           {#if split}
-            <Label for="embeddings-input">Embedding A</Label>
+            <Label for="embeddings-input">{t("embeddingsinterface.embedding_a")}</Label>
           {/if}
           <Textarea
             id="embeddings-input"
             class={split ? "h-20 resize-none @3xl:h-24" : "h-20 resize-none @3xl:h-48"}
-            placeholder="Text to embed..."
+            placeholder={t("embeddingsinterface.text_to_embed")}
             bind:value={input}
             readonly={isLoading && !auto}
             onkeydown={handleKeyDown}
@@ -286,11 +287,11 @@
 
         {#if split}
           <div class="flex flex-col gap-2">
-            <Label for="embeddings-comparison">Embedding B</Label>
+            <Label for="embeddings-comparison">{t("embeddingsinterface.embedding_b")}</Label>
             <Textarea
               id="embeddings-comparison"
               class="h-20 resize-none @3xl:h-24"
-              placeholder="Text to compare..."
+              placeholder={t("embeddingsinterface.text_to_compare")}
               bind:value={comparisonDraft}
               readonly={isLoading && !auto}
               onkeydown={handleKeyDown}
@@ -301,27 +302,27 @@
         <div class="flex flex-col gap-1">
           <div class="flex flex-wrap items-center gap-2 motion-safe:transition-opacity" class:opacity-50={showProgress}>
             <Button onclick={submit} disabled={!hasInput} aria-disabled={isLoading || undefined} aria-keyshortcuts="Shift+Enter">
-              Embed
+              {t("embeddingsinterface.embed")}
             </Button>
-            <Button variant="outline" onclick={embedRandom} aria-disabled={isLoading || undefined}>Random</Button>
-            <Button variant="outline" onclick={clear} disabled={isCleared} aria-disabled={isLoading || undefined}>Clear</Button>
+            <Button variant="outline" onclick={embedRandom} aria-disabled={isLoading || undefined}>{t("embeddingsinterface.random")}</Button>
+            <Button variant="outline" onclick={clear} disabled={isCleared} aria-disabled={isLoading || undefined}>{t("embeddingsinterface.clear")}</Button>
           </div>
 
           <div class="flex min-h-7 items-center gap-2">
             {#if showProgress}
               <span class="text-muted-foreground flex items-center gap-2 text-sm" role="status">
                 <LoaderCircle class="size-4 motion-safe:animate-spin" aria-hidden="true" />
-                Embedding…
+                {t("embeddingsinterface.embedding")}
               </span>
-              <Button variant="ghost" size="sm" onclick={cancel}>Cancel</Button>
+              <Button variant="ghost" size="sm" onclick={cancel}>{t("embeddingsinterface.cancel")}</Button>
             {:else if $error}
               <span class="text-destructive text-sm">{$error}</span>
             {:else if result}
               <span class="text-muted-foreground text-sm">
-                {result.vector.length} dimensions{#if result.usage}, {result.usage.total_tokens} tokens{/if}
+                {result.vector.length} {t("embeddingsinterface.dimensions")}{#if result.usage}, {result.usage.total_tokens} tokens{/if}
               </span>
             {:else if !$selectedModelStore}
-              <span class="text-muted-foreground text-sm">Select a model first</span>
+              <span class="text-muted-foreground text-sm">{t("embeddingsinterface.select_a_model_first")}</span>
             {/if}
           </div>
         </div>
@@ -330,23 +331,23 @@
 
     <div class="flex min-w-0 flex-1 flex-col" aria-busy={isLoading}>
       {#if !$hasListedModels}
-        <EmptyState message="No models configured. Add models to your configuration to use embeddings." />
+        <EmptyState message={t("embeddingsinterface.no_models")} />
       {:else}
         <Tabs bind:value={$viewStore} class="flex-1">
           <div class="flex items-center gap-2">
             <TabsList variant="line" class="min-w-0 flex-1 justify-start">
-              <TabsTrigger value="art" class="flex-none px-2">Visualization</TabsTrigger>
-              <TabsTrigger value="matrix" class="flex-none px-2">Matrix</TabsTrigger>
-              <TabsTrigger value="numbers" class="flex-none px-2">Numbers</TabsTrigger>
+              <TabsTrigger value="art" class="flex-none px-2">{t("embeddingsinterface.visualization")}</TabsTrigger>
+              <TabsTrigger value="matrix" class="flex-none px-2">{t("embeddingsinterface.matrix")}</TabsTrigger>
+              <TabsTrigger value="numbers" class="flex-none px-2">{t("embeddingsinterface.numbers")}</TabsTrigger>
             </TabsList>
             {#if result}
-              <Button variant="outline" size="sm" aria-label={split ? "Copy embedding A JSON" : "Copy JSON"} onclick={copyVector}>
+              <Button variant="outline" size="sm" aria-label={split ? t("embeddingsinterface.copy_embedding_a_json") : t("embeddingsinterface.copy_json")} onclick={copyVector}>
                 {#if copied}
                   <Check class="size-3.5" />
                 {:else}
                   <Copy class="size-3.5" />
                 {/if}
-                <span class="hidden @md:inline">{copied ? "Copied" : "Copy JSON"}</span>
+                <span class="hidden @md:inline">{copied ? t("embeddingsinterface.copied") : t("embeddingsinterface.copy_json")}</span>
               </Button>
             {/if}
           </div>

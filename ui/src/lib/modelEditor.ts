@@ -1,3 +1,5 @@
+import type { MessageKey } from "$lib/i18n/messages";
+import { t, intlLocale } from "$lib/i18n/index.svelte.js";
 export type ReplicaSetting = { value?: number; source: "manual" | "measured" | "detected" | "pending" | "automatic" };
 
 export type EditForm = {
@@ -15,29 +17,29 @@ export type EditReview = {
 };
 
 export const sections = [
-  ["Details", ["name", "unlisted", "description", "aliases", "reasoningOffAliases"]],
-  ["Routing and limits", ["group", "ttl", "evictCost", "concurrencyLimit", "threads"]],
-  ["Startup flags", ["template", "context", "cacheK", "cacheV", "layers", "reasoning", "projector"]],
+  ["modeleditor.section_details", ["name", "unlisted", "description", "aliases", "reasoningOffAliases"]],
+  ["modeleditor.section_routing_and_limits", ["group", "ttl", "evictCost", "concurrencyLimit", "threads"]],
+  ["modeleditor.section_startup_flags", ["template", "context", "cacheK", "cacheV", "layers", "reasoning", "projector"]],
 ] as const;
 
-export const labels: Record<string, string> = {
-  name: "Display name",
-  description: "Description",
-  aliases: "Aliases (comma-separated)",
-  reasoningOffAliases: "Names with reasoning off (comma-separated)",
-  unlisted: "Visibility",
-  group: "Group",
-  ttl: "Idle timeout (seconds)",
-  evictCost: "Eviction cost",
-  concurrencyLimit: "Concurrent requests",
-  threads: "OMP_NUM_THREADS",
-  context: "Context (tokens)",
-  template: "Template",
-  cacheK: "Key cache",
-  cacheV: "Value cache",
-  layers: "GPU layers",
-  reasoning: "Reasoning",
-  projector: "Vision projector",
+export const labels: Record<string, MessageKey> = {
+  name: "modeleditor.field_display_name",
+  description: "modeleditor.field_description",
+  aliases: "modeleditor.field_aliases_comma_separated",
+  reasoningOffAliases: "modeleditor.field_names_with_reasoning_off_comma_separated",
+  unlisted: "modeleditor.field_visibility",
+  group: "modeleditor.field_group",
+  ttl: "modeleditor.field_idle_timeout_seconds",
+  evictCost: "modeleditor.field_eviction_cost",
+  concurrencyLimit: "modeleditor.field_concurrent_requests",
+  threads: "modeleditor.field_omp_num_threads",
+  context: "modeleditor.field_context_tokens",
+  template: "modeleditor.field_template",
+  cacheK: "modeleditor.field_key_cache",
+  cacheV: "modeleditor.field_value_cache",
+  layers: "modeleditor.field_gpu_layers",
+  reasoning: "modeleditor.field_reasoning",
+  projector: "modeleditor.field_vision_projector",
 };
 
 export const placement = {
@@ -52,15 +54,15 @@ export const placement = {
   split: "placement.splitMiB.",
 } as const;
 
-export const placementLabels: Record<string, string> = {
-  [placement.single]: "Single-GPU memory (MiB)",
-  [placement.replicas]: "Simultaneous copies",
-  [placement.queue]: "Waiting requests before a second copy",
-  [placement.replicaTTL]: "Unload the copy after idle (seconds)",
-  [placement.savings]: "Minimum saving (seconds)",
-  [placement.protected]: "Eviction protection",
-  [placement.policyMode]: "Default GPU policy",
-  [placement.policyGpus]: "Policy GPU UUIDs (comma-separated)",
+export const placementLabels: Record<string, MessageKey> = {
+  [placement.single]: "modeleditor.field_single_gpu_memory_mib",
+  [placement.replicas]: "modeleditor.field_simultaneous_copies",
+  [placement.queue]: "modeleditor.field_waiting_requests_before_a_second_copy",
+  [placement.replicaTTL]: "modeleditor.field_unload_the_copy_after_idle_seconds",
+  [placement.savings]: "modeleditor.field_minimum_saving_seconds",
+  [placement.protected]: "modeleditor.field_eviction_protection",
+  [placement.policyMode]: "modeleditor.field_default_gpu_policy",
+  [placement.policyGpus]: "modeleditor.field_policy_gpu_uuids_comma_separated",
 };
 
 export const placementChoices: Record<string, string[]> = {
@@ -81,7 +83,8 @@ export function placementGpus(values: Record<string, string>) {
 
 export function fieldLabel(key: string) {
   if (key.startsWith(placement.split)) return `GPU ${key.slice(placement.split.length)}`;
-  return labels[key] ?? placementLabels[key] ?? key;
+  const label = labels[key] ?? placementLabels[key];
+  return label ? t(label) : key;
 }
 
 export function fieldChoices(key: string, choices: Record<string, string[]>) {
@@ -89,31 +92,31 @@ export function fieldChoices(key: string, choices: Record<string, string[]>) {
 }
 
 function mib(value: string) {
-  if (value.trim() === "") return "Unset";
+  if (value.trim() === "") return t("modeleditor.unset");
   const n = Number(value);
-  return Number.isInteger(n) && n >= 0 ? `${n.toLocaleString("en-US")} MiB` : `${value} MiB`;
+  return Number.isInteger(n) && n >= 0 ? `${n.toLocaleString(intlLocale() ?? "en-US")} MiB` : `${value} MiB`;
 }
 
 export function displayValue(key: string, value: string) {
-  if (key === "unlisted") return value === "true" ? "Unlisted" : "Listed";
-  if (key === "ttl" && value === "-1") return "Global timeout";
-  if (key === "ttl" && value === "0") return "Never unload";
-  if (replicaFields.includes(key) && value === "auto") return "Automatic";
-  if (key === placement.single) return value === "0" ? "Disabled" : mib(value);
-  if (key === placement.replicas) return { "0": "Default (one copy)", "1": "One copy", "2": "Up to two copies" }[value] ?? value;
-  if (key === placement.protected) return value === "true" ? "Protected" : "Not protected";
+  if (key === "unlisted") return value === "true" ? t("modeleditor.unlisted") : t("modeleditor.listed");
+  if (key === "ttl" && value === "-1") return t("modeleditor.global_timeout");
+  if (key === "ttl" && value === "0") return t("modeleditor.never_unload");
+  if (replicaFields.includes(key) && value === "auto") return t("modeleditor.automatic_2");
+  if (key === placement.single) return value === "0" ? t("modeleditor.disabled") : mib(value);
+  if (key === placement.replicas) return { "0": t("modeleditor.default_one_copy"), "1": t("modeleditor.one_copy"), "2": t("modeleditor.up_to_two_copies") }[value] ?? value;
+  if (key === placement.protected) return value === "true" ? t("modeleditor.protected") : t("modeleditor.not_protected");
   if (key === placement.policyMode) return value || "auto";
-  if (key === placement.policyGpus) return value || "None";
-  if (key.startsWith(placement.split)) return value === "0" ? "Not used" : mib(value);
-  return value || (key === "projector" || key === "group" ? "None" : "Default");
+  if (key === placement.policyGpus) return value || t("modeleditor.none");
+  if (key.startsWith(placement.split)) return value === "0" ? t("modeleditor.not_used") : mib(value);
+  return value || (key === "projector" || key === "group" ? t("modeleditor.none") : t("modeleditor.default_2"));
 }
 
 export const replicaFields = [placement.queue, placement.replicaTTL, placement.savings] as readonly string[];
 
 export function replicaEffective(setting?: ReplicaSetting) {
-  if (setting?.source === "measured" && setting.value === undefined) return "Not worthwhile at current speeds";
+  if (setting?.source === "measured" && setting.value === undefined) return t("modeleditor.not_worthwhile_at_current_speeds");
   return setting?.source !== "pending" && setting?.value !== undefined
-    ? `${setting.value} (${setting.source})` : "Pending measurement";
+    ? `${setting.value} (${setting.source})` : t("modeleditor.pending_measurement_2");
 }
 
 export function changedFields(original: Record<string, string>, draft: Record<string, string>) {

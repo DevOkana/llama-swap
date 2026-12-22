@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import { t, intlLocale } from "$lib/i18n/index.svelte.js";
   export interface ToolWorkItem {
     kind: "tool";
     name: string;
@@ -71,12 +72,12 @@
     {:else}
       <ChevronRight class="size-4 shrink-0" />
     {/if}
-    <span class="font-medium">Work</span>
+    <span class="font-medium">{t("agentwork.work")}</span>
     <span class="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
       {#if hasReasoningTokens}
-        {approximateReasoningTokens ? "~" : ""}{reasoningTokens.toLocaleString()} reasoning tokens
+        {approximateReasoningTokens ? "~" : ""}{reasoningTokens.toLocaleString(intlLocale())} {t("agentwork.reasoning_tokens")}
       {:else}
-        reasoning tokens unavailable
+        {t("agentwork.reasoning_tokens_unavailable")}
       {/if}
       ·
       {formatDuration(totalDurationMs, { precision: 1, subSecondMs: true })} ·
@@ -104,12 +105,12 @@
                 <ChevronRight class="size-4 shrink-0" />
               {/if}
               <Brain class="size-4" />
-              <span class="font-medium">Reasoning</span>
+              <span class="font-medium">{t("agentwork.reasoning")}</span>
               {#if item.durationMs && !item.running}
                 <span class="text-muted-foreground">({formatDuration(item.durationMs, { precision: 1, subSecondMs: true })})</span>
               {/if}
               {#if item.running}
-                <span class="text-muted-foreground ml-auto">reasoning...</span>
+                <span class="text-muted-foreground ml-auto">{t("agentwork.reasoning_2")}</span>
               {/if}
             </button>
             {#if expandedReasoning.has(idx)}

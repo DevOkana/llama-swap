@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { hasListedModels } from "../../stores/api";
   import { createPlaygroundInterface } from "../../lib/playgroundInterface";
   import { rerank } from "../../lib/rerankApi";
@@ -107,11 +108,11 @@
     try {
       const parsed = JSON.parse(jsonText) as unknown;
       if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-        throw new Error("Expected a JSON object");
+        throw new Error(t("rerankinterface.expected_a_json_object"));
       }
       const obj = parsed as Record<string, unknown>;
-      if (typeof obj.query !== "string") throw new Error('"query" must be a string');
-      if (!Array.isArray(obj.documents)) throw new Error('"documents" must be an array');
+      if (typeof obj.query !== "string") throw new Error(t("rerankinterface.query_string"));
+      if (!Array.isArray(obj.documents)) throw new Error(t("rerankinterface.documents_array"));
       query = obj.query;
       const newRows: RerankRow[] = (obj.documents as unknown[]).map((d) => ({
         doc: typeof d === "string" ? d : String(d),
@@ -124,7 +125,7 @@
       jsonError = null;
       editorMode = "table";
     } catch (err) {
-      jsonError = err instanceof Error ? err.message : "Invalid JSON";
+      jsonError = err instanceof Error ? err.message : t("rerankinterface.invalid_json");
     }
   }
 
@@ -156,7 +157,7 @@
         query = submitQuery;
         editorMode = "table";
       } catch {
-        $error = "Invalid JSON — fix before submitting";
+        $error = t("rerankinterface.fix_json");
         return;
       }
       nonEmptyEntries = rows
@@ -254,7 +255,7 @@
   <div class="shrink-0 flex flex-wrap gap-2 mb-4">
     <ModelSelector
       bind:value={$selectedModelStore}
-      placeholder="Select a rerank model..."
+      placeholder={t("rerankinterface.select_a_rerank_model")}
       disabled={isLoading}
       match={{ capabilities: ["reranker"] }}
     />
@@ -262,7 +263,7 @@
       <Input
         type="text"
         class="min-w-0 flex-1 basis-48"
-        placeholder="Query..."
+        placeholder={t("rerankinterface.query")}
         bind:value={query}
         disabled={isLoading}
         onkeydown={handleKeyDown}
@@ -276,13 +277,13 @@
       onValueChange={(v) => v && (v === "table" ? switchToTable() : switchToJson())}
       class="shrink-0"
     >
-      <ToggleGroup.Item value="table" disabled={isLoading}>Table</ToggleGroup.Item>
+      <ToggleGroup.Item value="table" disabled={isLoading}>{t("rerankinterface.table")}</ToggleGroup.Item>
       <ToggleGroup.Item value="json" disabled={isLoading}>JSON</ToggleGroup.Item>
     </ToggleGroup.Root>
   </div>
 
   {#if !$hasListedModels}
-    <EmptyState message="No models configured. Add models to your configuration to use reranking." />
+    <EmptyState message={t("rerankinterface.no_models")} />
   {:else if editorMode === "json"}
     <!-- JSON editor -->
     <div class="mb-4 flex min-h-0 flex-1 flex-col">
@@ -308,12 +309,12 @@
         </colgroup>
         <thead class="bg-card sticky top-0 border-b">
           <tr>
-            <th class="text-muted-foreground px-3 py-2 text-left text-sm font-medium">Document</th>
+            <th class="text-muted-foreground px-3 py-2 text-left text-sm font-medium">{t("rerankinterface.document")}</th>
             <th
               class="text-muted-foreground hover:text-foreground cursor-pointer select-none px-3 py-2 text-right text-sm font-medium transition-colors"
               onclick={cycleSortOrder}
             >
-              Score{sortIndicator()}
+              {t("rerankinterface.score")}{sortIndicator()}
             </th>
             <th class="px-2 py-2"></th>
           </tr>
@@ -325,7 +326,7 @@
                 <Input
                   type="text"
                   class="border-0 focus-visible:ring-1 h-7 px-1 py-0.5 bg-transparent"
-                  placeholder={i === rows.length - 1 ? "Add document..." : "Document text..."}
+                  placeholder={i === rows.length - 1 ? t("rerankinterface.add_document") : t("rerankinterface.document_text")}
                   value={row.doc}
                   oninput={(e) => updateDoc(i, (e.target as HTMLInputElement).value)}
                   disabled={isLoading}
@@ -347,7 +348,7 @@
                   onclick={() => deleteRow(i)}
                   disabled={rows.length <= 1}
                   tabindex={-1}
-                  aria-label="Remove row"
+                  aria-label={t("rerankinterface.remove_row")}
                 >
                   ×
                 </Button>
@@ -363,10 +364,10 @@
   {#if $hasListedModels}
     <div class="flex shrink-0 flex-wrap items-center gap-2">
       {#if isLoading}
-        <Button variant="destructive" onclick={cancel}>Cancel</Button>
+        <Button variant="destructive" onclick={cancel}>{t("rerankinterface.cancel")}</Button>
       {:else}
-        <Button onclick={submit} disabled={!canSubmit}>Rerank</Button>
-        <Button variant="outline" onclick={clear} disabled={isCleared}>Clear</Button>
+        <Button onclick={submit} disabled={!canSubmit}>{t("rerankinterface.rerank")}</Button>
+        <Button variant="outline" onclick={clear} disabled={isCleared}>{t("rerankinterface.clear")}</Button>
       {/if}
 
       {#if $error}

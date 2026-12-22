@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { streamModelLog } from "../../stores/modelLogs";
   import LogPanel from "../LogPanel.svelte";
 
@@ -22,5 +23,5 @@
 </script>
 
 <div class="h-full">
-  <LogPanel id={`model-${modelId}`} title="Model Logs" {logData} />
+  <LogPanel id={`model-${modelId}`} title={t("modellogstab.model_logs")} {logData} />
 </div>

@@ -1,3 +1,6 @@
+import { messages, type MessageKey } from "$lib/i18n/messages";
+import { t } from "$lib/i18n/index.svelte.js";
+
 /**
  * The questions offered on the empty Help page.
  *
@@ -19,135 +22,143 @@
  *      this list ("#12."), so inserting in the middle renumbers everything
  *      after it and the number someone wrote down stops meaning what it did.
  */
-export const DOCS_SUGGESTIONS: string[] = [
+const suggestionKeys = [
   // The running config, read through config__get_config.
-  "What can llama-swap do that I'm not using?",
-  "What models are set up here?",
-  "Which models stay loaded, and how much memory do they use?",
+  "docssuggestions.question_1",
+  "docssuggestions.question_2",
+  "docssuggestions.question_3",
 
   // guides/routing/groups-and-matrix, guides/routing/profiles-and-selectors
-  "How can I keep several models ready at once?",
-  "How can I switch between sets of models?",
-  "Can one model name choose a different model each time?",
+  "docssuggestions.question_4",
+  "docssuggestions.question_5",
+  "docssuggestions.question_6",
 
   // guides/model-runtime/ttl-and-unloading, .../troubleshooting-model-wont-load
-  "How do I unload a model after five minutes idle?",
-  "A model won't start. How do I fix it?",
+  "docssuggestions.question_7",
+  "docssuggestions.question_8",
 
   // guides/connectivity/remote-peers, examples/peers-and-multi-host
-  "How do I use models on another computer?",
+  "docssuggestions.question_9",
 
   // guides/operations/startup-preloading-and-hooks
-  "How do I load my most-used models at startup?",
+  "docssuggestions.question_10",
 
   // guides/routing/capacity-and-queues
-  "How many requests can one model handle at once?",
+  "docssuggestions.question_11",
 
   // guides/api-integration/filters-and-request-rewriting
-  "How do I stop apps changing a model's settings?",
+  "docssuggestions.question_12",
 
   // guides/configuration/macros
-  "How do I avoid repeating a long command for every model?",
+  "docssuggestions.question_13",
 
   // guides/api-integration/api-keys-and-auth
-  "How do I keep API keys out of my config file?",
+  "docssuggestions.question_14",
 
   // guides/model-runtime/capabilities-and-model-listings
-  "How do I tell apps a model can handle images or tools?",
+  "docssuggestions.question_15",
 
   // guides/model-runtime/client-compatibility-and-loading-feedback
-  "My app fails while a model loads. What can I do?",
+  "docssuggestions.question_16",
 
   // guides/operations/observability-storage-and-activity
-  "Can I save requests and responses while I troubleshoot?",
+  "docssuggestions.question_17",
 
   // guides/api-integration/mcp-endpoint
-  "How do I connect an MCP app to this server?",
+  "docssuggestions.question_18",
 
   // guides/operations/tailcat
-  "How do I reach this server safely from another network?",
+  "docssuggestions.question_19",
 
   // guides/operations/container-security
-  "How do I run llama-swap more safely in a container?",
+  "docssuggestions.question_20",
 
   // guides/model-runtime/writing-cmd
-  "What is the smallest model setup to get started?",
-  "My model starts but does not answer. What is wrong?",
-  "Can I use a server other than llama-server?",
-  "How do I set up tool use in llama-server?",
-  "How do I make a model use certain GPUs?",
-  "How do I send a different model name to the server behind llama-swap?",
+  "docssuggestions.question_21",
+  "docssuggestions.question_22",
+  "docssuggestions.question_23",
+  "docssuggestions.question_24",
+  "docssuggestions.question_25",
+  "docssuggestions.question_26",
 
   // guides/model-runtime/ttl-and-unloading
-  "How does automatic model unloading work?",
-  "How do I fully stop a Docker model container?",
-  "How do I unload a model right now?",
-  "Which models should always stay loaded?",
+  "docssuggestions.question_27",
+  "docssuggestions.question_28",
+  "docssuggestions.question_29",
+  "docssuggestions.question_30",
 
   // guides/model-runtime/capabilities-and-model-listings,
   // guides/model-runtime/client-compatibility-and-loading-feedback
-  "Why does my model say it supports tools but not use them?",
-  "How do I show model nicknames to apps?",
-  "How can an app show that a model is still loading?",
+  "docssuggestions.question_31",
+  "docssuggestions.question_32",
+  "docssuggestions.question_33",
 
   // guides/model-runtime/troubleshooting-model-wont-load,
   // guides/connectivity/proxy-timeouts
-  "How do I make sure llama-swap knows when a model is ready?",
-  "Where can I find why a model did not start?",
-  "A model takes forever to start. Should I just wait longer?",
+  "docssuggestions.question_34",
+  "docssuggestions.question_35",
+  "docssuggestions.question_36",
 
   // guides/routing/groups-and-matrix
-  "How should I arrange models that can run together?",
-  "How do I keep embeddings ready while swapping chat models?",
-  "How do I stop a slow model being unloaded too soon?",
+  "docssuggestions.question_37",
+  "docssuggestions.question_38",
+  "docssuggestions.question_39",
 
   // guides/routing/capacity-and-queues
-  "How do I limit a model's requests at one time?",
-  "How do I put chat requests ahead of batch jobs?",
+  "docssuggestions.question_40",
+  "docssuggestions.question_41",
 
   // guides/routing/profiles-and-selectors
-  "How do I choose a model that is already ready?",
-  "How do I use a remote model only when my local one is busy?",
-  "How do I hide a model in one profile?",
+  "docssuggestions.question_42",
+  "docssuggestions.question_43",
+  "docssuggestions.question_44",
 
   // guides/connectivity/remote-peers, examples/peers-and-multi-host
-  "How do I tell apart matching model names from different places?",
-  "How do I allow more time for a slow remote service?",
-  "How do I use cloud models alongside local models?",
+  "docssuggestions.question_45",
+  "docssuggestions.question_46",
+  "docssuggestions.question_47",
 
   // guides/connectivity/upstream-passthrough
-  "How do I stop website files from starting a model?",
+  "docssuggestions.question_48",
 
   // guides/api-integration/api-keys-and-auth
-  "How do I require API keys and change them without downtime?",
-  "When do I need a reverse proxy for access control?",
+  "docssuggestions.question_49",
+  "docssuggestions.question_50",
 
   // guides/api-integration/filters-and-request-rewriting
-  "How do I offer different presets without reloading a model?",
-  "How do I remove settings a provider does not support?",
-  "What order are model names and request settings applied in?",
+  "docssuggestions.question_51",
+  "docssuggestions.question_52",
+  "docssuggestions.question_53",
 
   // guides/api-integration/mcp-endpoint
-  "How do I connect an MCP app to llama-swap's help?",
-  "Which MCP tools can check this server's setup?",
+  "docssuggestions.question_54",
+  "docssuggestions.question_55",
 
   // guides/configuration/macros
-  "How do I reuse the same setup for several models?",
-  "How do environment variables keep secrets out of my config?",
+  "docssuggestions.question_56",
+  "docssuggestions.question_57",
 
   // guides/operations/startup-preloading-and-hooks
-  "How do I load a model when llama-swap starts?",
-  "When should I run a command at startup?",
+  "docssuggestions.question_58",
+  "docssuggestions.question_59",
 
   // guides/operations/observability-storage-and-activity
-  "Where can I see slow requests and model activity?",
-  "How do I keep more history while I troubleshoot?",
+  "docssuggestions.question_60",
+  "docssuggestions.question_61",
 
   // guides/operations/tailcat
-  "How do I limit who can reach my server through Tailcat?",
-  "How do I connect to another server through Tailcat?",
+  "docssuggestions.question_62",
+  "docssuggestions.question_63",
 
-];
+] as const satisfies readonly MessageKey[];
+
+export const DOCS_SUGGESTIONS = suggestionKeys.map((key) => messages[key].en);
+
+export function suggestionLabel(suggestion: DocsSuggestion): string {
+  const key = suggestionKeys[suggestion.number - 1];
+  return key ? t(key) : suggestion.question;
+}
+
 
 /** How many suggestions the Help page shows at once. */
 export const SUGGESTION_COUNT = 4;

@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 // Client-side PNG export for a rendered DOM table. The element is rasterized
 // in the browser (SVG foreignObject → canvas), so nothing leaves the page and
 // no backend endpoint is required.
@@ -46,7 +47,7 @@ export async function elementToPngBlob(
     pixelRatio,
     backgroundColor: resolveBackgroundColor(element),
   });
-  if (!blob) throw new Error("Failed to rasterize table");
+  if (!blob) throw new Error(t("tableimage.failed_to_rasterize_table"));
   return blob;
 }
 

@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import type { ReplicaSetting } from "./modelEditor";
 // Routing as llama-swap reads it: groups (who unloads whom), per-model ttl,
 // and the router. The capacity router needs each model's memory in MiB; the
@@ -107,7 +108,7 @@ export function routingDraft(r: RoutingResponse) {
       assetBytes: m.assetBytes,
       placementSplitMiB: m.placementSplitMiB,
       fallback: !m.estimated && m.current?.vram == null,
-      estimate: m.estimated ? `${Math.round(m.ctx / 1024)}k ctx · ${m.kvType}` : m.note || "not estimated",
+      estimate: m.estimated ? t("managerrouting.estimate_context", { count: Math.round(m.ctx / 1024), kv: m.kvType }) : m.note || t("managerrouting.not_estimated"),
     })),
     // Keep manual RAM reservations even when no weights are offloaded.
     usesRam: r.pools?.ram != null || models.some((m) => (m.estimated && m.cpuMiB > 0) || m.current?.ram != null),
@@ -213,27 +214,27 @@ export function removeGroup(d: RoutingDraft, name: string) {
 export function modelsError(d: RoutingDraft) {
   const names = d.groups.map((g) => g.name);
   if (names.some((n) => !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(n)))
-    return "Group names: letters, digits, '.', '_' or '-', starting with a letter or digit.";
-  if (new Set(names).size !== names.length) return "Each group needs a unique name.";
+    return t("managerrouting.group_names");
+  if (new Set(names).size !== names.length) return t("managerrouting.each_group_needs_a_unique_name");
   for (const r of d.rows)
     if (r.ttl !== null && !(Number.isInteger(r.ttl) && r.ttl >= 0))
-      return "Idle unload for " + r.id + ": whole seconds, 0 = never, empty = global.";
+      return t("managerrouting.idle_unload", { model: r.id });
   return "";
 }
 
 export function routerError(d: RoutingDraft) {
   if (d.use !== "capacity") return "";
   for (const r of d.rows) {
-    if (!Number.isInteger(r.vram) || r.vram < 0) return "Use whole MiB for " + r.id + ".";
-    if (r.vram > d.pools.vram) return r.id + " needs more VRAM than the GPU has.";
+    if (!Number.isInteger(r.vram) || r.vram < 0) return t("managerrouting.whole_mib", { model: r.id });
+    if (r.vram > d.pools.vram) return t("managerrouting.vram_exceeded", { model: r.id });
   }
   return "";
 }
 
 export function secondCopyLabel(row: ModelRow, runtime?: RoutingResponse["placementRuntime"]) {
-  if (row.maxReplicas !== 2) return "Off";
-  if (row.replicaQueueThreshold !== undefined) return row.replicaQueueThreshold === 0 ? "Estimated savings" : `From ${row.replicaQueueThreshold} waiting`;
+  if (row.maxReplicas !== 2) return t("managerrouting.off");
+  if (row.replicaQueueThreshold !== undefined) return row.replicaQueueThreshold === 0 ? t("managerrouting.estimated_savings") : t("managerrouting.from_waiting", { count: row.replicaQueueThreshold });
   const setting = runtime?.models?.find(model => model.model === row.id)?.replicaSettings?.["placement.replicaQueueThreshold"];
-  if (setting?.source === "measured" && setting.value === undefined) return "Automatic (not worthwhile at current speeds)";
-  return setting?.value === undefined ? "Automatic (pending)" : `Automatic (now ${setting.value} waiting)`;
+  if (setting?.source === "measured" && setting.value === undefined) return t("managerrouting.not_worthwhile");
+  return setting?.value === undefined ? t("managerrouting.pending") : t("managerrouting.automatic_waiting", { count: setting.value });
 }

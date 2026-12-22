@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { connectionState } from "../stores/theme";
 
   let eventStatusColor = $derived.by(() => {
@@ -13,7 +14,7 @@
     }
   });
 
-  let tooltipText = $derived(`Event Stream: ${$connectionState ?? "unknown"}`);
+  let tooltipText = $derived(t("connectionstatus.event_stream", { state: ($connectionState === "connected" ? t("connectionstatus.connected") : $connectionState === "connecting" ? t("connectionstatus.connecting") : $connectionState === "disconnected" ? t("connectionstatus.disconnected") : t("common.unknown")) }));
 </script>
 
 <div class="flex items-center" title={tooltipText}>

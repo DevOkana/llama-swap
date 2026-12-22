@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { onMount } from "svelte";
   import { Pencil } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
@@ -33,44 +34,44 @@
 
 <div class="space-y-3">
   <div class="flex flex-wrap items-center justify-between gap-2">
-    <h4 class="font-semibold">Registered models ({m.registered.length})</h4>
-    <Input class="sm:max-w-xs" aria-label="Filter registered models" placeholder="Filter by model ID" bind:value={query} />
+    <h4 class="font-semibold">{t("registeredpanel.registered_models")}{m.registered.length})</h4>
+    <Input class="sm:max-w-xs" aria-label={t("registeredpanel.filter_registered_models")} placeholder={t("registeredpanel.filter_by_model_id")} bind:value={query} />
   </div>
   {#if mergeIDs.length >= 2}
-    <Button size="sm" variant="outline" disabled={m.loading} onclick={() => { mergeCanonical = mergeIDs[0]; m.mergePreview = undefined; mergeOpen = true; }}>Unir registros compatibles ({mergeIDs.length})</Button>
+    <Button size="sm" variant="outline" disabled={m.loading} onclick={() => { mergeCanonical = mergeIDs[0]; m.mergePreview = undefined; mergeOpen = true; }}>{t("registeredpanel.unir_registros_compatibles")}{mergeIDs.length})</Button>
   {/if}
   {#if m.mergeSuggestions.length}
-    <section class="rounded-lg border p-3" aria-label="Compatible registrations">
-      <h5 class="font-medium">Compatible registrations</h5>
+    <section class="rounded-lg border p-3" aria-label={t("registeredpanel.compatible_registrations")}>
+      <h5 class="font-medium">{t("registeredpanel.compatible_registrations")}</h5>
       <ul class="mt-2 space-y-2">{#each m.mergeSuggestions as suggestion (`${suggestion.canonical}:${suggestion.others.join(",")}`)}
-        <li class="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{suggestion.canonical} + {suggestion.others.join(", ")} share compatible launch settings.</span><Button size="sm" variant="outline" disabled={m.loading} onclick={() => prepareSuggestion(suggestion.canonical, suggestion.others)}>Preview merge</Button></li>
+        <li class="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{suggestion.canonical} + {suggestion.others.join(", ")} {t("registeredpanel.share_compatible_launch_settings")}</span><Button size="sm" variant="outline" disabled={m.loading} onclick={() => prepareSuggestion(suggestion.canonical, suggestion.others)}>{t("registeredpanel.preview_merge")}</Button></li>
       {/each}</ul>
     </section>
   {/if}
   {#each groups as group (group.class)}
     <section class="space-y-1">
-      <h5 class="text-sm font-medium text-muted-foreground">{modelClassLabels[group.class]} ({group.models.length})</h5>
+      <h5 class="text-sm font-medium text-muted-foreground">{t(modelClassLabels[group.class])} ({group.models.length})</h5>
       <div class="divide-y rounded-lg border">
         {#each group.models as { id } (id)}
           <div class="flex items-center gap-3 p-3">
-            <input aria-label={`Select ${id} to merge`} type="checkbox" checked={mergeIDs.includes(id)} onchange={(event) => { mergeIDs = event.currentTarget.checked ? [...mergeIDs, id] : mergeIDs.filter((selected) => selected !== id); m.mergePreview = undefined; }} />
+            <input aria-label={t("registeredpanel.select_to_merge", { id })} type="checkbox" checked={mergeIDs.includes(id)} onchange={(event) => { mergeIDs = event.currentTarget.checked ? [...mergeIDs, id] : mergeIDs.filter((selected) => selected !== id); m.mergePreview = undefined; }} />
             <a class="min-w-0 flex-1 font-medium wrap-anywhere hover:underline" href={"#/models/" + encodeURIComponent(id)}>{id}</a>
-            {#if m.status?.running?.includes(id)}<span class="text-xs text-muted-foreground">Loaded</span>{/if}
-            <Button size="sm" variant="outline" disabled={m.loading} onclick={() => m.edit(id)}><Pencil />Edit</Button>
+            {#if m.status?.running?.includes(id)}<span class="text-xs text-muted-foreground">{t("registeredpanel.loaded")}</span>{/if}
+            <Button size="sm" variant="outline" disabled={m.loading} onclick={() => m.edit(id)}><Pencil />{t("registeredpanel.edit")}</Button>
           </div>
         {/each}
       </div>
     </section>
   {:else}
-    <p class="rounded-lg border p-4 text-muted-foreground">{query ? "No matching models." : "No registered models."}</p>
+    <p class="rounded-lg border p-4 text-muted-foreground">{query ? t("registeredpanel.no_matching_models") : t("registeredpanel.no_registered_models")}</p>
   {/each}
   <Dialog.Root bind:open={mergeOpen} onOpenChange={(open) => { mergeOpen = open; if (!open) m.mergePreview = undefined; }}>
     <Dialog.Content class="max-h-[90dvh] overflow-auto sm:max-w-2xl">
       <Dialog.Header>
-        <Dialog.Title>Unir registros compatibles</Dialog.Title>
-        <Dialog.Description>Keep every selected client name as an alias of one server process. Models with different context, KV cache, parallel slots or projector will be refused.</Dialog.Description>
+        <Dialog.Title>{t("registeredpanel.unir_registros_compatibles_2")}</Dialog.Title>
+        <Dialog.Description>{t("registeredpanel.keep_every_selected_client_name_as_an_alias_of_one_server_process_mode")}</Dialog.Description>
       </Dialog.Header>
-      <label class="grid gap-1.5 text-sm">Keep this model name
+      <label class="grid gap-1.5 text-sm">{t("registeredpanel.keep_this_model_name")}
         <select class="h-9 rounded-md border bg-background px-3" bind:value={mergeCanonical} onchange={() => m.mergePreview = undefined}>
           {#each mergeIDs as id}<option value={id}>{id}</option>{/each}
         </select>
@@ -78,9 +79,9 @@
       <Message />
       {#if m.mergePreview}<pre class="max-h-72 overflow-auto rounded-md border bg-muted p-3 text-xs">{m.mergePreview.diff}</pre>{/if}
       <Dialog.Footer>
-        <Button variant="outline" disabled={m.loading} onclick={() => void m.previewMerge(mergeCanonical, mergeIDs.filter((id) => id !== mergeCanonical))}>Preview merge</Button>
-        {#if m.mergePreview}<Button disabled={m.loading} onclick={() => void m.applyMerge()}>Apply merge when idle</Button>{/if}
-        <Button variant="ghost" disabled={m.loading} onclick={() => { mergeOpen = false; m.mergePreview = undefined; }}>Cancel</Button>
+        <Button variant="outline" disabled={m.loading} onclick={() => void m.previewMerge(mergeCanonical, mergeIDs.filter((id) => id !== mergeCanonical))}>{t("registeredpanel.preview_merge")}</Button>
+        {#if m.mergePreview}<Button disabled={m.loading} onclick={() => void m.applyMerge()}>{t("registeredpanel.apply_merge_when_idle")}</Button>{/if}
+        <Button variant="ghost" disabled={m.loading} onclick={() => { mergeOpen = false; m.mergePreview = undefined; }}>{t("registeredpanel.cancel")}</Button>
       </Dialog.Footer>
     </Dialog.Content>
   </Dialog.Root>

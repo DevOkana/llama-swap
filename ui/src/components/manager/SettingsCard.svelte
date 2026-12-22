@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { onMount } from "svelte";
   import { KeyRound, LoaderCircle, Lock } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
@@ -25,12 +26,12 @@
 <div class="grid min-w-0 gap-4">
 <section class="min-w-0 space-y-3 rounded-lg border p-4 text-sm" aria-labelledby="manager-settings-title">
   <header class="flex items-center justify-between gap-3">
-    <h4 id="manager-settings-title" class="text-sm font-semibold text-muted-foreground">Model Manager</h4>
+    <h4 id="manager-settings-title" class="text-sm font-semibold text-muted-foreground">{t("settingscard.model_manager")}</h4>
     {#if m.response}
-      <Button variant="ghost" size="sm" disabled={m.loading} onclick={() => m.lock()}><Lock />Lock</Button>
-    {:else if m.loading}<LoaderCircle class="size-4 animate-spin" aria-label="Loading settings" />
+      <Button variant="ghost" size="sm" disabled={m.loading} onclick={() => m.lock()}><Lock />{t("settingscard.lock")}</Button>
+    {:else if m.loading}<LoaderCircle class="size-4 animate-spin" aria-label={t("settingscard.loading_settings")} />
     {:else if !m.disabled}
-      <Button variant="outline" size="sm" onclick={() => (m.login = true)}><KeyRound />Sign in</Button>
+      <Button variant="outline" size="sm" onclick={() => (m.login = true)}><KeyRound />{t("settingscard.sign_in")}</Button>
     {/if}
   </header>
   {#if m.response && m.draft}
@@ -43,7 +44,7 @@
     >
       <fieldset disabled={m.loading || m.waiting} class="min-w-0 divide-y border-y disabled:opacity-70">
         <section class="space-y-3 py-4">
-          <h5 class="font-medium">Memory limits</h5>
+          <h5 class="font-medium">{t("settingscard.memory_limits")}</h5>
           <div class="grid min-w-0 gap-4 sm:grid-cols-2">
             <MemoryLimit
               name="VRAM"
@@ -53,21 +54,21 @@
             />
             {#if (m.response.detected?.gpus?.length ?? 0) > 1}
               <div class="min-w-0 space-y-1 text-xs">
-                <p class="font-medium">Detected GPUs</p>
+                <p class="font-medium">{t("settingscard.detected_gpus")}</p>
                 {#each m.response.detected?.gpus ?? [] as gpu (gpu.uuid)}
                   <p title={gpu.uuid} class="flex justify-between gap-2"><span>GPU{gpu.index} · {gpu.name}</span><span>{(gpu.vramMiB / 1024).toFixed(1)} GiB</span></p>
                 {/each}
-                <p class="border-t pt-1 font-medium">Total: {((m.response.detected?.gpus ?? []).reduce((n, gpu) => n + gpu.vramMiB, 0) / 1024).toFixed(1)} GiB</p>
-                <p class="text-muted-foreground">The configured limit applies to each GPU. A model must fit on one card; total VRAM is not one combined pool.</p>
+                <p class="border-t pt-1 font-medium">{t("settingscard.total")} {((m.response.detected?.gpus ?? []).reduce((n, gpu) => n + gpu.vramMiB, 0) / 1024).toFixed(1)} GiB</p>
+                <p class="text-muted-foreground">{t("settingscard.the_configured_limit_applies_to_each_gpu_a_model_must_fit_on_one_card_")}</p>
               </div>
             {/if}
             <MemoryLimit name="RAM" bind:value={m.draft.ramGiB} detected={m.response.detected?.ramGiB} />
-            <p class="text-xs text-muted-foreground sm:col-span-2">Container RAM limit: {(m.response.detected?.ramGiB ?? 0).toFixed(1)} GiB detected; {(m.response.detected?.ramUsedGiB ?? 0).toFixed(1)} GiB used, including {(m.response.detected?.ramCacheGiB ?? 0).toFixed(1)} GiB reclaimable cache.</p>
+            <p class="text-xs text-muted-foreground sm:col-span-2">{t("settingscard.container_ram_limit")} {(m.response.detected?.ramGiB ?? 0).toFixed(1)} {t("settingscard.gib_detected")} {(m.response.detected?.ramUsedGiB ?? 0).toFixed(1)} {t("settingscard.gib_used_including")} {(m.response.detected?.ramCacheGiB ?? 0).toFixed(1)} {t("settingscard.gib_reclaimable_cache")}</p>
           </div>
         </section>
         <div class="space-y-4 py-4">
           <label class="flex flex-wrap items-center justify-between gap-2">
-            Free-space margin (%)
+            {t("settingscard.free_space_margin")}
             <Input
               type="number"
               class="w-24"
@@ -79,13 +80,13 @@
             />
           </label>
           {#if m.draft.freeMarginPercent === 0}
-            <p role="alert" class="text-xs text-amber-700">A 0% free-space margin lets downloads fill the disk.</p>
+            <p role="alert" class="text-xs text-amber-700">{t("settingscard.a_0_free_space_margin_lets_downloads_fill_the_disk")}</p>
           {/if}
           <label class="flex flex-wrap items-center justify-between gap-2">
-            Download limit (MB/s; 0 = unlimited)
+            {t("settingscard.download_limit_mb_s_0_unlimited")}
             <Input type="number" class="w-28" min="0" max="10000" step="0.1" required bind:value={m.draft.downloadLimitMBps} />
           </label>
-          <div class="text-xs text-muted-foreground">Reserved free space per detected mount:
+          <div class="text-xs text-muted-foreground">{t("settingscard.reserved_free_space_per_detected_mount")}
             {#each (m.response.mounts ?? []).filter((mount) => m.draft!.dirs.some((dir) => dir.path === mount.path || dir.path.startsWith(mount.path.replace(/\/$/, "") + "/"))) as mount (mount.path)}
               <span class="ml-1">{mount.path}: {((mount.totalBytes * m.draft.freeMarginPercent / 100) / 1e9).toFixed(1)} GB</span>
             {/each}
@@ -95,17 +96,17 @@
       </fieldset>
       {#if m.waiting}
         <p role="status" class="flex items-center gap-2">
-          <LoaderCircle class="size-4 shrink-0 animate-spin" />{m.task?.message || "Waiting for settings update…"}
+          <LoaderCircle class="size-4 shrink-0 animate-spin" />{m.task?.message || t("settingscard.waiting_for_settings_update")}
         </p>
-        {#if m.routing?.running?.length}<p>Loaded models block the reload: {m.routing.running.join(", ")}</p><Button size="sm" variant="outline" disabled={m.loading} onclick={() => m.unloadAndContinue()}>Unload models and continue</Button>{/if}
+        {#if m.routing?.running?.length}<p>{t("settingscard.loaded_models_block_the_reload")} {m.routing.running.join(", ")}</p><Button size="sm" variant="outline" disabled={m.loading} onclick={() => m.unloadAndContinue()}>{t("settingscard.unload_models_and_continue")}</Button>{/if}
       {:else}
         {#if m.invalid}<p class="text-destructive" role="alert">{m.invalid}</p>{/if}
         <div class="flex flex-wrap items-center gap-2">
-          {#if m.dirty}<span class="text-xs text-muted-foreground">Unsaved changes</span>{/if}
+          {#if m.dirty}<span class="text-xs text-muted-foreground">{t("settingscard.unsaved_changes")}</span>{/if}
           <Button class="ml-auto" variant="outline" disabled={!m.dirty || m.loading} onclick={() => m.discard()}>
-            Discard
+            {t("settingscard.discard")}
           </Button>
-          <Button type="submit" disabled={!m.dirty || m.loading || !!m.invalid}>Save</Button>
+          <Button type="submit" disabled={!m.dirty || m.loading || !!m.invalid}>{t("settingscard.save")}</Button>
         </div>
       {/if}
     </form>
@@ -120,31 +121,31 @@
 </div>
 <StoragePanel {m} />
 {#if m.response && m.draft}
-  <section class="min-w-0 space-y-3 rounded-lg border p-4 text-sm" aria-label="Advanced Model Manager settings">
-    <h4 class="text-sm font-semibold text-muted-foreground">Advanced</h4>
+  <section class="min-w-0 space-y-3 rounded-lg border p-4 text-sm" aria-label={t("settingscard.advanced_model_manager_settings")}>
+    <h4 class="text-sm font-semibold text-muted-foreground">{t("settingscard.advanced")}</h4>
     <fieldset disabled={m.loading || m.waiting} class="space-y-4 disabled:opacity-70">
       <SettingsTemplates bind:templates={m.draft.templates} groups={m.response.groups ?? []} capacity={m.routing?.use === "capacity"} />
       <label class="grid gap-1.5 border-t pt-3">
-        Allowed extra flags
-        <Input class="font-mono" readonly placeholder="--reasoning, --temp" bind:value={m.draft.flags} />
-        <span class="text-xs text-muted-foreground">Edit allowed flags in the configuration file.</span>
+        {t("settingscard.allowed_extra_flags")}
+        <Input class="font-mono" readonly placeholder={t("settingscard.reasoning_temp")} bind:value={m.draft.flags} />
+        <span class="text-xs text-muted-foreground">{t("settingscard.edit_allowed_flags_in_the_configuration_file")}</span>
       </label>
       {#if m.response.startup}<StartupFlags startup={m.response.startup} />{/if}
     </fieldset>
-    {#if m.dirty}<p class="text-xs text-muted-foreground">Save these advanced changes with the Model Manager Save button above.</p>{/if}
+    {#if m.dirty}<p class="text-xs text-muted-foreground">{t("settingscard.save_these_advanced_changes_with_the_model_manager_save_button_above")}</p>{/if}
   </section>
 {/if}
 {#if m.login}<LoginDialog />{/if}
 <Dialog.Root bind:open={m.confirming}>
   <Dialog.Content>
     <Dialog.Header>
-      <Dialog.Title>Save Model Manager settings?</Dialog.Title>
-      <Dialog.Description>llama-swap reloads its config when no model is loaded. A backup is kept.</Dialog.Description>
+      <Dialog.Title>{t("settingscard.save_model_manager_settings")}</Dialog.Title>
+      <Dialog.Description>{t("settingscard.llama_swap_reloads_its_config_when_no_model_is_loaded_a_backup_is_kept")}</Dialog.Description>
     </Dialog.Header>
     <Dialog.Footer>
-      <Button variant="outline" onclick={() => (m.confirming = false)}>Cancel</Button>
+      <Button variant="outline" onclick={() => (m.confirming = false)}>{t("settingscard.cancel")}</Button>
       <Button disabled={m.loading || m.waiting || !m.dirty || !!m.invalid} onclick={() => m.save()}>
-        Confirm save
+        {t("settingscard.confirm_save")}
       </Button>
     </Dialog.Footer>
   </Dialog.Content>

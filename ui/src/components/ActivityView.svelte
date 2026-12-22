@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { onMount, untrack } from "svelte";
   import { ChartNoAxesCombined, Table2 } from "@lucide/svelte";
   import type { ActivityDiagnostics, ActivityLogEntry, ActivityOverview, ActivityWindow, RecordedActivityModel } from "../lib/types";
@@ -146,10 +147,10 @@
 
 <Tabs.Root bind:value={tab} class="gap-4 pb-6">
   <div class="border-border flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b pb-3">
-    <Tabs.List aria-label="Activity views">
-      <Tabs.Trigger value="graphs"><ChartNoAxesCombined class="size-4" /> Graphs</Tabs.Trigger>
-      <Tabs.Trigger value="diagnostics">Diagnostics</Tabs.Trigger>
-      <Tabs.Trigger value="table"><Table2 class="size-4" /> Table</Tabs.Trigger>
+    <Tabs.List aria-label={t("activityview.activity_views")}>
+      <Tabs.Trigger value="graphs"><ChartNoAxesCombined class="size-4" /> {t("activityview.graphs")}</Tabs.Trigger>
+      <Tabs.Trigger value="diagnostics">{t("activityview.diagnostics")}</Tabs.Trigger>
+      <Tabs.Trigger value="table"><Table2 class="size-4" /> {t("activityview.table")}</Tabs.Trigger>
     </Tabs.List>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -173,12 +174,12 @@
   <Tabs.Content value="graphs" aria-busy={graphPending}>
     {#if overview}
       {#if graphError || $connectionState !== "connected"}
-        <p class="text-muted-foreground mb-3 text-sm" role="status">Showing the last available activity data.</p>
+        <p class="text-muted-foreground mb-3 text-sm" role="status">{t("activityview.showing_the_last_available_activity_data")}</p>
       {/if}
       <ActivityGraphs {overview} showModelBreakdown={!modelId} />
     {:else}
       <p class="border-border text-muted-foreground rounded-xl border p-6 text-sm" role="status">
-        {graphError || $connectionState === "disconnected" ? "Activity graphs are unavailable." : "Loading activity graphs…"}
+        {graphError || $connectionState === "disconnected" ? t("activityview.activity_graphs_are_unavailable") : t("activityview.loading_activity_graphs")}
       </p>
     {/if}
   </Tabs.Content>
@@ -186,12 +187,12 @@
   <Tabs.Content value="diagnostics" aria-busy={graphPending}>
     {#if diagnostics}
       {#if graphError || $connectionState !== "connected"}
-        <p class="text-muted-foreground mb-3 text-sm" role="status">Showing the last available activity data.</p>
+        <p class="text-muted-foreground mb-3 text-sm" role="status">{t("activityview.showing_the_last_available_activity_data")}</p>
       {/if}
       <ActivityDiagnosticGraphs data={diagnostics} compareModels={!modelId} />
     {:else}
       <p class="border-border text-muted-foreground rounded-xl border p-6 text-sm" role="status">
-        {graphError || $connectionState === "disconnected" ? "Activity diagnostics are unavailable." : "Loading activity diagnostics…"}
+        {graphError || $connectionState === "disconnected" ? t("activityview.activity_diagnostics_are_unavailable") : t("activityview.loading_activity_diagnostics")}
       </p>
     {/if}
   </Tabs.Content>
@@ -227,9 +228,9 @@
         storedFilters.set(next);
       }}
       compact={!!modelId}
-      title={modelId ? "Recent Activity" : undefined}
+      title={modelId ? t("activityview.recent_activity") : undefined}
       cardClass={modelId ? undefined : "min-h-[30rem] overflow-auto"}
-      emptyMessage={modelId ? "No activity recorded for this model" : "No activity recorded"}
+      emptyMessage={modelId ? t("activityview.no_activity_recorded_for_this_model") : t("activityview.no_activity_recorded")}
     />
   </Tabs.Content>
 </Tabs.Root>

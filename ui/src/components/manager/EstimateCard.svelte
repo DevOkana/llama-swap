@@ -1,17 +1,18 @@
 <script lang="ts">
+  import { t, intlLocale } from "$lib/i18n/index.svelte.js";
   import { memoryParts, type Estimate } from "$lib/manager";
   import { useManager } from "$lib/managerStore.svelte";
   const m = useManager();
   let { estimate: e }: { estimate: Estimate } = $props();
   let parts = $derived(memoryParts(e));
-  const fits = { ok: "Fits", tight: "Tight", no: "Does not fit" };
+  const fits = $derived({ ok: t("estimatecard.fits"), tight: t("estimatecard.tight"), no: t("estimatecard.does_not_fit") });
   const gib = (n: number) =>
-    n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " GiB";
+    n.toLocaleString(intlLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " GiB";
 </script>
 
 {#snippet meter(title: string, n: number, max: number)}
   <div class="min-w-40 flex-1">
-    <div class="flex justify-between gap-2"><strong>{title}</strong><span>{gib(n)} / {max > 0 ? gib(max) : "Unknown capacity"}</span></div>
+    <div class="flex justify-between gap-2"><strong>{title}</strong><span>{gib(n)} / {max > 0 ? gib(max) : t("estimatecard.unknown_capacity")}</span></div>
     {#if max > 0}
     <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
       <div
@@ -25,17 +26,17 @@
 {#snippet allocation(row: { weights: number; kv: number; projector: number }, cpu: boolean)}
   <dt class="font-semibold">{cpu ? "RAM" : "VRAM"}</dt>
   <dd>
-    Weights {gib(row.weights)}{cpu ? (e.cpuMapped ? " memory-mapped" : " in RAM") : ""} · KV {gib(row.kv)}
+    {t("estimatecard.weights")} {gib(row.weights)}{cpu ? (e.cpuMapped ? t("estimatecard.memory_mapped") : t("estimatecard.in_ram")) : ""} · KV {gib(row.kv)}
     {#if row.projector > 0}
-      · Projector {gib(row.projector)}{/if}
+      {t("estimatecard.projector")} {gib(row.projector)}{/if}
     {#if cpu && parts.hostCopy > 0}
-      · Copy of GPU tables {gib(parts.hostCopy)}{/if}
+      {t("estimatecard.copy_of_gpu_tables")} {gib(parts.hostCopy)}{/if}
     {#if cpu}
-      · Runtime {gib(parts.runtime)}{:else}
-      · Compute buffer {gib(parts.gpu.compute)}{/if}
+      {t("estimatecard.runtime")} {gib(parts.runtime)}{:else}
+      {t("estimatecard.compute_buffer")} {gib(parts.gpu.compute)}{/if}
   </dd>
 {/snippet}
-<section aria-label="Memory estimate" class="space-y-3 rounded-md bg-muted/40 p-3 text-xs wrap-anywhere">
+<section aria-label={t("estimatecard.memory_estimate")} class="space-y-3 rounded-md bg-muted/40 p-3 text-xs wrap-anywhere">
   <div class="flex flex-wrap items-center gap-4">
     <strong
       class={e.fit === "ok"
@@ -47,39 +48,39 @@
       {fits[e.fit]}
     </strong>
     {#if m.status}
-      {@render meter("VRAM per GPU", e.vramGiB, m.status.vramGiB)}
+      {@render meter(t("estimatecard.vram_per_gpu"), e.vramGiB, m.status.vramGiB)}
       {@render meter("RAM", e.ramGiB, m.status.ramGiB)}
     {/if}
   </div>
-  <p class="text-muted-foreground">VRAM fit is compared against one GPU, not the combined memory of all cards.</p>
+  <p class="text-muted-foreground">{t("estimatecard.vram_fit_is_compared_against_one_gpu_not_the_combined_memory_of_all_ca")}</p>
   <div>
-    {e.arch} · {gib(e.weightsGiB)} of weights · {e.gpuLayers}/{e.layers} layers on GPU · {e.ctx.toLocaleString()} tokens ·
+    {e.arch} · {gib(e.weightsGiB)} {t("estimatecard.of_weights")} {e.gpuLayers}/{e.layers} {t("estimatecard.layers_on_gpu")} {e.ctx.toLocaleString(intlLocale())} tokens ·
     {e.kvType}
   </div>
   {#if e.trainCtx > 0}
-    <p>GGUF training context: {e.trainCtx.toLocaleString()} tokens. Memory use above is for {e.ctx.toLocaleString()} tokens.</p>
+    <p>{t("estimatecard.gguf_training_context")} {e.trainCtx.toLocaleString(intlLocale())} {t("estimatecard.tokens_memory_use_above_is_for")} {e.ctx.toLocaleString(intlLocale())} tokens.</p>
   {/if}
   <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
     {@render allocation(parts.gpu, false)}
     {@render allocation(parts.cpu, true)}
     <dd class="col-start-2 -mt-1 text-muted-foreground">
-      Runtime memory stays on the host. Input tables and the KV cache follow the placement shown below.
+      {t("estimatecard.runtime_memory_stays_on_the_host_input_tables_and_the_kv_cache_follow_")}
     </dd>
     {#if parts.lazy > 0}
-      <dt class="font-semibold">Disk</dt>
-      <dd>Per-layer embeddings {gib(parts.lazy)}, read on demand; the pages it caches use some RAM while needed</dd>
+      <dt class="font-semibold">{t("estimatecard.disk")}</dt>
+      <dd>{t("estimatecard.per_layer_embeddings")} {gib(parts.lazy)}{t("estimatecard.read_on_demand_the_pages_it_caches_use_some_ram_while_needed")}</dd>
     {/if}
   </dl>
   {#if e.cpuTensors?.length}
     <details>
-      <summary class="cursor-pointer font-medium">Tensors in RAM ({e.cpuTensors.length})</summary>
+      <summary class="cursor-pointer font-medium">{t("estimatecard.tensors_in_ram")}{e.cpuTensors.length})</summary>
       <ul class="mt-1 max-h-44 overflow-y-auto font-mono">
         {#each e.cpuTensors as tensor}<li>{tensor}</li>{/each}
       </ul>
     </details>
   {/if}
   <p class="text-muted-foreground">
-    Placement from template {m.template}: <code>{e.placement?.join(" · ") || "No placement flags reported"}</code>
+    {t("estimatecard.placement_from_template")} {m.template}: <code>{e.placement?.join(" · ") || t("estimatecard.no_placement_flags_reported")}</code>
   </p>
   {#each e.reasons ?? [] as reason}<p>{reason}</p>{/each}
 </section>

@@ -1,3 +1,4 @@
+import { t, intlLocale } from "$lib/i18n/index.svelte.js";
 // Summary and markdown-export helpers for the activity table. Kept free of
 // Svelte so the arithmetic and rendering rules can be unit tested directly.
 
@@ -175,11 +176,11 @@ export function activityCellText(row: ActivityLogEntry, columnId: string): strin
     case "resp_content_type":
       return row.resp_content_type || "-";
     case "cached":
-      return row.tokens.cache_tokens > 0 ? row.tokens.cache_tokens.toLocaleString() : "-";
+      return row.tokens.cache_tokens > 0 ? row.tokens.cache_tokens.toLocaleString(intlLocale()) : "-";
     case "prompt":
-      return row.tokens.input_tokens.toLocaleString();
+      return row.tokens.input_tokens.toLocaleString(intlLocale());
     case "generated":
-      return row.tokens.output_tokens.toLocaleString();
+      return row.tokens.output_tokens.toLocaleString(intlLocale());
     case "drafted":
       return formatDrafted(row.tokens.draft_tokens, row.tokens.draft_acc_tokens);
     case "draft_acc_per_round":
@@ -244,28 +245,28 @@ export function summaryMarkdown(summary: ActivitySummary): string {
       : "-";
 
   const rows: [string, string][] = [
-    ["Range", range],
-    ["Duration", formatDuration(summary.durationMs)],
-    ["Cached", summary.cacheTokens.toLocaleString()],
+    [t("activityexport.range"), range],
+    [t("activityexport.duration"), formatDuration(summary.durationMs)],
+    [t("activityexport.cached"), summary.cacheTokens.toLocaleString(intlLocale())],
     [
-      "Prompt",
-      `${summary.inputTokens.toLocaleString()} (${formatSpeed(summary.promptPerSecond)})`,
+      t("activityexport.prompt"),
+      `${summary.inputTokens.toLocaleString(intlLocale())} (${formatSpeed(summary.promptPerSecond)})`,
     ],
     [
-      "Generated",
-      `${summary.outputTokens.toLocaleString()} (${formatSpeed(summary.tokensPerSecond)})`,
+      t("activityexport.generated"),
+      `${summary.outputTokens.toLocaleString(intlLocale())} (${formatSpeed(summary.tokensPerSecond)})`,
     ],
-    ["Drafted", drafted],
-    ["Accepted/Round", accPerRound],
-    ["Drafted/Round", draftedPerRound],
-    ["Prefill time", prefillTotal],
-    ["Decode time", decodeTotal],
-    ["Queue", queueTotal],
-    ["KV restore", restoreTotal],
+    [t("activityexport.drafted"), drafted],
+    [t("activityexport.accepted_round"), accPerRound],
+    [t("activityexport.drafted_round"), draftedPerRound],
+    [t("activityexport.prefill_time"), prefillTotal],
+    [t("activityexport.decode_time"), decodeTotal],
+    [t("activityexport.queue"), queueTotal],
+    [t("activityexport.kv_restore"), restoreTotal],
   ];
 
   return [
-    "| Summary | |",
+    t("activityexport.summary"),
     "| --- | --- |",
     ...rows.map(([label, value]) => `| ${label} | ${escapeCell(value)} |`),
   ].join("\n");
@@ -310,8 +311,7 @@ export function buildActivityMarkdown(
   generatedAt: Date = new Date()
 ): string {
   const attribution =
-    "Exported from [llama-swap](https://github.com/mostlygeek/llama-swap) at " +
-    formatAbsoluteTime(generatedAt.toISOString());
+    t("activityexport.attribution", { time: formatAbsoluteTime(generatedAt.toISOString()) });
 
   return [summaryMarkdown(summarizeActivity(rows)), toMarkdownTable(rows, columns), attribution]
     .filter((section) => section !== "")

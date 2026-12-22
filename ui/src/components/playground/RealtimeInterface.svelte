@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { tick } from "svelte";
   import { get } from "svelte/store";
   import { hasListedModels } from "../../stores/api";
@@ -143,7 +144,7 @@
 
   function logEvent(dir: "in" | "out", ev: Record<string, unknown>) {
     const body = JSON.stringify(ev, (k, v) =>
-      (k === "audio" || k === "delta") && typeof v === "string" && v.length > 120 ? `<${v.length} bytes base64>` : v
+      (k === "audio" || k === "delta") && typeof v === "string" && v.length > 120 ? t("realtimeinterface.base64_bytes", { count: v.length }) : v
     );
     const entry = { dir, type: String(ev.type ?? "?"), time: new Date().toLocaleTimeString(), body };
     events = [...events.slice(-(MAX_LOGGED_EVENTS - 1)), entry];
@@ -180,7 +181,7 @@
     const model = $selectedModelStore;
     if (!model || ws) return;
     status = "connecting";
-    statusDetail = "connecting, the model may need to load first...";
+    statusDetail = t("realtimeinterface.connecting_load");
     const url = realtimeUrl(apiUrl("/v1/realtime"), model, window.location);
     const socket = new WebSocket(url);
     ws = socket;
@@ -197,7 +198,7 @@
     };
     socket.onerror = () => {
       if (ws !== socket) return;
-      statusDetail = "websocket error";
+      statusDetail = t("realtimeinterface.websocket_error");
       // WebSocket failures do not expose their HTTP status in the browser.
       void checkSession().catch(() => {});
     };
@@ -207,7 +208,7 @@
       teardown();
       if (!wasConnected || e.code !== 1000) {
         status = "error";
-        statusDetail = e.reason || `connection closed (code ${e.code})`;
+        statusDetail = e.reason || t("realtimeinterface.closed", { code: e.code });
       }
     };
   }
@@ -247,7 +248,7 @@
         if ($systemPromptStore.trim()) session.instructions = $systemPromptStore.trim();
         send({ type: "session.update", session });
         status = "connected";
-        statusDetail = `in ${inputRate / 1000} kHz / out ${outputRate / 1000} kHz`;
+        statusDetail = t("realtimeinterface.rates", { input: inputRate / 1000, output: outputRate / 1000 });
         connectedStore.set(true);
         // Hands-free means talking right away; the Connect click is the
         // user's go-ahead, so don't make them click again for the mic.
@@ -474,8 +475,8 @@
     if (!navigator.mediaDevices?.getUserMedia) {
       addError(
         window.isSecureContext
-          ? "microphone unavailable: this browser does not support getUserMedia"
-          : `microphone unavailable: browsers only allow the microphone on https or localhost, not ${window.location.origin}`
+          ? t("realtimeinterface.no_getusermedia")
+          : t("realtimeinterface.mic_insecure", { origin: window.location.origin })
       );
       return;
     }
@@ -484,7 +485,7 @@
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
       });
     } catch (err) {
-      addError(`microphone unavailable: ${err instanceof Error ? err.message : String(err)}`);
+      addError(t("realtimeinterface.mic_error", { error: err instanceof Error ? err.message : String(err) }));
       return;
     }
     micCtx = new AudioContext();
@@ -498,7 +499,7 @@
     } catch (err) {
       // Release the mic rather than leave it recording with nothing reading it.
       stopMic();
-      addError(`microphone unavailable: ${err instanceof Error ? err.message : String(err)}`);
+      addError(t("realtimeinterface.mic_error", { error: err instanceof Error ? err.message : String(err) }));
       return;
     } finally {
       URL.revokeObjectURL(url);
@@ -738,10 +739,10 @@
   >
     {#if status === "connecting"}
       <LoaderCircle class="animate-spin" />
-      Connecting
+      {t("realtimeinterface.connecting")}
     {:else}
       <Phone />
-      Connect
+      {t("realtimeinterface.connect")}
     {/if}
   </Button>
 {/snippet}
@@ -751,11 +752,11 @@
   <div class="shrink-0 flex flex-wrap gap-2">
     <ModelSelector
       bind:value={$selectedModelStore}
-      placeholder="Select a realtime model..."
+      placeholder={t("realtimeinterface.select_a_realtime_model")}
       disabled={status !== "idle" && status !== "error"}
       match={{ inputModalities: ["audio"], outputModalities: ["audio"] }}
     />
-    <Button variant="outline" size="icon" onclick={() => (showSettings = true)} title="Realtime settings">
+    <Button variant="outline" size="icon" onclick={() => (showSettings = true)} title={t("realtimeinterface.realtime_settings")}>
       <Settings />
     </Button>
   </div>
@@ -766,29 +767,29 @@
   <Dialog.Root bind:open={showSettings}>
     <Dialog.Content class="top-8 translate-y-0 max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto">
       <Dialog.Header>
-        <Dialog.Title>Realtime Settings</Dialog.Title>
+        <Dialog.Title>{t("realtimeinterface.realtime_settings_2")}</Dialog.Title>
       </Dialog.Header>
 
       {#if status === "connecting" || isConnected}
-        <p class="text-sm text-muted-foreground">Disconnect to change the prompt, it applies when a session starts.</p>
+        <p class="text-sm text-muted-foreground">{t("realtimeinterface.disconnect_to_change_the_prompt_it_applies_when_a_session_starts")}</p>
       {/if}
 
       <div class="space-y-4">
         <div>
           <div class="mb-1 flex items-center justify-between">
-            <Label for="realtime-system-prompt">System Prompt</Label>
+            <Label for="realtime-system-prompt">{t("realtimeinterface.system_prompt")}</Label>
             <Button
               variant="link"
               size="sm"
               class="h-auto p-0 text-xs"
               onclick={() => systemPromptStore.set(DEFAULT_SYSTEM_PROMPT)}
               disabled={status === "connecting" || isConnected || $systemPromptStore === DEFAULT_SYSTEM_PROMPT}
-            >Reset to default</Button>
+            >{t("realtimeinterface.reset_to_default")}</Button>
           </div>
           <Textarea
             id="realtime-system-prompt"
             class="resize-y min-h-24 max-h-[50dvh]"
-            placeholder="No system prompt"
+            placeholder={t("realtimeinterface.no_system_prompt")}
             rows={6}
             bind:value={$systemPromptStore}
             disabled={status === "connecting" || isConnected}
@@ -798,8 +799,8 @@
         <div class="space-y-3 border-t pt-4">
           <div class="flex items-center justify-between">
             <div>
-              <h4 class="text-sm font-medium">Hands-free voice detection</h4>
-              <p class="text-muted-foreground text-xs">How the mic decides when you start and stop talking. Changes apply right away.</p>
+              <h4 class="text-sm font-medium">{t("realtimeinterface.hands_free_voice_detection")}</h4>
+              <p class="text-muted-foreground text-xs">{t("realtimeinterface.how_the_mic_decides_when_you_start_and_stop_talking_changes_apply_righ")}</p>
             </div>
             <Button
               variant="link"
@@ -810,11 +811,11 @@
                 $vadPauseStore === VAD_DEFAULTS.pauseMs &&
                 $vadMinSpeechStore === VAD_DEFAULTS.minSpeechMs &&
                 $vadPrerollStore === VAD_DEFAULTS.prerollMs}
-            >Reset to defaults</Button>
+            >{t("realtimeinterface.reset_to_defaults")}</Button>
           </div>
 
           <div>
-            <Label class="mb-1" for="realtime-vad-sensitivity">Sensitivity</Label>
+            <Label class="mb-1" for="realtime-vad-sensitivity">{t("realtimeinterface.sensitivity")}</Label>
             <input
               id="realtime-vad-sensitivity"
               type="range"
@@ -826,13 +827,12 @@
               oninput={(e) => vadThresholdStore.set(+(0.105 - Number((e.currentTarget as HTMLInputElement).value)).toFixed(3))}
             />
             <p class="text-muted-foreground text-xs">
-              How loud the mic must be to count as speech. Raise it if quiet words get cut off, lower it if background
-              noise starts a turn or keeps one from ending.
+              {t("realtimeinterface.how_loud_the_mic_must_be_to_count_as_speech_raise_it_if_quiet_words_ge")}
             </p>
             {#if micOn}
               <!-- Live level against the threshold, on the same scale as the
                    meter by the mic button. -->
-              <div class="relative mt-2 h-2 rounded bg-muted overflow-hidden" title="Microphone level, the line is the threshold">
+              <div class="relative mt-2 h-2 rounded bg-muted overflow-hidden" title={t("realtimeinterface.microphone_level_the_line_is_the_threshold")}>
                 <div class="h-full bg-green-500 transition-[width] duration-75" style="width: {Math.round(micLevel * 100)}%"></div>
                 <div class="absolute inset-y-0 w-0.5 bg-foreground" style="left: {Math.min(100, $vadThresholdStore * 800)}%"></div>
               </div>
@@ -840,38 +840,37 @@
           </div>
 
           <div>
-            <Label class="mb-1" for="realtime-vad-pause">Pause before sending: {($vadPauseStore / 1000).toFixed(1)}s</Label>
+            <Label class="mb-1" for="realtime-vad-pause">{t("realtimeinterface.pause_before_sending")} {($vadPauseStore / 1000).toFixed(1)}s</Label>
             <input id="realtime-vad-pause" type="range" min="300" max="3000" step="100" class="accent-primary w-full" bind:value={$vadPauseStore} />
             <p class="text-muted-foreground text-xs">
-              How long you must be quiet before your turn is sent. Longer lets you pause mid-sentence, shorter gets
-              faster replies.
+              {t("realtimeinterface.how_long_you_must_be_quiet_before_your_turn_is_sent_longer_lets_you_pa")}
             </p>
           </div>
 
           <div>
-            <Label class="mb-1" for="realtime-vad-min">Minimum speech: {$vadMinSpeechStore}ms</Label>
+            <Label class="mb-1" for="realtime-vad-min">{t("realtimeinterface.minimum_speech")} {$vadMinSpeechStore}ms</Label>
             <input id="realtime-vad-min" type="range" min="50" max="1000" step="50" class="accent-primary w-full" bind:value={$vadMinSpeechStore} />
-            <p class="text-muted-foreground text-xs">Sounds shorter than this, like a cough or a click, are ignored.</p>
+            <p class="text-muted-foreground text-xs">{t("realtimeinterface.sounds_shorter_than_this_like_a_cough_or_a_click_are_ignored")}</p>
           </div>
 
           <div>
-            <Label class="mb-1" for="realtime-vad-preroll">Lead-in: {$vadPrerollStore}ms</Label>
+            <Label class="mb-1" for="realtime-vad-preroll">{t("realtimeinterface.lead_in")} {$vadPrerollStore}ms</Label>
             <input id="realtime-vad-preroll" type="range" min="0" max="1000" step="50" class="accent-primary w-full" bind:value={$vadPrerollStore} />
             <p class="text-muted-foreground text-xs">
-              Audio kept from just before speech is detected, so your first word is not clipped.
+              {t("realtimeinterface.audio_kept_from_just_before_speech_is_detected_so_your_first_word_is_n")}
             </p>
           </div>
         </div>
       </div>
 
       <Dialog.Footer>
-        <Button variant="outline" onclick={() => (showSettings = false)}>Done</Button>
+        <Button variant="outline" onclick={() => (showSettings = false)}>{t("realtimeinterface.done")}</Button>
       </Dialog.Footer>
     </Dialog.Content>
   </Dialog.Root>
 
   {#if !$hasListedModels}
-    <EmptyState message="No models configured. Add a model whose server supports /v1/realtime." />
+    <EmptyState message={t("realtimeinterface.no_models")} />
   {:else}
     <!-- Status line -->
     <div class="shrink-0 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
@@ -892,23 +891,23 @@
       {/if}
       {#if capturing}
         <span class="flex items-center gap-1.5 text-red-500 font-medium">
-          ● listening
-          <canvas bind:this={waveEl} class="h-5 w-32" aria-label="Recording waveform"></canvas>
+          {t("realtimeinterface.listening")}
+          <canvas bind:this={waveEl} class="h-5 w-32" aria-label={t("realtimeinterface.recording_waveform")}></canvas>
         </span>
       {:else if responseActive && !assistantSpeaking}
-        <span>thinking…</span>
+        <span>{t("realtimeinterface.thinking")}</span>
       {/if}
       {#if assistantSpeaking}
-        <span class="text-primary font-medium">speaking…</span>
+        <span class="text-primary font-medium">{t("realtimeinterface.speaking")}</span>
       {/if}
       <span class="flex-1"></span>
       {#if status === "connecting" || isConnected}
         <Button variant="destructive" size="sm" onclick={disconnect}>
           <PhoneOff />
-          {status === "connecting" ? "Cancel" : "Disconnect"}
+          {status === "connecting" ? t("realtimeinterface.cancel") : t("realtimeinterface.disconnect")}
         </Button>
       {/if}
-      <Button variant="ghost" size="sm" onclick={clearTranscript} disabled={turns.length === 0 && events.length === 0} title="Clear transcript">
+      <Button variant="ghost" size="sm" onclick={clearTranscript} disabled={turns.length === 0 && events.length === 0} title={t("realtimeinterface.clear_transcript")}>
         <Trash2 />
       </Button>
     </div>
@@ -918,18 +917,18 @@
       {#if turns.length === 0 && !capturing}
         <div class="h-full flex flex-col items-center justify-center gap-4 text-center text-muted-foreground text-sm px-4">
           {#if isConnected && $micModeStore === "ptt"}
-            <p>Hold the mic button (or the space bar) and talk, or type a message below.</p>
+            <p>{t("realtimeinterface.hold_the_mic_button_or_the_space_bar_and_talk_or_type_a_message_below")}</p>
           {:else if isConnected && (micOn || micStarting)}
-            <p>Listening, start talking. A pause ends your turn.</p>
+            <p>{t("realtimeinterface.listening_start_talking_a_pause_ends_your_turn")}</p>
           {:else if isConnected}
             <Button class="h-11 px-6 text-base shadow-sm" onclick={toggleHandsFree}>
               <Mic />
-              Turn on mic
+              {t("realtimeinterface.turn_on_mic")}
             </Button>
           {:else if $selectedModelStore}
             {@render connectButton("lg")}
           {:else}
-            <p>Pick a model whose server supports /v1/realtime.</p>
+            <p>{t("realtimeinterface.pick_a_model_whose_server_supports_v1_realtime")}</p>
           {/if}
         </div>
       {/if}
@@ -948,7 +947,7 @@
               {:else if turn.pending}
                 <p class="opacity-60">…</p>
               {:else if turn.role === "user" && turn.audioUrl}
-                <p class="opacity-80 italic">voice message</p>
+                <p class="opacity-80 italic">{t("realtimeinterface.voice_message")}</p>
               {/if}
               {#if turn.audioUrl}
                 <div class="mt-1 -mb-0.5 flex items-center gap-0.5 opacity-80">
@@ -956,7 +955,7 @@
                     type="button"
                     class="inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs hover:bg-black/10 dark:hover:bg-white/10"
                     onclick={() => toggleReplay(turn)}
-                    title={replayingId === turn.id ? "Stop" : "Replay"}
+                    title={replayingId === turn.id ? t("realtimeinterface.stop") : t("realtimeinterface.replay")}
                   >
                     {#if replayingId === turn.id}<Square class="size-3.5" />{:else}<Play class="size-3.5" />{/if}
                     {turn.audioSeconds?.toFixed(1)}s
@@ -965,14 +964,14 @@
                     type="button"
                     class="inline-flex items-center rounded p-1 hover:bg-black/10 dark:hover:bg-white/10"
                     onclick={() => downloadTurn(turn)}
-                    title="Download audio"
+                    title={t("realtimeinterface.download_audio")}
                   >
                     <Download class="size-3.5" />
                   </button>
                 </div>
               {/if}
               {#if turn.cancelled}
-                <p class="text-xs opacity-60 mt-1">interrupted</p>
+                <p class="text-xs opacity-60 mt-1">{t("realtimeinterface.interrupted")}</p>
               {/if}
             </div>
           </div>
@@ -990,11 +989,11 @@
                     ? 'bg-amber-400'
                     : 'bg-red-500 animate-pulse'}"
                 ></span>
-                listening
+                {t("realtimeinterface.listening_2")}
               </p>
               <!-- Time left before the turn is sent: full while speaking,
                    emptying toward the right through the pause. -->
-              <div class="h-1 rounded-full bg-primary-foreground/20 overflow-hidden" title="Time left before sending">
+              <div class="h-1 rounded-full bg-primary-foreground/20 overflow-hidden" title={t("realtimeinterface.time_left_before_sending")}>
                 <div
                   class="h-full w-full rounded-full origin-right {waitingToSend ? 'bg-amber-400' : 'bg-primary-foreground/80'}"
                   style="transform: scaleX({sendLeft})"
@@ -1019,12 +1018,12 @@
             type="button"
             class="px-2.5 py-1 rounded {$micModeStore === 'ptt' ? 'bg-muted font-medium' : 'text-muted-foreground'}"
             onclick={() => setMicMode("ptt")}
-          >Push to talk</button>
+          >{t("realtimeinterface.push_to_talk")}</button>
           <button
             type="button"
             class="px-2.5 py-1 rounded {$micModeStore === 'vad' ? 'bg-muted font-medium' : 'text-muted-foreground'}"
             onclick={() => setMicMode("vad")}
-          >Hands-free</button>
+          >{t("realtimeinterface.hands_free")}</button>
         </div>
 
         {#if $micModeStore === "ptt"}
@@ -1037,10 +1036,10 @@
             }}
             onpointerup={pttUp}
             onpointercancel={pttUp}
-            title="Hold to talk (or hold the space bar)"
+            title={t("realtimeinterface.hold_to_talk_or_hold_the_space_bar")}
           >
             <Mic />
-            {capturing ? "Release to send" : "Hold to talk"}
+            {capturing ? t("realtimeinterface.release_to_send") : t("realtimeinterface.hold_to_talk")}
           </Button>
         {:else}
           <Button
@@ -1048,12 +1047,12 @@
             disabled={!isConnected}
             onclick={toggleHandsFree}
           >
-            {#if micOn}<MicOff /> Mic off{:else}<Mic /> Mic on{/if}
+            {#if micOn}<MicOff /> {t("realtimeinterface.mic_off")}{:else}<Mic /> {t("realtimeinterface.mic_on")}{/if}
           </Button>
         {/if}
 
         {#if micOn}
-          <div class="h-2 w-24 rounded bg-muted overflow-hidden" title="Microphone level">
+          <div class="h-2 w-24 rounded bg-muted overflow-hidden" title={t("realtimeinterface.microphone_level")}>
             <div class="h-full bg-green-500 transition-[width] duration-75" style="width: {Math.round(micLevel * 100)}%"></div>
           </div>
         {/if}
@@ -1062,18 +1061,18 @@
       <div class="flex gap-2">
         <input
           class="flex-1 min-w-0 h-9 rounded-md border border-border bg-background px-3 text-sm disabled:opacity-60"
-          placeholder={isConnected ? "Or type a message..." : "Connect to start"}
+          placeholder={isConnected ? t("realtimeinterface.or_type_a_message") : t("realtimeinterface.connect_to_start")}
           bind:value={textInput}
           onkeydown={handleTextKeyDown}
           disabled={!isConnected}
         />
-        <Button onclick={sendText} disabled={!isConnected || !textInput.trim()} title="Send">
+        <Button onclick={sendText} disabled={!isConnected || !textInput.trim()} title={t("realtimeinterface.send")}>
           <Send />
         </Button>
       </div>
 
       <details class="text-xs">
-        <summary class="cursor-pointer text-muted-foreground select-none">Events ({events.length})</summary>
+        <summary class="cursor-pointer text-muted-foreground select-none">{t("realtimeinterface.events")}{events.length})</summary>
         <div class="mt-1 max-h-48 overflow-y-auto rounded border border-border bg-background p-2 font-mono space-y-0.5">
           {#each events as ev, i (i)}
             <div class="truncate" title={ev.body}>

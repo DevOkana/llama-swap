@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { Plus, HardDrive, Trash2 } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
@@ -20,15 +21,15 @@
 
 <section class="space-y-3">
   <div class="flex items-center justify-between gap-2">
-    <h5 class="font-medium">Disks</h5>
+    <h5 class="font-medium">{t("settingsdisks.disks")}</h5>
     <Button size="sm" variant="outline" aria-expanded={picking} onclick={() => (picking = !picking)}>
-      {#if picking}Cancel{:else}<Plus />Add disk{/if}
+      {#if picking}{t("settingsdisks.cancel")}{:else}<Plus />{t("settingsdisks.add_disk")}{/if}
     </Button>
   </div>
   {#if picking}
     <div class="space-y-2 rounded-lg border p-3">
       <p class="text-xs text-muted-foreground">
-        Pick a disk of this machine. ID, label and directory are filled in and can be edited.
+        {t("settingsdisks.pick_a_disk_of_this_machine_id_label_and_directory_are_filled_in_and_c")}
       </p>
       <div class="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))]">
         {#each mounts as mount}
@@ -40,15 +41,15 @@
           >
             <span class="flex items-center gap-2 font-medium wrap-anywhere">
               <HardDrive class="size-4 shrink-0" />{mount.path}{mount.kind ? " · " + mount.kind.toUpperCase() : ""}{mount.readOnly
-                ? " (read-only)"
+                ? t("settingsdisks.read_only")
                 : ""}
             </span>
             <span class="block text-xs text-muted-foreground wrap-anywhere">{mount.device} · {mount.fstype}</span>
             <StorageMeter freeBytes={mount.freeBytes} totalBytes={mount.totalBytes} />
           </button>
-        {:else}<p class="text-xs">No local mounts reported.</p>{/each}
+        {:else}<p class="text-xs">{t("settingsdisks.no_local_mounts_reported")}</p>{/each}
       </div>
-      <Button variant="ghost" size="sm" onclick={() => add({ id: "", label: "", path: "" })}>Enter path manually</Button>
+      <Button variant="ghost" size="sm" onclick={() => add({ id: "", label: "", path: "" })}>{t("settingsdisks.enter_path_manually")}</Button>
     </div>
   {/if}
   {#if dirs.length}
@@ -57,11 +58,11 @@
         <thead class="text-muted-foreground">
           <tr>
             <th class="py-1 font-normal">ID</th>
-            <th class="hidden px-2 font-normal sm:table-cell">Label</th>
-            <th class="px-2 font-normal">Directory</th>
-            <th class="px-2 font-normal">Type</th>
-            <th class="hidden px-2 font-normal sm:table-cell">Free</th>
-            <th><span class="sr-only">Remove</span></th>
+            <th class="hidden px-2 font-normal sm:table-cell">{t("settingsdisks.label")}</th>
+            <th class="px-2 font-normal">{t("settingsdisks.directory")}</th>
+            <th class="px-2 font-normal">{t("settingsdisks.type")}</th>
+            <th class="hidden px-2 font-normal sm:table-cell">{t("settingsdisks.free")}</th>
+            <th><span class="sr-only">{t("settingsdisks.remove")}</span></th>
           </tr>
         </thead>
         <tbody class="divide-y">
@@ -69,18 +70,18 @@
             {@const mount = mountOf(dir.path)}
             <tr>
               <td class="w-16 py-1 align-top sm:w-24 sm:align-middle"
-                ><Input class="h-7 text-xs" required maxlength={32} placeholder="hdd" aria-label="Disk ID" bind:value={dir.id} />
-                <Input class="mt-1 h-7 text-xs sm:hidden" placeholder="HDD" aria-label="Disk label" bind:value={dir.label} /></td
+                ><Input class="h-7 text-xs" required maxlength={32} placeholder={t("settingsdisks.hdd")} aria-label={t("settingsdisks.disk_id")} bind:value={dir.id} />
+                <Input class="mt-1 h-7 text-xs sm:hidden" placeholder={t("settingsdisks.hdd_2")} aria-label={t("settingsdisks.disk_label")} bind:value={dir.label} /></td
               >
               <td class="hidden w-28 px-2 sm:table-cell"
-                ><Input class="h-7 text-xs" placeholder="HDD" aria-label="Disk label" bind:value={dir.label} /></td
+                ><Input class="h-7 text-xs" placeholder={t("settingsdisks.hdd_2")} aria-label={t("settingsdisks.disk_label")} bind:value={dir.label} /></td
               >
               <td class="px-2"
                 ><Input
                   class="h-7 font-mono text-xs"
                   required
-                  placeholder="/models/gguf"
-                  aria-label="Directory path"
+                  placeholder={t("settingsdisks.models_gguf")}
+                  aria-label={t("settingsdisks.directory_path")}
                   bind:value={dir.path}
                 />
                 <span class="mt-1 block sm:hidden">
@@ -92,14 +93,14 @@
                     class="text-muted-foreground">—</span
                   >{/if}
               </td>
-              <td class="px-2"><select aria-label={`Directory type ${dir.id || i + 1}`} class="h-7 rounded border bg-background px-1 text-xs" bind:value={dir.kind}><option value="gguf">GGUF downloads</option><option value="assets">Model assets</option></select></td>
+              <td class="px-2"><select aria-label={t("settingsdisks.directory_type_of", { id: dir.id || i + 1 })} class="h-7 rounded border bg-background px-1 text-xs" bind:value={dir.kind}><option value="gguf">{t("settingsdisks.gguf_downloads")}</option><option value="assets">{t("settingsdisks.model_assets")}</option></select></td>
               <td class="w-8 text-right">
                 <Button
                   size="icon-sm"
                   variant="ghost"
                   class="text-destructive"
-                  aria-label={"Remove disk " + (dir.id || i + 1)}
-                  title="Remove"
+                  aria-label={t("settingsdisks.remove_disk", { disk: dir.id || i + 1 })}
+                  title={t("settingsdisks.remove")}
                   onclick={() => dirs.splice(i, 1)}><Trash2 /></Button
                 >
               </td>
@@ -108,5 +109,5 @@
         </tbody>
       </table>
     </div>
-  {:else}<p class="text-xs text-muted-foreground">Add a directory to enable downloads.</p>{/if}
+  {:else}<p class="text-xs text-muted-foreground">{t("settingsdisks.add_a_directory_to_enable_downloads")}</p>{/if}
 </section>

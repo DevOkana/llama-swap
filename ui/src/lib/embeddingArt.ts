@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import { blendSpecies, type Species } from "./embeddingSpecies";
 
 /**
@@ -44,7 +45,7 @@ function dot(a: number[], b: number[]): number {
  */
 export function themeProjection(vector: number[], themes: number[][]) {
   if (themes.some((theme) => theme.length !== vector.length)) {
-    throw new Error("The themes were embedded with a different number of dimensions");
+    throw new Error(t("embeddingart.the_themes_were_embedded_with_a_different_number_of_dimensions"));
   }
   const units = themes.map(normalize);
   const average = vector.map((_, i) => units.reduce((sum, unit) => sum + unit[i], 0) / units.length);

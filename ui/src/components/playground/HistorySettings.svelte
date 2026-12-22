@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
@@ -41,26 +42,25 @@
 
 <div class="space-y-4">
   <div>
-    <Label class="mb-1" for="history-limit">Conversations to keep</Label>
+    <Label class="mb-1" for="history-limit">{t("historysettings.conversations_to_keep")}</Label>
     <Input id="history-limit" type="number" min="0" max="100" step="1" value={$limit} oninput={onInput} />
     <p class="text-muted-foreground mt-1 text-xs">
-      1 keeps the last conversation. 0 saves nothing, so every visit starts a new chat. Images count toward
-      browser storage.
+      {t("historysettings.label_1_keeps_the_last_conversation_0_saves_nothing_so_every_visit_starts_a_")}
     </p>
   </div>
 
   {#if !$available}
-    <p class="text-destructive text-xs">This browser does not allow storing history, so nothing is saved.</p>
+    <p class="text-destructive text-xs">{t("historysettings.this_browser_does_not_allow_storing_history_so_nothing_is_saved")}</p>
   {:else if $saveError}
-    <p class="text-destructive text-xs">The last conversation did not fit in browser storage and was not saved.</p>
+    <p class="text-destructive text-xs">{t("historysettings.the_last_conversation_did_not_fit_in_browser_storage_and_was_not_saved")}</p>
   {/if}
 
   <div class="flex items-center gap-2">
     {#if confirming}
-      <Button variant="destructive" onclick={clear}>Erase all history</Button>
-      <Button variant="outline" onclick={() => (confirming = false)}>Cancel</Button>
+      <Button variant="destructive" onclick={clear}>{t("historysettings.erase_all_history")}</Button>
+      <Button variant="outline" onclick={() => (confirming = false)}>{t("historysettings.cancel")}</Button>
     {:else}
-      <Button variant="outline" {disabled} onclick={() => (confirming = true)}>Clear history</Button>
+      <Button variant="outline" {disabled} onclick={() => (confirming = true)}>{t("historysettings.clear_history")}</Button>
     {/if}
   </div>
 </div>

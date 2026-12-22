@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { onMount, type Snippet } from "svelte";
   import { KeyRound, Loader2 } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -37,7 +38,7 @@
     const form = event.currentTarget as HTMLFormElement;
     const key = String(new FormData(form).get("password") ?? "").trim();
     if (!key) {
-      error = "Enter an API key.";
+      error = t("sessiongate.enter_an_api_key");
       return;
     }
     error = "";
@@ -48,16 +49,16 @@
         opened = true;
         acceptSession();
       } else if (isAuthRejection(response)) {
-        error = "Access denied. Check your API key and try again.";
+        error = t("sessiongate.access_denied_check_your_api_key_and_try_again");
       } else if (response.status === 429) {
-        error = "Too many sign-in attempts. Wait a moment and try again.";
+        error = t("sessiongate.too_many_sign_in_attempts_wait_a_moment_and_try_again");
       } else if (response.status === 400) {
-        error = "This API key is too long for a browser session.";
+        error = t("sessiongate.this_api_key_is_too_long_for_a_browser_session");
       } else {
-        error = "Could not sign in. Try again.";
+        error = t("sessiongate.could_not_sign_in_try_again");
       }
     } catch {
-      error = "Could not reach llama-swap. Try again.";
+      error = t("sessiongate.could_not_reach_llama_swap_try_again");
     } finally {
       submitting = false;
     }
@@ -100,16 +101,16 @@
         <KeyRound class="size-5" aria-hidden="true" />
       </div>
       {#if unavailable}
-        <h1 id="sign-in-title" class="text-xl font-semibold tracking-tight">Could not connect</h1>
-        <p class="text-muted-foreground mt-2 text-sm">Check that llama-swap is running and try again.</p>
-        <Button class="mt-6 w-full" onclick={check}>Retry</Button>
+        <h1 id="sign-in-title" class="text-xl font-semibold tracking-tight">{t("sessiongate.could_not_connect")}</h1>
+        <p class="text-muted-foreground mt-2 text-sm">{t("sessiongate.check_that_llama_swap_is_running_and_try_again")}</p>
+        <Button class="mt-6 w-full" onclick={check}>{t("sessiongate.retry")}</Button>
       {:else}
-        <h1 id="sign-in-title" class="text-xl font-semibold tracking-tight">Sign in to {$appTitle}</h1>
-        <p class="text-muted-foreground mt-2 text-sm">Use an API key from your llama-swap configuration.</p>
+        <h1 id="sign-in-title" class="text-xl font-semibold tracking-tight">{t("sessiongate.sign_in_to", { title: $appTitle })}</h1>
+        <p class="text-muted-foreground mt-2 text-sm">{t("sessiongate.use_an_api_key_from_your_llama_swap_configuration")}</p>
         <form method="post" class="mt-6 grid gap-4" onsubmit={submit}>
           <input type="text" name="username" autocomplete="username" value="llama-swap" hidden />
           <div class="grid gap-2">
-            <label for="api-key" class="text-sm font-medium">API key</label>
+            <label for="api-key" class="text-sm font-medium">{t("sessiongate.api_key")}</label>
             <Input
               id="api-key"
               name="password"
@@ -128,7 +129,7 @@
           </div>
           <Button type="submit" disabled={submitting} class="bg-foreground text-background hover:bg-foreground/85 h-10 w-full">
             {#if submitting}<Loader2 class="size-4 animate-spin" />{/if}
-            {submitting ? "Signing in…" : "Sign in"}
+            {submitting ? t("sessiongate.signing_in") : t("sessiongate.sign_in")}
           </Button>
         </form>
       {/if}
@@ -143,7 +144,7 @@
 {/if}
 
 {#if checking}
-  <main class="bg-background grid min-h-dvh place-items-center" aria-label="Checking access">
+  <main class="bg-background grid min-h-dvh place-items-center" aria-label={t("sessiongate.checking_access")}>
     <Loader2 class="text-muted-foreground size-6 animate-spin" />
   </main>
 {:else if opened && $loginRequired}

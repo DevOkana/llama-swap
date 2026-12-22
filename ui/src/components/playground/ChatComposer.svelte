@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import type { Snippet } from "svelte";
   import { ArrowUp, Maximize2, Square } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -91,7 +92,7 @@
       size="icon-lg"
       class="text-muted-foreground hidden shrink-0 rounded-full sm:inline-flex"
       onclick={() => (isExpanded = true)}
-      title="Expand to edit"
+      title={t("chatcomposer.expand_to_edit")}
       {disabled}
     >
       <Maximize2 />
@@ -102,8 +103,8 @@
         size="icon-lg"
         class="shrink-0 rounded-full"
         onclick={onstop}
-        title="Stop generating"
-        aria-label="Stop generating"
+        title={t("chatcomposer.stop_generating")}
+        aria-label={t("chatcomposer.stop_generating")}
       >
         <Square class="size-3.5 fill-current" />
       </Button>
@@ -113,8 +114,8 @@
         class="shrink-0 rounded-full"
         onclick={onsend}
         disabled={disabled || !canSend}
-        title="Send message"
-        aria-label="Send message"
+        title={t("chatcomposer.send_message")}
+        aria-label={t("chatcomposer.send_message")}
       >
         <ArrowUp class="size-5" />
       </Button>

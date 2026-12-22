@@ -1,3 +1,5 @@
+import { t } from "$lib/i18n/index.svelte.js";
+import type { MessageKey } from "$lib/i18n/messages";
 import { writable } from "svelte/store";
 import { loadModel, unloadSingleModel } from "./api";
 import type { ManualPlacementStatus, Model } from "../lib/types";
@@ -103,6 +105,20 @@ export function queuedModelStatus(
   const waitingFor = loadingInstance?.model ?? startingModel?.id;
   return {
     waitingFor,
-    label: waitingFor ? `queued (waiting for ${waitingFor} to load)` : "queued",
+    label: waitingFor ? t("modelload.queued_waiting", { model: waitingFor }) : t("modelload.state_queued"),
   };
+}
+
+const modelStateKeys: Record<string, MessageKey> = {
+  ready: "modelload.state_ready",
+  starting: "modelload.state_starting",
+  stopping: "modelload.state_stopping",
+  stopped: "modelload.state_stopped",
+  unknown: "modelload.state_unknown",
+  queued: "modelload.state_queued",
+};
+
+export function modelStateLabel(state: string): string {
+  const key = modelStateKeys[state];
+  return key ? t(key) : state;
 }

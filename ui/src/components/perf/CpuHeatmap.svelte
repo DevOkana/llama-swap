@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { hoverTime } from "./hover";
   import { isDarkMode } from "../../stores/theme";
   import { gapOf, type Points } from "../../lib/perfData";
@@ -108,7 +109,7 @@
   bind:clientWidth={width}
   style:height="{height}px"
   role="img"
-  aria-label="CPU utilization per core over time"
+  aria-label={t("cpuheatmap.cpu_utilization_per_core_over_time")}
   onpointermove={onMove}
   onpointerleave={() => {
     hoverTime.set(null);

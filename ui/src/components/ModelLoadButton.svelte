@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import type { Model } from "../lib/types";
   import { pendingLoads, onToggleLoad } from "../stores/modelLoad";
   import { inferencePaused } from "../stores/api";
@@ -22,8 +23,8 @@
 <button
   type="button"
   class="text-muted-foreground hover:bg-accent hover:text-accent-foreground flex {btnSize} shrink-0 items-center justify-center disabled:opacity-50"
-  title={pausedLoad ? "Inference is paused" : model.state === "ready" ? "Unload" : $pendingLoads[model.id] ? "Cancel" : "Load"}
-  aria-label={model.state === "ready" ? "Unload model" : "Load model"}
+  title={pausedLoad ? t("modelloadbutton.inference_is_paused") : model.state === "ready" ? t("modelloadbutton.unload") : $pendingLoads[model.id] ? t("modelloadbutton.cancel") : t("modelloadbutton.load")}
+  aria-label={model.state === "ready" ? t("modelloadbutton.unload_model") : t("modelloadbutton.load_model")}
   disabled={busy || pausedLoad}
   onclick={() => onToggleLoad(model)}
 >

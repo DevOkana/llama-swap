@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { bytes } from "$lib/manager";
   let { freeBytes, totalBytes, margin, showUsed = false }: {
     freeBytes: number;
@@ -9,10 +10,10 @@
 </script>
 
 {#if totalBytes <= 0}
-  <span class="text-xs text-muted-foreground">Capacity unavailable</span>
+  <span class="text-xs text-muted-foreground">{t("storagemeter.capacity_unavailable")}</span>
 {:else}
 <span class="text-xs tabular-nums">
-  {bytes(showUsed ? totalBytes - freeBytes : freeBytes)} {showUsed ? "used" : "free"} of {bytes(totalBytes)}{margin === undefined ? "" : " · " + margin + "% reserved"}
+  {t(showUsed ? "storagemeter.used" : "storagemeter.free", { amount: bytes(showUsed ? totalBytes - freeBytes : freeBytes), total: bytes(totalBytes) })}{margin === undefined ? "" : t("storagemeter.reserved", { margin })}
 </span>
 
   <span class="mt-2 block h-1.5 overflow-hidden rounded-full bg-muted">

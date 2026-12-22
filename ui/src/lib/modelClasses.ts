@@ -1,3 +1,4 @@
+import type { MessageKey } from "$lib/i18n/messages";
 import type { Model } from "./types";
 
 /**
@@ -25,14 +26,14 @@ export const MODEL_CLASS_ORDER: readonly ModelClass[] = [
   "decisions",
 ];
 
-export const modelClassLabels: Record<ModelClass, string> = {
-  chat: "Chat",
-  image: "Image",
-  video: "Video",
-  audio: "Audio",
-  embed: "Embeddings",
-  rerank: "Rerank",
-  decisions: "Decisions",
+export const modelClassLabels: Record<ModelClass, MessageKey> = {
+  chat: "modelclasses.chat",
+  image: "modelclasses.image",
+  video: "modelclasses.video",
+  audio: "modelclasses.audio",
+  embed: "modelclasses.embeddings",
+  rerank: "modelclasses.rerank",
+  decisions: "modelclasses.decisions",
 };
 
 type Classifiable = Pick<Model, "capabilities" | "modalities">;

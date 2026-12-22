@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { stateLabel } from "$lib/i18n/states.js";
+  import { t } from "$lib/i18n/index.svelte.js";
   import { HardDrive, LoaderCircle, Search, Trash2 } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
@@ -26,34 +28,34 @@
   let selectedRows = $derived([...leftoverRows, ...unusedRows].filter((row) => row.items.some((item) => selected.includes(item.identity))).length);
   let selectedUnusedRows = $derived(unusedRows.filter((row) => row.items.some((item) => selected.includes(item.identity))));
 
-  const kindLabels: Record<string, string> = {
-    duplicate: "Duplicate model file",
-    partial_download: "Partial download",
-    incomplete_model: "Incomplete model",
-    config_backup: "Old configuration backup",
-    manager_temp: "Old manager temporary",
-    unused_model: "Unused model",
-  };
-  const skipReasons: Record<string, string> = {
-    active_task: "A task still uses this file.",
-    changed: "The file changed after the list was loaded.",
-    file_open: "A process still has this file open.",
-    in_use: "A current model configuration uses this file.",
-    outside_storage_root: "The file is outside an allowed storage folder.",
-    remove_failed: "The file could not be removed.",
-    storage_root_changed: "The storage folder changed.",
-    storage_root_unavailable: "The storage folder could not be opened.",
-    usage_unverified: "Model usage could not be checked safely.",
-    duplicate_primary_preserved: "Kept as the remaining copy of a selected duplicate pair.",
-    cancelled: "The task was cancelled before this file was removed.",
-  };
+  const kindLabels: Record<string, string> = $derived({
+    duplicate: t("storagepanel.duplicate_model_file"),
+    partial_download: t("storagepanel.partial_download"),
+    incomplete_model: t("storagepanel.incomplete_model"),
+    config_backup: t("storagepanel.old_configuration_backup"),
+    manager_temp: t("storagepanel.old_manager_temporary"),
+    unused_model: t("storagepanel.unused_model_alt"),
+  });
+  const skipReasons: Record<string, string> = $derived({
+    active_task: t("storagepanel.a_task_still_uses_this_file"),
+    changed: t("storagepanel.the_file_changed_after_the_list_was_loaded"),
+    file_open: t("storagepanel.a_process_still_has_this_file_open"),
+    in_use: t("storagepanel.a_current_model_configuration_uses_this_file"),
+    outside_storage_root: t("storagepanel.the_file_is_outside_an_allowed_storage_folder"),
+    remove_failed: t("storagepanel.the_file_could_not_be_removed"),
+    storage_root_changed: t("storagepanel.the_storage_folder_changed"),
+    storage_root_unavailable: t("storagepanel.the_storage_folder_could_not_be_opened"),
+    usage_unverified: t("storagepanel.model_usage_could_not_be_checked_safely"),
+    duplicate_primary_preserved: t("storagepanel.kept_as_the_remaining_copy_of_a_selected_duplicate_pair"),
+    cancelled: t("storagepanel.the_task_was_cancelled_before_this_file_was_removed"),
+  });
 
   function rowName(row: Row) {
     if (row.items.length > 1 && row.items[0].group) {
       const path = row.items[0].path;
       return path.slice(path.lastIndexOf("/") + 1).replace(/-\d{5}-of-\d{5}(?=\.gguf$)/i, "");
     }
-    return row.items[0]?.path.split(/[\\/]/).pop() ?? "Storage item";
+    return row.items[0]?.path.split(/[\\/]/).pop() ?? t("storagepanel.storage_item");
   }
 
   function rowChecked(row: Row) {
@@ -86,37 +88,37 @@
 <section class="min-w-0 space-y-4 rounded-lg border p-4 text-sm" aria-labelledby="storage-title">
   <header class="flex flex-wrap items-center justify-between gap-3">
     <div>
-      <h4 id="storage-title" class="font-semibold">Storage</h4>
-      <p class="text-xs text-muted-foreground">Disk usage and files that may be safe to remove.</p>
+      <h4 id="storage-title" class="font-semibold">{t("storagepanel.storage")}</h4>
+      <p class="text-xs text-muted-foreground">{t("storagepanel.disk_usage_and_files_that_may_be_safe_to_remove")}</p>
     </div>
     {#if m.response}
       <div class="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" disabled={m.storageLoading} onclick={() => m.loadStorage()}>
           {#if m.storageLoading}<LoaderCircle class="size-4 animate-spin" />{:else}<Search class="size-4" />{/if}
-          Find leftovers
+          {t("storagepanel.find_leftovers")}
         </Button>
         <Button size="sm" variant="outline" disabled={m.storageLoading} onclick={() => m.findStorageDuplicates()}>
-          Find duplicates
+          {t("storagepanel.find_duplicates")}
         </Button>
       </div>
     {/if}
   </header>
 
   {#if !m.response}
-    <p class="text-muted-foreground">Sign in to Model Manager to inspect storage.</p>
+    <p class="text-muted-foreground">{t("storagepanel.sign_in_to_model_manager_to_inspect_storage")}</p>
   {:else}
-    <p class="text-xs text-muted-foreground">Find duplicates reads model files to compare their contents.</p>
+    <p class="text-xs text-muted-foreground">{t("storagepanel.find_duplicates_reads_model_files_to_compare_their_contents")}</p>
     {#if m.storageError}<p role="alert" class="text-destructive">{m.storageError}</p>{/if}
 
     <div class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))]">
       {#each m.storageDevices as device (device.identity)}
         {@const total = Math.max(1, device.totalBytes)}
         <article class="min-w-0 space-y-2 rounded-md border p-3">
-          <div class="flex items-center gap-2 font-medium" title={device.identity}><HardDrive class="size-4 shrink-0" />{device.paths[0] ?? "Local storage"}</div>
+          <div class="flex items-center gap-2 font-medium" title={device.identity}><HardDrive class="size-4 shrink-0" />{device.paths[0] ?? t("storagepanel.local_storage")}</div>
           {#if device.error}
             <p class="text-destructive">{device.error}</p>
           {:else}
-            <div class="flex h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={`Disk usage for ${device.paths[0] ?? device.identity}`}>
+            <div class="flex h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={t("storagepanel.disk_usage_for", { disk: device.paths[0] ?? device.identity })}>
               <span class="bg-primary" style={`width:${device.inUseBytes / total * 100}%`}></span>
               <span class="bg-sky-500" style={`width:${device.unconfiguredBytes / total * 100}%`}></span>
               <span class="bg-amber-500" style={`width:${device.leftoverBytes / total * 100}%`}></span>
@@ -124,38 +126,38 @@
               <span class="bg-emerald-500" style={`width:${device.freeBytes / total * 100}%`}></span>
             </div>
             <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-              <span>In use: {bytes(device.inUseBytes)}</span><span>Free: {bytes(device.freeBytes)}</span>
-              <span>Unused models: {bytes(device.unconfiguredBytes)}</span><span>Leftovers: {bytes(device.leftoverBytes)}</span>
-              <span>Other: {bytes(device.otherBytes)}</span><span>Total: {bytes(device.totalBytes)}</span>
+              <span>{t("storagepanel.in_use")} {bytes(device.inUseBytes)}</span><span>{t("storagepanel.free")} {bytes(device.freeBytes)}</span>
+              <span>{t("storagepanel.unused_models")} {bytes(device.unconfiguredBytes)}</span><span>{t("storagepanel.leftovers")} {bytes(device.leftoverBytes)}</span>
+              <span>{t("storagepanel.other")} {bytes(device.otherBytes)}</span><span>{t("storagepanel.total")} {bytes(device.totalBytes)}</span>
             </div>
             {#each device.paths.slice(1) as path}<p class="break-all text-xs text-muted-foreground">{path}</p>{/each}
           {/if}
         </article>
       {:else}
-        <p class="text-muted-foreground">No local storage disks were detected.</p>
+        <p class="text-muted-foreground">{t("storagepanel.no_local_storage_disks_were_detected")}</p>
       {/each}
     </div>
 
     {#if m.storageTask}
       <div class="space-y-2 rounded-md border p-3" aria-live="polite">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <strong>{m.storageTaskAction === "scan" ? "Duplicate scan" : "Storage deletion"}: {m.storageTask.state}</strong>
+          <strong>{m.storageTaskAction === "scan" ? t("storagepanel.duplicate_scan") : t("storagepanel.storage_deletion")}: {stateLabel(m.storageTask.state)}</strong>
           {#if m.storageTask.state === "queued" || m.storageTask.state === "running"}
-            <Button size="sm" variant="outline" disabled={m.storageLoading} onclick={() => m.cancelStorageTask()}>Cancel task</Button>
+            <Button size="sm" variant="outline" disabled={m.storageLoading} onclick={() => m.cancelStorageTask()}>{t("storagepanel.cancel_task")}</Button>
           {/if}
         </div>
         {#if m.storageTask.bytesTotal > 0}
-          <progress class="w-full accent-primary" aria-label="Storage task progress" value={m.storageTask.bytesDone} max={m.storageTask.bytesTotal}></progress>
+          <progress class="w-full accent-primary" aria-label={t("storagepanel.storage_task_progress")} value={m.storageTask.bytesDone} max={m.storageTask.bytesTotal}></progress>
         {/if}
         {#if m.storageTask.error}<p role="alert" class="text-destructive">{m.storageTask.error}</p>{/if}
         {#if m.storageTaskAction === "scan" && m.storageTask.state === "done" && m.storageTask.result?.duplicates?.length === 0}
-          <p>No exact duplicates found.</p>
+          <p>{t("storagepanel.no_exact_duplicates_found")}</p>
         {/if}
         {#if m.storageTaskAction === "delete" && m.storageTask.result?.entries}
           {@const removed = m.storageTask.result.entries.filter((entry) => entry.status === "deleted").length}
-          <p>{removed} file{removed === 1 ? "" : "s"} removed.</p>
+          <p>{t(removed === 1 ? "storagepanel.file_removed" : "storagepanel.files_removed", { count: removed })}</p>
           {#each m.storageTask.result.entries.filter((entry) => entry.status === "skipped") as entry (entry.identity)}
-            <p class="break-all text-amber-700 dark:text-amber-400"><code>{entry.path}</code> — {skipReasons[entry.code ?? ""] ?? "The file was kept because it could not be verified."}</p>
+            <p class="break-all text-amber-700 dark:text-amber-400"><code>{entry.path}</code> — {skipReasons[entry.code ?? ""] ?? t("storagepanel.the_file_was_kept_because_it_could_not_be_verified")}</p>
           {/each}
         {/if}
       </div>
@@ -163,31 +165,31 @@
 
     {#if m.storageItems.length}
       <div class="flex flex-wrap items-center gap-2 border-b pb-3">
-        <Button size="sm" variant="outline" disabled={!leftoverRows.length || m.storageLoading} onclick={selectAllLeftovers}>Select all leftovers</Button>
-        <Button size="sm" variant="ghost" disabled={!selected.length || m.storageLoading} onclick={() => (selected = [])}>Clear selection</Button>
-        <span class="ml-auto text-xs text-muted-foreground">{selectedRows} selected · {selectedItems.length} files · {bytes(selectedBytes)}</span>
-        <Button size="sm" variant="destructive" disabled={!selected.length || m.storageLoading} onclick={() => (confirmOpen = true)}><Trash2 class="size-4" />Delete selected</Button>
+        <Button size="sm" variant="outline" disabled={!leftoverRows.length || m.storageLoading} onclick={selectAllLeftovers}>{t("storagepanel.select_all_leftovers")}</Button>
+        <Button size="sm" variant="ghost" disabled={!selected.length || m.storageLoading} onclick={() => (selected = [])}>{t("storagepanel.clear_selection")}</Button>
+        <span class="ml-auto text-xs text-muted-foreground">{t("storagepanel.selection_count", { rows: selectedRows, files: selectedItems.length, size: bytes(selectedBytes) })}</span>
+        <Button size="sm" variant="destructive" disabled={!selected.length || m.storageLoading} onclick={() => (confirmOpen = true)}><Trash2 class="size-4" />{t("storagepanel.delete_selected")}</Button>
       </div>
 
       {#if leftoverRows.length}
         <section class="space-y-2" aria-labelledby="leftovers-heading">
-          <h5 id="leftovers-heading" class="font-medium">Leftovers</h5>
+          <h5 id="leftovers-heading" class="font-medium">{t("storagepanel.leftovers_2")}</h5>
           {#each leftoverKinds as kind (kind)}
             <section class="space-y-2" aria-label={kindLabels[kind] ?? kind}>
               <h6 class="pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{kindLabels[kind] ?? kind}</h6>
               {#each leftoverRows.filter((row) => row.items[0].kind === kind) as row (row.key)}
                 <article class="min-w-0 space-y-2 rounded-md border p-3">
                   <div class="flex min-w-0 items-start gap-3">
-                    <input type="checkbox" aria-label={`Select ${rowName(row)}`} checked={rowChecked(row)} onchange={(event) => toggleRow(row, event.currentTarget.checked)} />
+                    <input type="checkbox" aria-label={t("storagepanel.select_row", { name: rowName(row) })} checked={rowChecked(row)} onchange={(event) => toggleRow(row, event.currentTarget.checked)} />
                     <div class="min-w-0 flex-1">
                       <p class="font-medium">{rowName(row)}</p>
-                      {#if row.items.length > 1}<p class="text-xs text-muted-foreground">{row.items.length} files · {bytes(row.items.reduce((sum, item) => sum + item.size, 0))}</p>{/if}
+                      {#if row.items.length > 1}<p class="text-xs text-muted-foreground">{t("storagepanel.row_files", { count: row.items.length, size: bytes(row.items.reduce((sum, item) => sum + item.size, 0)) })}</p>{/if}
                       {#each row.items as item (item.identity)}
                         <p class="mt-1 break-all text-xs"><code>{item.path}</code><span class="ml-2 text-muted-foreground">{bytes(item.size)}</span></p>
-                        {#if item.duplicateOf}<p class="break-all text-xs text-muted-foreground">Duplicate of <code>{item.duplicateOf}</code></p>{/if}
-                        {#if item.role === "vision_file"}<p class="text-xs text-muted-foreground">Vision file</p>{/if}
-                        {#if item.role === "draft_model"}<p class="text-xs text-muted-foreground">Draft model</p>{/if}
-                        {#if item.folderModelInUse}<p class="text-xs text-muted-foreground">Another model in this folder is in use.</p>{/if}
+                        {#if item.duplicateOf}<p class="break-all text-xs text-muted-foreground">{t("storagepanel.duplicate_of")} <code>{item.duplicateOf}</code></p>{/if}
+                        {#if item.role === "vision_file"}<p class="text-xs text-muted-foreground">{t("storagepanel.vision_file")}</p>{/if}
+                        {#if item.role === "draft_model"}<p class="text-xs text-muted-foreground">{t("storagepanel.draft_model")}</p>{/if}
+                        {#if item.folderModelInUse}<p class="text-xs text-muted-foreground">{t("storagepanel.another_model_in_this_folder_is_in_use")}</p>{/if}
                       {/each}
                     </div>
                   </div>
@@ -199,29 +201,29 @@
       {/if}
 
       <section class="space-y-2" aria-labelledby="unused-heading">
-        <h5 id="unused-heading" class="font-medium">Unused models</h5>
+        <h5 id="unused-heading" class="font-medium">{t("storagepanel.unused_models_2")}</h5>
         {#if unusedRows.length}
-          <p class="text-xs text-muted-foreground">These models are not selected by default. Select them individually or by model group.</p>
+          <p class="text-xs text-muted-foreground">{t("storagepanel.these_models_are_not_selected_by_default_select_them_individually_or_b")}</p>
           {#each unusedRows as row (row.key)}
             {@const first = row.items[0]}
             <article class="min-w-0 rounded-md border p-3">
               <div class="flex min-w-0 items-start gap-3">
-                <input type="checkbox" aria-label={`Select unused model ${rowName(row)}`} checked={rowChecked(row)} onchange={(event) => toggleRow(row, event.currentTarget.checked)} />
+                <input type="checkbox" aria-label={t("storagepanel.select_unused_model", { name: rowName(row) })} checked={rowChecked(row)} onchange={(event) => toggleRow(row, event.currentTarget.checked)} />
                 <div class="min-w-0 flex-1">
-                  <p class="font-medium">{first.role === "vision_file" ? "Vision file" : first.role === "draft_model" ? "Draft model" : "Unused model"} · {rowName(row)}</p>
+                  <p class="font-medium">{first.role === "vision_file" ? t("storagepanel.vision_file") : first.role === "draft_model" ? t("storagepanel.draft_model") : t("storagepanel.unused_model_alt")} · {rowName(row)}</p>
                   {#each row.items as item (item.identity)}
                     <p class="mt-1 break-all text-xs"><code>{item.path}</code><span class="ml-2 text-muted-foreground">{bytes(item.size)}</span></p>
-                    {#if item.folderModelInUse}<p class="text-xs text-muted-foreground">Another model in this folder is in use.</p>{/if}
-                    {#if item.duplicateOf}<p class="break-all text-xs text-muted-foreground">Duplicate of <code>{item.duplicateOf}</code></p>{/if}
+                    {#if item.folderModelInUse}<p class="text-xs text-muted-foreground">{t("storagepanel.another_model_in_this_folder_is_in_use")}</p>{/if}
+                    {#if item.duplicateOf}<p class="break-all text-xs text-muted-foreground">{t("storagepanel.duplicate_of")} <code>{item.duplicateOf}</code></p>{/if}
                   {/each}
                 </div>
               </div>
             </article>
           {/each}
-        {:else}<p class="text-muted-foreground">No unused models found.</p>{/if}
+        {:else}<p class="text-muted-foreground">{t("storagepanel.no_unused_models_found")}</p>{/if}
       </section>
     {:else if m.storageLoaded}
-      <p class="text-muted-foreground">No storage leftovers found.</p>
+      <p class="text-muted-foreground">{t("storagepanel.no_storage_leftovers_found")}</p>
     {/if}
   {/if}
 </section>
@@ -229,17 +231,17 @@
 <Dialog.Root bind:open={confirmOpen}>
   <Dialog.Content>
     <Dialog.Header>
-      <Dialog.Title>Delete selected files?</Dialog.Title>
+      <Dialog.Title>{t("storagepanel.delete_selected_files")}</Dialog.Title>
       <Dialog.Description>
-        This cannot be undone. This selection includes {selectedRows} item{selectedRows === 1 ? "" : "s"}, {selectedItems.length} file{selectedItems.length === 1 ? "" : "s"}, totaling {bytes(selectedBytes)}.
+        {t("storagepanel.selection_warning", { items: t(selectedRows === 1 ? "storagepanel.item_count" : "storagepanel.items_count", { count: selectedRows }), files: t(selectedItems.length === 1 ? "storagepanel.file_count" : "storagepanel.files_count", { count: selectedItems.length }), size: bytes(selectedBytes) })}
         {#if selectedUnusedRows.length}
-          It includes {selectedUnusedRows.length} unused model{selectedUnusedRows.length === 1 ? "" : "s"}: {selectedUnusedRows.map(rowName).join(", ")}.
-        {:else}It includes no unused models.{/if}
+          {t(selectedUnusedRows.length === 1 ? "storagepanel.includes_one_model" : "storagepanel.includes_models", { count: selectedUnusedRows.length, names: selectedUnusedRows.map(rowName).join(", ") })}
+        {:else}{t("storagepanel.it_includes_no_unused_models")}{/if}
       </Dialog.Description>
     </Dialog.Header>
     <Dialog.Footer>
-      <Button variant="outline" disabled={m.storageLoading} onclick={() => (confirmOpen = false)}>Cancel</Button>
-      <Button variant="destructive" disabled={m.storageLoading || !selected.length} onclick={removeSelected}>Delete files</Button>
+      <Button variant="outline" disabled={m.storageLoading} onclick={() => (confirmOpen = false)}>{t("storagepanel.cancel")}</Button>
+      <Button variant="destructive" disabled={m.storageLoading || !selected.length} onclick={removeSelected}>{t("storagepanel.delete_files")}</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

@@ -3,10 +3,12 @@
   import { link } from "svelte-spa-router";
   import { FerrisWheel, Boxes, Activity, Cat, ScrollText, Gauge, Cpu, Sun, Moon, Monitor, ChevronRight, Settings, CircleQuestionMark, Network, LogOut } from "@lucide/svelte";
   import { signOut, signedIn } from "$lib/uiAuth";
+  import { t } from "$lib/i18n/index.svelte.js";
   import * as Sidebar from "$lib/components/ui/sidebar/index.js";
   import * as Collapsible from "$lib/components/ui/collapsible/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { toggleTheme, themeMode, appTitle } from "../stores/theme";
+  const modeKeys = { light: "nav.modeLight", dark: "nav.modeDark", system: "nav.modeSystem" } as const;
   import { currentRoute } from "../stores/route";
   import { playgroundActivity, docsAgentStreaming } from "../stores/playgroundActivity";
   import { performanceEnabled, models, tailcatStatus, helpAgentEnabled } from "../stores/api";
@@ -50,6 +52,8 @@
   function isActive(path: string, current: string): boolean {
     return path === "/" ? current === "/" : current.startsWith(path);
   }
+
+  let themeToggleTitle = $derived(t("nav.toggleTheme", { mode: t(modeKeys[$themeMode]) }));
 
   // On small viewports the sidebar is an overlay drawer; collapse it when
   // navigation changes the page so the page is not hidden behind it.
@@ -157,7 +161,7 @@
           <span
             class={`size-2 rounded-full ${sectionStatusDotColor(groupModels)}`}
             role="img"
-            aria-label={`${groupModels.filter((m) => m.state === "ready").length} of ${groupModels.length} ready`}
+            aria-label={t("modelsdash.section_ready", { count: groupModels.filter((m) => m.state === "ready").length, total: groupModels.length })}
           ></span>
         </span>
         <span class="flex-1 truncate text-left">{label}</span>
@@ -185,7 +189,7 @@
     class="flex h-7 w-full cursor-pointer min-w-0 items-center gap-2 rounded-md px-2 text-xs font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
     onclick={() => toggleGroup(key)}
     aria-expanded={open}
-    aria-label={`Toggle peer ${peerID}`}
+    aria-label={t("appsidebar.toggle_peer", { peer: peerID })}
   >
     <span class="size-4 shrink-0"></span>
     <span class="flex-1 truncate text-left">{peerID}</span>
@@ -201,17 +205,17 @@
       onOpenChange={(v) => peersMenuOpen.set(v)}
       class="gap-0"
     >
-      <Sidebar.MenuButton isActive={peerModelRoute} tooltipContent="Peers">
+      <Sidebar.MenuButton isActive={peerModelRoute} tooltipContent={t("appsidebar.tooltip_peers")}>
         {#snippet child({ props })}
           <a href="/models" use:link {...props}>
             <Network />
-            <span>Peers</span>
+            <span>{t("sidebar.peers")}</span>
             <span class="text-sidebar-foreground/50 ml-auto text-xs tabular-nums">{visiblePeerModels.length}</span>
             <span
               class="transition-transform duration-200 {$peersMenuOpen ? 'rotate-90' : ''}"
               role="button"
               tabindex="0"
-              aria-label="Toggle peers section"
+              aria-label={t("sidebar.togglePeers")}
               onclick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -275,11 +279,11 @@
       <Sidebar.GroupContent>
         <Sidebar.Menu class="gap-1">
           <Sidebar.MenuItem>
-            <Sidebar.MenuButton isActive={$currentRoute === "/" || isActive("/activity", $currentRoute)} tooltipContent="Activity">
+            <Sidebar.MenuButton isActive={$currentRoute === "/" || isActive("/activity", $currentRoute)} tooltipContent={t("appsidebar.tooltip_activity")}>
               {#snippet child({ props })}
                 <a href="/" use:link {...props}>
                   <Activity />
-                  <span>Activity</span>
+                  <span>{t("sidebar.activity")}</span>
                 </a>
               {/snippet}
             </Sidebar.MenuButton>
@@ -287,11 +291,11 @@
 
           {#if $tailcatStatus.enabled}
             <Sidebar.MenuItem>
-              <Sidebar.MenuButton isActive={isActive("/tailcat", $currentRoute)} tooltipContent="Tailcat">
+              <Sidebar.MenuButton isActive={isActive("/tailcat", $currentRoute)} tooltipContent={t("appsidebar.tooltip_tailcat")}>
                 {#snippet child({ props })}
                   <a href="/tailcat" use:link {...props}>
                     <Cat />
-                    <span>Tailcat</span>
+                    <span>{t("sidebar.tailcat")}</span>
                   </a>
                 {/snippet}
               </Sidebar.MenuButton>
@@ -299,11 +303,11 @@
           {/if}
 
           <Sidebar.MenuItem>
-            <Sidebar.MenuButton isActive={isActive("/playground", $currentRoute)} tooltipContent="Playground">
+            <Sidebar.MenuButton isActive={isActive("/playground", $currentRoute)} tooltipContent={t("appsidebar.tooltip_playground")}>
               {#snippet child({ props })}
                 <a href="/playground" use:link {...props}>
                   <FerrisWheel />
-                  <span class={$playgroundActivity ? "activity-link" : ""}>Playground</span>
+                  <span class={$playgroundActivity ? "activity-link" : ""}>{t("sidebar.playground")}</span>
                 </a>
               {/snippet}
             </Sidebar.MenuButton>
@@ -317,17 +321,17 @@
             >
               <Sidebar.MenuButton
                 isActive={$currentRoute.startsWith("/models") && !peerModelRoute}
-                tooltipContent="Models"
+                tooltipContent={t("appsidebar.tooltip_models")}
               >
                 {#snippet child({ props })}
                   <a href="/models" use:link {...props}>
                     <Boxes />
-                    <span>Models</span>
+                    <span>{t("sidebar.models")}</span>
                     <span
                       class="ml-auto transition-transform duration-200 {$modelsMenuOpen ? 'rotate-90' : ''}"
                       role="button"
                       tabindex="0"
-                      aria-label="Toggle models section"
+                      aria-label={t("sidebar.toggleModels")}
                       onclick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
@@ -350,7 +354,7 @@
                 {#if $groupByClass}
                   <ul class="m-0 flex min-w-0 flex-col gap-0.5 p-0">
                     {#each localClassGroups as group (group.class)}
-                      {@render categoryGroupItem(group.class, modelClassLabels[group.class], group.models)}
+                      {@render categoryGroupItem(group.class, t(modelClassLabels[group.class]), group.models)}
                     {/each}
                   </ul>
                 {:else if sortedLocalModels.length > 0}
@@ -369,11 +373,11 @@
           {/if}
 
           <Sidebar.MenuItem>
-            <Sidebar.MenuButton isActive={isActive("/logs", $currentRoute)} tooltipContent="Logs">
+            <Sidebar.MenuButton isActive={isActive("/logs", $currentRoute)} tooltipContent={t("appsidebar.tooltip_logs")}>
               {#snippet child({ props })}
                 <a href="/logs" use:link {...props}>
                   <ScrollText />
-                  <span>Logs</span>
+                  <span>{t("sidebar.logs")}</span>
                 </a>
               {/snippet}
             </Sidebar.MenuButton>
@@ -381,11 +385,11 @@
 
           {#if $performanceEnabled}
             <Sidebar.MenuItem>
-              <Sidebar.MenuButton isActive={isActive("/performance", $currentRoute)} tooltipContent="Performance">
+              <Sidebar.MenuButton isActive={isActive("/performance", $currentRoute)} tooltipContent={t("appsidebar.tooltip_performance")}>
                 {#snippet child({ props })}
                   <a href="/performance" use:link {...props}>
                     <Gauge />
-                    <span>Performance</span>
+                    <span>{t("sidebar.performance")}</span>
                   </a>
                 {/snippet}
               </Sidebar.MenuButton>
@@ -393,21 +397,21 @@
           {/if}
 
           <Sidebar.MenuItem>
-            <Sidebar.MenuButton isActive={isActive("/manager", $currentRoute)} tooltipContent="Model Manager">
+            <Sidebar.MenuButton isActive={isActive("/manager", $currentRoute)} tooltipContent={t("appsidebar.tooltip_model_manager")}>
               {#snippet child({ props })}
                 <a href="/manager" use:link {...props}>
                   <PackageOpen />
-                  <span>Model Manager</span>
+                  <span>{t("sidebar.model_manager")}</span>
                 </a>
               {/snippet}
             </Sidebar.MenuButton>
           </Sidebar.MenuItem>
           <Sidebar.MenuItem>
-            <Sidebar.MenuButton isActive={isActive("/hardware", $currentRoute)} tooltipContent="Hardware">
+            <Sidebar.MenuButton isActive={isActive("/hardware", $currentRoute)} tooltipContent={t("appsidebar.tooltip_hardware")}>
               {#snippet child({ props })}
                 <a href="/hardware" use:link {...props}>
                   <Cpu />
-                  <span>Hardware</span>
+                  <span>{t("sidebar.hardware")}</span>
                 </a>
               {/snippet}
             </Sidebar.MenuButton>
@@ -421,11 +425,11 @@
     {#if $helpAgentEnabled}
       <Sidebar.Menu>
         <Sidebar.MenuItem>
-          <Sidebar.MenuButton isActive={isActive("/help", $currentRoute)} tooltipContent="Help">
+          <Sidebar.MenuButton isActive={isActive("/help", $currentRoute)} tooltipContent={t("appsidebar.tooltip_help")}>
             {#snippet child({ props })}
               <button type="button" onclick={openSupportChat} {...props}>
                 <CircleQuestionMark />
-                <span class={$docsAgentStreaming ? "activity-link" : ""}>Help</span>
+                <span class={$docsAgentStreaming ? "activity-link" : ""}>{t("sidebar.help")}</span>
               </button>
             {/snippet}
           </Sidebar.MenuButton>
@@ -438,35 +442,35 @@
     >
       <Sidebar.MenuButton
         isActive={isActive("/settings", $currentRoute)}
-        tooltipContent="Settings"
+        tooltipContent={t("appsidebar.tooltip_settings")}
       >
         {#snippet child({ props })}
           <a href="/settings" use:link {...props}>
             <Settings />
-            <span>Settings</span>
+            <span>{t("nav.settings")}</span>
           </a>
         {/snippet}
       </Sidebar.MenuButton>
       <div class="flex items-center gap-1 group-data-[collapsible=icon]:flex-col-reverse">
-        <Button
-          variant="ghost"
-          size="icon"
-          onclick={toggleTheme}
-          title="Toggle theme (current: {$themeMode})"
-        >
-          {#if $themeMode === "system"}
-            <Monitor />
-          {:else if $themeMode === "light"}
-            <Sun />
-          {:else}
-            <Moon />
-          {/if}
-          <span class="sr-only">Toggle theme</span>
+          <Button
+            variant="ghost"
+            size="icon"
+            onclick={toggleTheme}
+            title={themeToggleTitle}
+          >
+            {#if $themeMode === "system"}
+              <Monitor />
+            {:else if $themeMode === "light"}
+              <Sun />
+            {:else}
+              <Moon />
+            {/if}
+            <span class="sr-only">{themeToggleTitle}</span>
         </Button>
         {#if $signedIn}
-          <Button variant="ghost" size="icon" onclick={handleSignOut} title="Sign out">
+          <Button variant="ghost" size="icon" onclick={handleSignOut} title={t("common.signOut")}>
             <LogOut />
-            <span class="sr-only">Sign out</span>
+            <span class="sr-only">{t("common.signOut")}</span>
           </Button>
         {/if}
       </div>

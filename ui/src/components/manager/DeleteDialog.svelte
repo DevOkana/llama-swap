@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
   import { localSize, type Local } from "$lib/manager";
@@ -9,25 +10,24 @@
 </script>
 
 <Dialog.Header>
-  <Dialog.Title>{file.paths && file.paths.length > 1 ? "Delete this asset set?" : "Delete this model file?"}</Dialog.Title>
+  <Dialog.Title>{file.paths && file.paths.length > 1 ? t("deletedialog.delete_this_asset_set") : t("deletedialog.delete_this_model_file")}</Dialog.Title>
   <Dialog.Description class="wrap-anywhere">{file.path}</Dialog.Description>
 </Dialog.Header>
-<p>{localSize(file)} · {file.paths && file.paths.length > 1 ? "All listed files" : "The file and all parts"} will be deleted from disk.</p>
+<p>{localSize(file)} · {file.paths && file.paths.length > 1 ? t("deletedialog.all_listed_files") : t("deletedialog.the_file_and_all_parts")} {t("deletedialog.will_be_deleted_from_disk")}</p>
 {#if file.registered?.length}
   <p>
-    Also removes <strong>{file.registered.join(", ")}</strong> from the config (backup kept). This runs as a task once no
-    model is loaded.
+    {t("deletedialog.also_removes")} <strong>{file.registered.join(", ")}</strong> {t("deletedialog.from_the_config_backup_kept_this_runs_as_a_task_once_no_model_is_loade")}
   </p>
-  {#each selectorSets as set (set.id)}<p>Only registrations that use this file are removed. Selector <strong>{set.id}</strong> keeps its other targets.</p>{/each}
+  {#each selectorSets as set (set.id)}<p>{t("deletedialog.only_registrations_that_use_this_file_are_removed_selector")} <strong>{set.id}</strong> {t("deletedialog.keeps_its_other_targets")}</p>{/each}
 {/if}
-<strong class="text-destructive">This cannot be undone.</strong>
+<strong class="text-destructive">{t("deletedialog.this_cannot_be_undone")}</strong>
 <Dialog.Footer>
-  <Button variant="outline" disabled={m.loading} onclick={() => m.close()}>Cancel</Button>
+  <Button variant="outline" disabled={m.loading} onclick={() => m.close()}>{t("deletedialog.cancel")}</Button>
   <Button
     variant="destructive"
     disabled={m.loading || (!file.registered?.length && !!m.running.length)}
     onclick={() => m.remove()}
   >
-    Delete permanently
+    {t("deletedialog.delete_permanently")}
   </Button>
 </Dialog.Footer>

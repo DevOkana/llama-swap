@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { ChevronDown, ListFilter, Search } from "@lucide/svelte";
   import { Popover } from "bits-ui";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -43,9 +44,9 @@
 <Popover.Root onOpenChange={(open) => { if (!open) query = ""; }}>
   <Popover.Trigger>
     {#snippet child({ props })}
-      <Button {...props} variant="outline" size="sm" aria-label="Filter activity by model">
+      <Button {...props} variant="outline" size="sm" aria-label={t("activitymodelfilter.filter_activity_by_model")}>
         <ListFilter />
-        {selected.length ? `${selected.length} selected` : "All models"}
+        {selected.length ? `${t("activitymodelfilter.models_selected", { count: selected.length })}` : t("activitymodelfilter.all_models")}
         <ChevronDown class="opacity-60" />
       </Button>
     {/snippet}
@@ -55,19 +56,19 @@
     <Popover.Content
       align="end"
       sideOffset={6}
-      aria-label="Model filters"
+      aria-label={t("activitymodelfilter.model_filters")}
       class="border-border bg-popover text-popover-foreground z-50 flex w-80 max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-lg border shadow-md"
       style="max-height: min(24rem, var(--bits-floating-available-height, 24rem))"
     >
       <div class="border-border space-y-2 border-b p-2.5">
         <div class="relative">
           <Search class="text-muted-foreground pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2" />
-          <Input type="search" bind:value={query} class="h-8 pl-8" placeholder="Search models…" aria-label="Search models" autocomplete="off" spellcheck={false} />
+          <Input type="search" bind:value={query} class="h-8 pl-8" placeholder={t("activitymodelfilter.search_models")} aria-label={t("activitymodelfilter.search_models")} autocomplete="off" spellcheck={false} />
         </div>
         <div class="text-muted-foreground flex items-center justify-between pl-0.5 text-xs">
-          <span>{selected.length ? `${selected.length} selected` : "All models"}</span>
+          <span>{selected.length ? `${t("activitymodelfilter.models_selected", { count: selected.length })}` : t("activitymodelfilter.all_models")}</span>
           <Button variant="ghost" size="sm" class="h-6 px-2 text-xs" disabled={!selected.length} onclick={() => onChange([])}>
-            Clear selection
+            {t("activitymodelfilter.clear_selection")}
           </Button>
         </div>
       </div>
@@ -76,7 +77,7 @@
         {#each groups as group (group.label)}
           {#if group.models.length}
             <fieldset class="min-w-0">
-              <legend class="text-muted-foreground px-1.5 py-1 text-xs font-medium">{group.label}</legend>
+              <legend class="text-muted-foreground px-1.5 py-1 text-xs font-medium">{group.label === MODEL_GROUP_LOCAL ? t("activitymodelfilter.local") : t("activitymodelfilter.peers")}</legend>
               {#each group.models as model (model.value)}
                 <label class="hover:bg-accent hover:text-accent-foreground flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-sm">
                   <input
@@ -98,7 +99,7 @@
         {/each}
         {#if !matches.length}
           <p class="text-muted-foreground px-1.5 py-2 text-sm" role="status">
-            {query.trim() ? "No models match your search." : "No models found."}
+            {query.trim() ? t("activitymodelfilter.no_models_match_your_search") : t("activitymodelfilter.no_models_found")}
           </p>
         {/if}
       </div>

@@ -1,3 +1,4 @@
+import { t, intlLocale } from "$lib/i18n/index.svelte.js";
 import type { Disk, Template } from "./manager";
 
 export const kvTypes = ["f16", "bf16", "q8_0", "q5_1", "q5_0", "q4_1", "q4_0"];
@@ -104,28 +105,28 @@ export function settingsFrom(draft: Draft): Settings {
 export function validationError(d: Draft) {
   const ids = d.dirs.map((row) => row.id);
   if (ids.some((id) => !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(id)))
-    return "Use 1–32 lowercase letters, digits, underscores or hyphens for disk IDs. Start with a letter or digit.";
-  if (new Set(ids).size !== ids.length) return "Each disk needs a unique ID.";
-  if (d.dirs.some((row) => !/^(?:\/|[A-Za-z]:[\\/]|\\\\[^\\]+\\[^\\]+)/.test(row.path))) return "Enter an absolute path for each disk.";
+    return t("managersettings.disk_id_format");
+  if (new Set(ids).size !== ids.length) return t("managersettings.each_disk_needs_a_unique_id");
+  if (d.dirs.some((row) => !/^(?:\/|[A-Za-z]:[\\/]|\\\\[^\\]+\\[^\\]+)/.test(row.path))) return t("managersettings.enter_an_absolute_path_for_each_disk");
   if (
     ![d.ramGiB, d.vramGiB, d.freeMarginPercent, d.downloadLimitMBps ?? 0].every((v) => Number.isFinite(v) && v >= 0) ||
     d.freeMarginPercent > 100
   )
-    return "Check the memory limits and free-space margin.";
-  if (new Set(d.templates.map((t) => t.name)).size !== d.templates.length) return "Each template needs a unique name.";
-  for (const t of d.templates) {
-    if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(t.name))
-      return "Enter a valid template name (1–32 lowercase letters, digits, underscores or hyphens, starting with a letter or digit).";
-    if (!t.cmd.trim() || !t.group || !t.kvTypes.length)
-      return "Choose a group, a command and at least one KV type for " + t.name + ".";
-    if (![t.ttl, t.defaultCtx, t.maxCtx].every((n) => Number.isInteger(n) && n >= 0) || t.defaultCtx < 512 || t.defaultCtx > t.maxCtx)
-      return "Check TTL and context sizes for " + t.name + ".";
+    return t("managersettings.check_limits");
+  if (new Set(d.templates.map((t) => t.name)).size !== d.templates.length) return t("managersettings.each_template_needs_a_unique_name");
+  for (const template of d.templates) {
+    if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(template.name))
+      return t("managersettings.template_name_format");
+    if (!template.cmd.trim() || !template.group || !template.kvTypes.length)
+      return t("managersettings.template_group_command", { name: template.name });
+    if (![template.ttl, template.defaultCtx, template.maxCtx].every((n) => Number.isInteger(n) && n >= 0) || template.defaultCtx < 512 || template.defaultCtx > template.maxCtx)
+      return t("managersettings.template_ttl_context", { name: template.name });
   }
   return "";
 }
 
 export function detectionLabel(value?: number, device?: string) {
   const memory =
-    value && value > 0 ? value.toLocaleString(undefined, { maximumFractionDigits: 2 }) + " GiB" : "unknown";
-  return "Auto (detected: " + memory + (device ? ", " + device : "") + ")";
+    value && value > 0 ? value.toLocaleString(intlLocale(), { maximumFractionDigits: 2 }) + " GiB" : t("common.unknown");
+  return t("managersettings.detected", { memory: memory + (device ? ", " + device : "") });
 }

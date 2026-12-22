@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import { writable } from "svelte/store";
 import type { ManualPlacementStatus } from "../lib/types";
 import { apiFetch } from "../lib/uiAuth";
@@ -20,8 +21,8 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
   if (!response.ok) {
     const body = (await response.text()).trim();
     const message = response.status === 409
-      ? "Placement changed while you were editing. The latest status has been refreshed."
-      : body || `Placement request failed (${response.status}).`;
+      ? t("manualplacement.placement_changed")
+      : body || t("manualplacement.request_failed", { status: response.status });
     throw new PlacementAPIError(response.status, message);
   }
   return response;
@@ -35,7 +36,7 @@ export async function fetchManualPlacement(): Promise<ManualPlacementStatus | nu
   }
   if (!response.ok) {
     const body = (await response.text()).trim();
-    throw new PlacementAPIError(response.status, body || `Placement status unavailable (${response.status}).`);
+    throw new PlacementAPIError(response.status, body || t("manualplacement.status_unavailable", { status: response.status }));
   }
   const status = await response.json() as ManualPlacementStatus;
   placementStatus.set(status);

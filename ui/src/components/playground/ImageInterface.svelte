@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { hasListedModels } from "../../stores/api";
   import { persistentStore } from "../../stores/persistent";
   import { createPlaygroundInterface } from "../../lib/playgroundInterface";
@@ -59,7 +60,7 @@
       lorasLoaded = true;
     } catch (err) {
       availableLoras = [];
-      loraError = err instanceof Error ? err.message : "Failed to load LoRAs";
+      loraError = err instanceof Error ? err.message : t("imageinterface.failed_to_load_loras");
       lorasLoaded = false;
     } finally {
       isLoadingLoras = false;
@@ -175,7 +176,7 @@
   <div class="shrink-0 flex flex-wrap gap-2 mb-4">
     <ModelSelector
       bind:value={$selectedModelStore}
-      placeholder="Select an image model..."
+      placeholder={t("imageinterface.select_an_image_model")}
       disabled={isGenerating}
       match={{ outputModalities: ["image"] }}
     />
@@ -187,8 +188,8 @@
     >
       <Select.Trigger class="h-9 w-32">{$apiModeStore}</Select.Trigger>
       <Select.Content>
-        <Select.Item value="openai">OpenAI</Select.Item>
-        <Select.Item value="sdapi">SDAPI</Select.Item>
+        <Select.Item value="openai">{t("imageinterface.openai")}</Select.Item>
+        <Select.Item value="sdapi">{t("imageinterface.sdapi")}</Select.Item>
       </Select.Content>
     </Select.Root>
 
@@ -200,30 +201,30 @@
       <Select.Trigger class="h-9 w-40">{$selectedSizeStore}</Select.Trigger>
       <Select.Content>
         <Select.Group>
-          <Select.Label>Square</Select.Label>
+          <Select.Label>{t("imageinterface.square")}</Select.Label>
           <Select.Item value="512x512">512x512</Select.Item>
           <Select.Item value="1024x1024">1024x1024</Select.Item>
         </Select.Group>
         <Select.Separator />
         <Select.Group>
-          <Select.Label>Landscape</Select.Label>
+          <Select.Label>{t("imageinterface.landscape")}</Select.Label>
           <Select.Item value="1024x768">1024x768 (4:3)</Select.Item>
           <Select.Item value="1280x720">1280x720 (16:9)</Select.Item>
-          <Select.Item value="1792x1024">1792x1024 (SDXL)</Select.Item>
+          <Select.Item value="1792x1024">{t("imageinterface.label_1792x1024_sdxl")}</Select.Item>
         </Select.Group>
         <Select.Separator />
         <Select.Group>
-          <Select.Label>Portrait</Select.Label>
+          <Select.Label>{t("imageinterface.portrait")}</Select.Label>
           <Select.Item value="768x1024">768x1024 (3:4)</Select.Item>
           <Select.Item value="720x1280">720x1280 (9:16)</Select.Item>
-          <Select.Item value="1024x1792">1024x1792 (SDXL)</Select.Item>
+          <Select.Item value="1024x1792">{t("imageinterface.label_1024x1792_sdxl")}</Select.Item>
         </Select.Group>
       </Select.Content>
     </Select.Root>
 
     {#if isSdapi}
       <Button variant="outline" onclick={() => showSettings = true}>
-        Settings
+        {t("imageinterface.settings")}
       </Button>
     {/if}
   </div>
@@ -233,12 +234,12 @@
     <Dialog.Root bind:open={showSettings}>
     <Dialog.Content class="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
       <Dialog.Header>
-        <Dialog.Title>Image Settings</Dialog.Title>
-        <Dialog.Description>Configure SDAPI generation parameters and LoRAs.</Dialog.Description>
+        <Dialog.Title>{t("imageinterface.image_settings")}</Dialog.Title>
+        <Dialog.Description>{t("imageinterface.configure_sdapi_generation_parameters_and_loras")}</Dialog.Description>
       </Dialog.Header>
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
         <label class="flex flex-col gap-1">
-          <span class="text-xs text-muted-foreground">Steps</span>
+          <span class="text-xs text-muted-foreground">{t("imageinterface.steps")}</span>
           <Input
             type="number"
             class="h-8"
@@ -248,7 +249,7 @@
           />
         </label>
         <label class="flex flex-col gap-1">
-          <span class="text-xs text-muted-foreground">CFG Scale</span>
+          <span class="text-xs text-muted-foreground">{t("imageinterface.cfg_scale")}</span>
           <Input
             type="number"
             class="h-8"
@@ -259,7 +260,7 @@
           />
         </label>
         <label class="flex flex-col gap-1">
-          <span class="text-xs text-muted-foreground">Seed (-1 = random)</span>
+          <span class="text-xs text-muted-foreground">{t("imageinterface.seed_1_random")}</span>
           <Input
             type="number"
             class="h-8"
@@ -268,7 +269,7 @@
           />
         </label>
         <label class="flex flex-col gap-1">
-          <span class="text-xs text-muted-foreground">Batch Size</span>
+          <span class="text-xs text-muted-foreground">{t("imageinterface.batch_size")}</span>
           <Input
             type="number"
             class="h-8"
@@ -278,63 +279,63 @@
           />
         </label>
         <label class="flex flex-col gap-1">
-          <span class="text-xs text-muted-foreground">Sampler</span>
+          <span class="text-xs text-muted-foreground">{t("imageinterface.sampler")}</span>
           <Select.Root
             type="single"
             value={$sdSamplerStore}
             onValueChange={(v) => sdSamplerStore.set(v ?? "")}
           >
-            <Select.Trigger class="h-8">{$sdSamplerStore || "Default"}</Select.Trigger>
+            <Select.Trigger class="h-8">{$sdSamplerStore || t("imageinterface.default")}</Select.Trigger>
             <Select.Content>
-              <Select.Item value="">Default</Select.Item>
-              <Select.Item value="euler_a">euler_a</Select.Item>
-              <Select.Item value="euler">euler</Select.Item>
-              <Select.Item value="heun">heun</Select.Item>
-              <Select.Item value="dpm2">dpm2</Select.Item>
-              <Select.Item value="dpmpp2s_a">dpmpp2s_a</Select.Item>
-              <Select.Item value="dpmpp2m">dpmpp2m</Select.Item>
-              <Select.Item value="dpmpp2mv2">dpmpp2mv2</Select.Item>
-              <Select.Item value="ipndm">ipndm</Select.Item>
-              <Select.Item value="ipndm_v">ipndm_v</Select.Item>
-              <Select.Item value="lcm">lcm</Select.Item>
-              <Select.Item value="ddim_trailing">ddim_trailing</Select.Item>
-              <Select.Item value="tcd">tcd</Select.Item>
+              <Select.Item value="">{t("imageinterface.default")}</Select.Item>
+              <Select.Item value="euler_a">{t("imageinterface.euler_a")}</Select.Item>
+              <Select.Item value="euler">{t("imageinterface.euler")}</Select.Item>
+              <Select.Item value="heun">{t("imageinterface.heun")}</Select.Item>
+              <Select.Item value="dpm2">{t("imageinterface.dpm2")}</Select.Item>
+              <Select.Item value="dpmpp2s_a">{t("imageinterface.dpmpp2s_a")}</Select.Item>
+              <Select.Item value="dpmpp2m">{t("imageinterface.dpmpp2m")}</Select.Item>
+              <Select.Item value="dpmpp2mv2">{t("imageinterface.dpmpp2mv2")}</Select.Item>
+              <Select.Item value="ipndm">{t("imageinterface.ipndm")}</Select.Item>
+              <Select.Item value="ipndm_v">{t("imageinterface.ipndm_v")}</Select.Item>
+              <Select.Item value="lcm">{t("imageinterface.lcm")}</Select.Item>
+              <Select.Item value="ddim_trailing">{t("imageinterface.ddim_trailing")}</Select.Item>
+              <Select.Item value="tcd">{t("imageinterface.tcd")}</Select.Item>
             </Select.Content>
           </Select.Root>
         </label>
         <label class="flex flex-col gap-1">
-          <span class="text-xs text-muted-foreground">Scheduler</span>
+          <span class="text-xs text-muted-foreground">{t("imageinterface.scheduler")}</span>
           <Select.Root
             type="single"
             value={$sdSchedulerStore}
             onValueChange={(v) => sdSchedulerStore.set(v ?? "")}
           >
-            <Select.Trigger class="h-8">{$sdSchedulerStore || "Auto for model"}</Select.Trigger>
+            <Select.Trigger class="h-8">{$sdSchedulerStore || t("imageinterface.auto_for_model")}</Select.Trigger>
             <Select.Content>
-              <Select.Item value="">Auto for model</Select.Item>
-              <Select.Item value="discrete">discrete</Select.Item>
-              <Select.Item value="karras">karras</Select.Item>
-              <Select.Item value="exponential">exponential</Select.Item>
-              <Select.Item value="ays">ays</Select.Item>
-              <Select.Item value="gits">gits</Select.Item>
+              <Select.Item value="">{t("imageinterface.auto_for_model")}</Select.Item>
+              <Select.Item value="discrete">{t("imageinterface.discrete")}</Select.Item>
+              <Select.Item value="karras">{t("imageinterface.karras")}</Select.Item>
+              <Select.Item value="exponential">{t("imageinterface.exponential")}</Select.Item>
+              <Select.Item value="ays">{t("imageinterface.ays")}</Select.Item>
+              <Select.Item value="gits">{t("imageinterface.gits")}</Select.Item>
             </Select.Content>
           </Select.Root>
         </label>
       </div>
 
       <label class="flex flex-col gap-1 mb-3">
-        <span class="text-xs text-muted-foreground">Negative Prompt</span>
+        <span class="text-xs text-muted-foreground">{t("imageinterface.negative_prompt")}</span>
         <Textarea
           bind:value={$sdNegativePromptStore}
           class="max-h-32 resize-none overflow-y-auto"
           rows={2}
-          placeholder="Elements to avoid..."
+          placeholder={t("imageinterface.elements_to_avoid")}
         ></Textarea>
       </label>
 
       <!-- LoRA Selection -->
       <div>
-        <span class="text-xs text-muted-foreground block mb-1">LoRAs</span>
+        <span class="text-xs text-muted-foreground block mb-1">{t("imageinterface.loras")}</span>
         <div class="flex items-center gap-2 mb-2">
           <Button
             variant="outline"
@@ -357,7 +358,7 @@
                 }
               }}
             >
-              <Select.Trigger class="h-8 flex-1">Add a LoRA...</Select.Trigger>
+              <Select.Trigger class="h-8 flex-1">{t("imageinterface.add_a_lora")}</Select.Trigger>
               <Select.Content>
                 {#each availableLoras.filter((l) => !selectedLoras.some((s) => s.path === l.path)) as lora (lora.path)}
                   <Select.Item value={lora.path}>{lora.name}</Select.Item>
@@ -370,7 +371,7 @@
           <p class="text-xs text-red-500 mb-1">{loraError}</p>
         {/if}
         {#if lorasLoaded && availableLoras.length === 0}
-          <p class="text-xs text-muted-foreground">No LoRAs available</p>
+          <p class="text-xs text-muted-foreground">{t("imageinterface.no_loras_available")}</p>
         {/if}
         {#if selectedLoras.length > 0}
           <div class="flex flex-col gap-1.5">
@@ -391,7 +392,7 @@
                   size="sm"
                   class="h-7 px-1.5 text-xs hover:bg-destructive hover:text-destructive-foreground"
                   onclick={() => removeLora(lora.path)}
-                  aria-label="Remove LoRA"
+                  aria-label={t("imageinterface.remove_lora")}
                 >
                   <X class="size-3" />
                 </Button>
@@ -401,7 +402,7 @@
         {/if}
       </div>
       <Dialog.Footer>
-        <Button onclick={() => showSettings = false}>Done</Button>
+        <Button onclick={() => showSettings = false}>{t("imageinterface.done")}</Button>
       </Dialog.Footer>
     </Dialog.Content>
     </Dialog.Root>
@@ -409,14 +410,14 @@
 
   <!-- Empty state for no models configured -->
   {#if !$hasListedModels}
-    <EmptyState message="No models configured. Add models to your configuration to generate images." />
+    <EmptyState message={t("imageinterface.no_models")} />
   {:else}
     <!-- Image display area -->
-    <div class="min-h-48 min-w-0 flex-1 overflow-hidden mb-4 flex items-center justify-center bg-background border border-border rounded-md" role="region" aria-label="Generated images">
+    <div class="min-h-48 min-w-0 flex-1 overflow-hidden mb-4 flex items-center justify-center bg-background border border-border rounded-md" role="region" aria-label={t("imageinterface.generated_images")}>
       {#if isGenerating}
         <div class="text-center text-muted-foreground">
           <div class="inline-block w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mb-2"></div>
-          <p>Generating image...</p>
+          <p>{t("imageinterface.generating_image")}</p>
         </div>
       {:else if $error}
         <!-- Keyboard users need to focus this region to scroll long API errors. -->
@@ -424,10 +425,10 @@
         <div
           class="h-full w-full overflow-auto text-center text-red-500 p-4 [overflow-wrap:anywhere]"
           role="region"
-          aria-label="Image generation error"
+          aria-label={t("imageinterface.image_generation_error")}
           tabindex="0"
         >
-          <p class="font-medium">Error</p>
+          <p class="font-medium">{t("imageinterface.error")}</p>
           <p class="text-sm mt-1">{$error}</p>
         </div>
       {:else if generatedImages.length > 1}
@@ -437,11 +438,11 @@
               <button
                 class="h-full w-full min-h-0 min-w-0 p-0 border-0 bg-transparent cursor-pointer"
                 onclick={() => openFullscreen(i)}
-                aria-label="View fullscreen"
+                aria-label={t("imageinterface.view_fullscreen")}
               >
                 <img
                   src={img}
-                  alt="AI generated content {i + 1}"
+                  alt={t("imageinterface.ai_content_number", { count: i + 1 })}
                   class="h-full w-full object-scale-down hover:opacity-90 transition-opacity"
                 />
               </button>
@@ -450,7 +451,7 @@
                 size="icon"
                 class="absolute bottom-2 right-2 h-8 w-8 bg-black/60 hover:bg-black/80 text-white"
                 onclick={(e) => { e.stopPropagation(); downloadImage(i); }}
-                aria-label="Download image"
+                aria-label={t("imageinterface.download_image")}
               >
                 <Download class="size-4" />
               </Button>
@@ -462,11 +463,11 @@
           <button
             class="h-full w-full min-h-0 min-w-0 p-0 border-0 bg-transparent cursor-pointer"
             onclick={() => openFullscreen(0)}
-            aria-label="View fullscreen"
+            aria-label={t("imageinterface.view_fullscreen")}
           >
             <img
               src={generatedImages[0]}
-              alt="AI generated content"
+              alt={t("imageinterface.ai_generated_content")}
               class="h-full w-full object-scale-down hover:opacity-90 transition-opacity"
             />
           </button>
@@ -475,14 +476,14 @@
             size="icon"
             class="absolute bottom-2 right-2 bg-black/60 hover:bg-black/80 text-white"
             onclick={(e) => { e.stopPropagation(); downloadImage(0); }}
-            aria-label="Download image"
+            aria-label={t("imageinterface.download_image")}
           >
             <Download class="size-5" />
           </Button>
         </div>
       {:else}
         <div class="text-center text-muted-foreground">
-          <p>Enter a prompt below to generate an image</p>
+          <p>{t("imageinterface.enter_a_prompt_below_to_generate_an_image")}</p>
         </div>
       {/if}
     </div>
@@ -492,7 +493,7 @@
       <ExpandableTextarea
         bind:value={prompt}
         class="max-h-32 overflow-y-auto md:max-h-40"
-        placeholder="Describe the image you want to generate..."
+        placeholder={t("imageinterface.describe_the_image_you_want_to_generate")}
         rows={3}
         onkeydown={handleKeyDown}
         disabled={isGenerating || !$selectedModelStore}
@@ -500,7 +501,7 @@
       <div class="flex flex-row md:flex-col gap-2">
         {#if isGenerating}
           <Button variant="destructive" class="flex-1 md:flex-none" onclick={cancelGeneration}>
-            Cancel
+            {t("imageinterface.cancel")}
           </Button>
         {:else}
           <Button
@@ -508,7 +509,7 @@
             onclick={generate}
             disabled={!prompt.trim() || !$selectedModelStore}
           >
-            Generate
+            {t("imageinterface.generate")}
           </Button>
           <Button
             variant="outline"
@@ -516,7 +517,7 @@
             onclick={clearImage}
             disabled={generatedImages.length === 0 && !$error && !prompt.trim()}
           >
-            Clear
+            {t("imageinterface.clear")}
           </Button>
         {/if}
       </div>
@@ -539,13 +540,13 @@
       size="icon"
       class="absolute top-4 right-4 bg-black/60 hover:bg-black/80 text-white"
       onclick={() => closeFullscreen()}
-      aria-label="Close fullscreen"
+      aria-label={t("imageinterface.close_fullscreen")}
     >
       <X class="size-6" />
     </Button>
     <img
       src={generatedImages[fullscreenIndex]}
-      alt="AI generated content"
+      alt={t("imageinterface.ai_generated_content")}
       class="max-w-full max-h-full object-contain pointer-events-none"
     />
   </div>

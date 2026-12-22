@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import type { Model } from "./types";
 import { apiUrl } from "./apiPath";
 
@@ -213,4 +214,15 @@ export function groupModelsByPeer(models: Model[]): PeerModelGroup[] {
 export function peerLocalModelID(model: Model): string {
   const prefix = `${model.peerID}/`;
   return model.peerID && model.id.startsWith(prefix) ? model.id.slice(prefix.length) : model.id;
+}
+
+export function modelGroupLabel(group: string): string {
+  switch (group) {
+    case MODEL_GROUP_MATCHING: return t("modelutils.matching");
+    case MODEL_GROUP_PROFILE: return t("modelutils.profile");
+    case MODEL_GROUP_SELECTORS: return t("modelutils.selectors");
+    case MODEL_GROUP_LOCAL: return t("modelutils.local");
+    case MODEL_GROUP_PEERS: return t("modelutils.peers");
+    default: return group;
+  }
 }

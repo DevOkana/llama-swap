@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t, intlLocale } from "$lib/i18n/index.svelte.js";
   import { useManager } from "$lib/managerStore.svelte";
   import { bytes } from "$lib/manager";
   import { estimateFieldErrors, reserveDescription } from "$lib/estimateSettings";
@@ -10,28 +11,28 @@
 
 <div class={["grid gap-4 sm:grid-cols-2", !local && "xl:grid-cols-4"]}>
   <label>
-    Template
+    {t("estimatesettings.template")}
     <select value={m.template} onchange={(e) => m.defaults(e.currentTarget.value)}>
-      {#each m.templates as t}<option value={t.name}>{t.name}{m.status?.routerUse === "capacity" ? "" : " · " + t.group}</option>{/each}
+      {#each m.templates as template}<option value={template.name}>{template.name}{m.status?.routerUse === "capacity" ? "" : " · " + template.group}</option>{/each}
     </select>
-    <span>Sets how llama-server starts. Flags such as -ngl, -ot and --load-mode decide GPU and CPU placement.</span>
+    <span>{t("estimatesettings.sets_how_llama_server_starts_flags_such_as_ngl_ot_and_load_mode_decide")}</span>
   </label>
   <label>
-    Context
+    {t("estimatesettings.context")}
     <input type="number" min="512" max={m.tpl?.maxCtx} required bind:value={m.ctx} />
-    <span>History, prompt and reply share this budget.
-      {#if m.tpl}Template default: {m.tpl.defaultCtx.toLocaleString()} · Range: 512–{m.tpl.maxCtx.toLocaleString()}.{/if}</span>
+    <span>{t("estimatesettings.history_prompt_and_reply_share_this_budget")}
+      {#if m.tpl}{t("estimatesettings.template_default")} {m.tpl.defaultCtx.toLocaleString(intlLocale())} {t("estimatesettings.range_512")}{m.tpl.maxCtx.toLocaleString(intlLocale())}.{/if}</span>
   </label>
   <label>
-    KV cache
+    {t("estimatesettings.kv_cache")}
     <select bind:value={m.kv}>
       {#each m.tpl?.kvTypes ?? [] as k}<option>{k}</option>{/each}
     </select>
-    <span>Cache precision. q8_0 uses about half the memory of f16.</span>
+    <span>{t("estimatesettings.cache_precision_q8_0_uses_about_half_the_memory_of_f16")}</span>
   </label>
   {#if local ? m.localProjectors.length > 0 : !!m.repo?.quants?.some((q) => q.mmproj)}
   <label>
-    Vision projector
+    {t("estimatesettings.vision_projector")}
     <select
       value={projector}
       onchange={(e) => {
@@ -39,7 +40,7 @@
         else m.mmproj = e.currentTarget.value;
       }}
     >
-      <option value="">None</option>
+      <option value="">{t("estimatesettings.none")}</option>
       {#if local}
         {#each m.localProjectors as file}<option value={file}>{file}</option>{/each}
       {:else}
@@ -48,27 +49,27 @@
           </option>{/each}
       {/if}
     </select>
-    <span>Optional mmproj file for image input.</span>
+    <span>{t("estimatesettings.optional_mmproj_file_for_image_input")}</span>
   </label>
   {/if}
   <label>
-    Input tensor placement
+    {t("estimatesettings.input_tensor_placement")}
     <select bind:value={m.policy}>
-      <option value="gpu">GPU first</option>
-      <option value="balanced">Balanced</option>
-      <option value="manual">Manual · template only</option>
+      <option value="gpu">{t("estimatesettings.gpu_first")}</option>
+      <option value="balanced">{t("estimatesettings.balanced")}</option>
+      <option value="manual">{t("estimatesettings.manual_template_only")}</option>
     </select>
-    <span>Move compatible input tables when they fit. Existing overrides and on-demand reads stay intact.</span>
+    <span>{t("estimatesettings.move_compatible_input_tables_when_they_fit_existing_overrides_and_on_d")}</span>
   </label>
   {#if m.policy !== "manual"}
     <label>
-      VRAM reserve (%)
+      {t("estimatesettings.vram_reserve")}
       <input type="number" min="0" max="100" step="1" required bind:value={m.reserve} />
       <span>{reserveDescription(m.policy, m.reserve)}</span>
     </label>
   {/if}
 </div>
-{#if !m.tpl}<p role="alert">Configure a template to enable estimates and registration.</p>
+{#if !m.tpl}<p role="alert">{t("estimatesettings.configure_a_template_to_enable_estimates_and_registration")}</p>
 {:else}
   {#each fieldErrors as error}<p role="alert">{error}</p>{/each}
 {/if}

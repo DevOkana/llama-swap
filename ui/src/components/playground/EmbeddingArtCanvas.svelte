@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import type { EmbeddingScene } from "../../lib/embeddingStage";
   import type { EmbeddingArtwork } from "../../lib/embeddingThemes";
 
@@ -56,7 +57,7 @@
       .then(({ vector, comparison, themes }) => {
         if (cancelled) return;
         const values = compare ? comparison : vector;
-        if (!values) throw new Error("The comparison embedding was missing");
+        if (!values) throw new Error(t("embeddingartcanvas.the_comparison_embedding_was_missing"));
         target.show(values, themes);
         ready = true;
       })
@@ -78,7 +79,7 @@
         class:invisible={failure}
         role="application"
         tabindex={ready && !failure ? 0 : -1}
-        aria-label={label ? `${label}, rotatable 3D ${picture}` : `Rotatable 3D ${picture} generated from the embedding`}
+        aria-label={label ? t("embeddingartcanvas.labelled_picture", { label, picture }) : t("embeddingartcanvas.generated_picture", { picture })}
         aria-describedby={helpId}
         onkeydown={(event) => scene?.handleKeyDown(event)}
       >
@@ -87,11 +88,11 @@
     {/key}
     {#if failure}
       <p class="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-white/70">
-        The {picture} could not be drawn: {failure}. It needs WebGL 2 and a model that can embed multiple texts.
+        {t("embeddingartcanvas.the")} {picture} {t("embeddingartcanvas.could_not_be_drawn")} {failure}{t("embeddingartcanvas.it_needs_webgl_2_and_a_model_that_can_embed_multiple_texts")}
       </p>
     {:else if !ready}
       <p class="pointer-events-none absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-white/70" role="status">
-        Preparing visualization…
+        {t("embeddingartcanvas.preparing_visualization")}
       </p>
     {/if}
   {:else}

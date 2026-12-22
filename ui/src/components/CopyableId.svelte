@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { Check, Copy } from "@lucide/svelte";
   import { copyText } from "$lib/clipboard";
   import { cn } from "$lib/utils.js";
@@ -26,8 +27,8 @@
 <button
   type="button"
   onclick={copy}
-  title={copied ? "Copied!" : `Copy ${value}`}
-  aria-label={copied ? `Copied ${value}` : `Copy ${value}`}
+  title={copied ? t("copyableid.copied") : t("copyableid.copy_value", { value })}
+  aria-label={copied ? t("copyableid.copied_value", { value }) : t("copyableid.copy_value", { value })}
   class={cn(
     "group/copy hover:bg-muted inline-flex max-w-full cursor-pointer items-center gap-1 rounded px-1 text-left break-all",
     className,

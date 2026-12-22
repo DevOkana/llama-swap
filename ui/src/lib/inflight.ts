@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import type { PerfDevice } from "./types";
 
 export interface InflightGPUDisplay {
@@ -6,7 +7,7 @@ export interface InflightGPUDisplay {
 }
 
 export function inflightGPUDisplay(ids: string[] | undefined, devices: PerfDevice[]): InflightGPUDisplay {
-  if (!ids?.length) return { label: "—", title: "GPU assignment unavailable" };
+  if (!ids?.length) return { label: "—", title: t("inflight.gpu_unavailable") };
   const resolved = ids.map((id) => {
     const normalized = id.toLowerCase();
     const device = devices.find((candidate) =>

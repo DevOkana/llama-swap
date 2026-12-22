@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import type { Startup } from "$lib/managerSettings";
   let { startup }: { startup: Startup } = $props();
   const rows = $derived([
@@ -13,14 +14,14 @@
 </script>
 
 <section class="min-w-0 space-y-2 rounded-lg border p-4 text-sm" aria-labelledby="manager-startup-title">
-  <h4 id="manager-startup-title" class="text-sm font-semibold text-muted-foreground">Startup flags</h4>
+  <h4 id="manager-startup-title" class="text-sm font-semibold text-muted-foreground">{t("startupflags.startup_flags")}</h4>
   <p class="text-xs text-muted-foreground">
-    Read only. Change these flags in the systemd unit or container settings, then restart llama-swap.
+    {t("startupflags.read_only_change_these_flags_in_the_systemd_unit_or_container_settings")}
   </p>
   <div class="overflow-x-auto">
     <table class="w-full text-left text-xs">
       <thead class="text-muted-foreground">
-        <tr><th class="py-1 font-normal">Flag</th><th class="hidden px-2 font-normal sm:table-cell">Docker env</th><th class="font-normal">Value</th></tr>
+        <tr><th class="py-1 font-normal">{t("startupflags.flag")}</th><th class="hidden px-2 font-normal sm:table-cell">{t("startupflags.docker_env")}</th><th class="font-normal">{t("startupflags.value")}</th></tr>
       </thead>
       <tbody class="divide-y">
         {#each rows as [flag, env, value] (flag)}

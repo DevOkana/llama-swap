@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { onMount } from "svelte";
   import { hasListedModels, models, playgroundModels } from "../../stores/api";
   import { persistentStore } from "../../stores/persistent";
@@ -11,7 +12,7 @@
   import { managerKeyPath } from "../../lib/manager";
   import { createCatalogTurn, catalogMessages, catalogTool } from "../../lib/managerAgent";
   import { DOCS_AGENT_SYSTEM_PROMPT } from "../../lib/prompts/docsAgent";
-  import { pickSuggestions } from "../../lib/prompts/docsSuggestions";
+  import { suggestionLabel, pickSuggestions } from "../../lib/prompts/docsSuggestions";
   import { docsAgentStreaming } from "../../stores/playgroundActivity";
   import { getTextContent, type ChatMessage, type GenerationStats } from "../../lib/types";
   import { isSubmitEnter } from "../../lib/ime";
@@ -101,11 +102,11 @@
   let visibleSuggestions = $derived.by(() => {
     if (messages.length > 0 || !pageContextEnabled) return suggestions;
     const route = pageContextRoute.toLowerCase();
-    const question = route.includes("/models/") ? "Why is this model waiting or using this GPU?"
-      : route.includes("/manager") ? "What do my Model Manager tasks mean?"
-      : route.includes("/settings") ? "Which settings affect model loading and request routing?"
-      : route.includes("/activity") ? "What do the recent request errors tell me?"
-      : "What is happening on each GPU right now?";
+    const question = route.includes("/models/") ? t("docsinterface.question_gpu_model")
+      : route.includes("/manager") ? t("docsinterface.question_tasks")
+      : route.includes("/settings") ? t("docsinterface.question_settings")
+      : route.includes("/activity") ? t("docsinterface.question_errors")
+      : t("docsinterface.question_gpu");
     return [{ number: 0, question }, ...suggestions.slice(0, 2)];
   });
   let toolsLoaded = $state(false);
@@ -114,7 +115,7 @@
   let announcement = $derived.by(() => {
     if (isStreaming) return "";
     const last = messages.at(-1);
-    return last?.role === "assistant" ? `Support reply: ${getTextContent(last.content).slice(0, 240)}` : "";
+    return last?.role === "assistant" ? t("docsinterface.support_reply", { reply: getTextContent(last.content).slice(0, 240) }) : "";
   });
 
   type DisplayMessage =
@@ -380,7 +381,7 @@
       patchLast({ interrupted: "cancelled" });
       return;
     }
-    appendError(error instanceof Error ? error.message : "An error occurred");
+    appendError(error instanceof Error ? error.message : t("docsinterface.an_error_occurred"));
   }
 
   /** The conversation to send, with the Docs Agent's prompt prepended. */
@@ -531,8 +532,7 @@
 
         case "max_iterations":
           agentNotice =
-            `Stopped after ${event.n} tool ${event.n === 1 ? "round" : "rounds"}. ` +
-            `Send another message to continue.`;
+            event.n === 1 ? t("docsinterface.stopped_one", { count: event.n }) : t("docsinterface.stopped_many", { count: event.n });
           break;
 
         case "error":
@@ -582,47 +582,47 @@
       <HistoryMenu {history} disabled={isStreaming} onSelect={selectHistory} onCleared={conversation.detach} />
       <ModelSelector
         bind:value={$selectedModelStore}
-        placeholder="Select a tool-capable model..."
+        placeholder={t("docsinterface.select_a_tool_capable_model")}
         disabled={isStreaming}
         match={{ capabilities: ["function_calling"] }}
         onchange={() => (modelSelectionTouched = true)}
       />
-      <Button variant="outline" class="shrink-0" onclick={newChat} disabled={messages.length === 0 && !isStreaming} title="New chat">
+      <Button variant="outline" class="shrink-0" onclick={newChat} disabled={messages.length === 0 && !isStreaming} title={t("docsinterface.new_chat")}>
         <SquarePen />
-        <span class="hidden sm:inline">New Chat</span>
+        <span class="hidden sm:inline">{t("docsinterface.new_chat_2")}</span>
       </Button>
     </div>
     {#if $selectedModelStore && $models.length > 0 && !selectedModelReady}
       <p class="text-muted-foreground mt-2 text-xs" role="status">
-        {$selectedModelStore} is not loaded. Sending a request will ask llama-swap to load it; it may wait for capacity.
+        {$selectedModelStore} {t("docsinterface.is_not_loaded_sending_a_request_will_ask_llama_swap_to_load_it_it_may_")}
       </p>
     {/if}
     <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
       <label class="flex items-center gap-1.5">
         <input type="checkbox" bind:checked={pageContextEnabled} />
-        Use page context
+        {t("docsinterface.use_page_context")}
       </label>
-      {#if pageContextEnabled}<span class="text-muted-foreground" title={pageContextSummary}>Page: {pageContextSummary}</span>{/if}
+      {#if pageContextEnabled}<span class="text-muted-foreground" title={pageContextSummary}>{t("docsinterface.page")} {pageContextSummary}</span>{/if}
     </div>
     <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
       <label class="flex items-center gap-2 font-medium">
         <input type="checkbox" bind:checked={catalog} disabled={isStreaming || (!signedIn && !catalog)} />
-        Model Manager
+        {t("docsinterface.model_manager")}
       </label>
       {#if !signedIn}
-        <a class="text-muted-foreground underline" href="#/manager">Sign in to browse Hugging Face</a>
+        <a class="text-muted-foreground underline" href="#/manager">{t("docsinterface.sign_in_to_browse_hugging_face")}</a>
       {:else if catalog}
-        <span class="text-muted-foreground">Read only · Search terms go to Hugging Face.</span>
+        <span class="text-muted-foreground">{t("docsinterface.read_only_search_terms_go_to_hugging_face")}</span>
       {/if}
     </div>
   </div>
 
   {#if !$hasListedModels}
-    <EmptyState message="No models configured. Add models to your configuration to start chatting." />
+    <EmptyState message={t("docsinterface.no_models")} />
   {:else if toolsLoaded && toolDefs.length === 0}
     <EmptyState
       full
-      message="This server has no documentation indexed, so the docs tools are unavailable."
+      message={t("docsinterface.no_docs")}
     />
   {:else}
     <!-- Messages area -->
@@ -636,18 +636,18 @@
       {:else if messages.length === 0 && catalog}
         <EmptyState full>
           <div class="space-y-3 text-center text-sm">
-            <p>Find GGUF models on Hugging Face and compare download sizes.</p>
+            <p>{t("docsinterface.find_gguf_models_on_hugging_face_and_compare_download_sizes")}</p>
             <Button variant="outline" disabled={!canSend} onclick={() => ask("List Qwen4 GGUF models on Hugging Face.")}>
-              Find Qwen4 models
+              {t("docsinterface.find_qwen4_models")}
             </Button>
           </div>
         </EmptyState>
       {:else if messages.length === 0}
         <EmptyState full>
           <div class="w-full max-w-xl px-4 text-center">
-            <p class="text-foreground text-sm font-medium">Ask llama-swap about llama-swap</p>
+            <p class="text-foreground text-sm font-medium">{t("docsinterface.ask_llama_swap_about_llama_swap")}</p>
             <p class="mt-1 text-sm">
-              Choose a topic below or ask a question to get started.
+              {t("docsinterface.choose_a_topic_below_or_ask_a_question_to_get_started")}
             </p>
             <div class="mt-4 flex flex-col gap-2">
               {#each visibleSuggestions as suggestion (suggestion.number)}
@@ -655,13 +655,13 @@
                   type="button"
                   class="hover:bg-muted/70 disabled:hover:bg-transparent min-h-14 rounded-md border px-3 py-2 text-left text-sm transition-colors disabled:opacity-50"
                   disabled={!canSend}
-                  onclick={() => ask(suggestion.question)}
+                  onclick={() => ask(suggestionLabel(suggestion))}
                 >
                   <!-- The number is the topic's place in the pool, not this
                        button's place on screen, so it stays muted: it labels
                        the question rather than competing with it. -->
                 {#if suggestion.number > 0}<span class="text-muted-foreground tabular-nums">#{suggestion.number}.</span>{/if}
-                  {suggestion.question}
+                  {suggestionLabel(suggestion)}
                 </button>
               {/each}
             </div>
@@ -673,11 +673,11 @@
                 onclick={refreshSuggestions}
               >
                 <RefreshCw />
-                Refresh topics
+                {t("docsinterface.refresh_topics")}
               </Button>
             </div>
             {#if !$selectedModelStore}
-              <p class="mt-3 text-xs">Select a model to get started.</p>
+              <p class="mt-3 text-xs">{t("docsinterface.select_a_model_to_get_started")}</p>
             {/if}
           </div>
         </EmptyState>
@@ -728,12 +728,10 @@
         <div class="mb-2 flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
           <TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <div class="min-w-0 flex-1">
-            The model described a tool call instead of making one. Recent llama-server
-            builds enable <code class="font-mono">--jinja</code> by default, but older ones
-            need it added explicitly. See the
-            <span class="font-mono">guides/model-runtime/writing-cmd</span> guide — ask about it here.
+            {t("docsinterface.the_model_described_a_tool_call_instead_of_making_one_recent_llama_ser")} <code class="font-mono">--jinja</code> {t("docsinterface.by_default_but_older_ones_need_it_added_explicitly_see_the")}
+            <span class="font-mono">{t("docsinterface.guides_model_runtime_writing_cmd")}</span> {t("docsinterface.guide_ask_about_it_here")}
           </div>
-          <Button variant="ghost" size="icon-sm" onclick={() => (showJinjaHint = false)} title="Dismiss">
+          <Button variant="ghost" size="icon-sm" onclick={() => (showJinjaHint = false)} title={t("docsinterface.dismiss")}>
             <X class="size-3" />
           </Button>
         </div>
@@ -742,7 +740,7 @@
       <ChatComposer
         bind:ref={inputRef}
         bind:value={userInput}
-        placeholder="Ask about llama-swap..."
+        placeholder={t("docsinterface.ask_about_llama_swap")}
         onkeydown={handleKeyDown}
         disabled={isStreaming || conversation.loading || !$selectedModelStore}
         streaming={isStreaming}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import * as Switch from "$lib/components/ui/switch";
   import { Input } from "$lib/components/ui/input";
   import { detectionLabel } from "$lib/managerSettings";
@@ -26,7 +27,7 @@
       step="any"
       disabled={value === 0}
       value={value === 0 ? shown : Number.isFinite(value) ? value : undefined}
-      placeholder={value === 0 ? "Unknown" : "Enter a limit"}
+      placeholder={value === 0 ? t("memorylimit.unknown") : t("memorylimit.enter_a_limit")}
       oninput={(e) => (value = e.currentTarget.valueAsNumber)}
     />
   </label>

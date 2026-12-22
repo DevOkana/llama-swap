@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import type { Component } from "svelte";
   import ChatInterface from "../components/playground/ChatInterface.svelte";
   import ImageInterface from "../components/playground/ImageInterface.svelte";
@@ -42,7 +43,7 @@
       class="w-full justify-start overflow-x-auto max-sm:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {#each playgroundTabs as tab (tab.id)}
-        <TabsTrigger value={tab.id}>{tab.label}</TabsTrigger>
+        <TabsTrigger value={tab.id}>{t(tab.label)}</TabsTrigger>
       {/each}
     </TabsList>
 

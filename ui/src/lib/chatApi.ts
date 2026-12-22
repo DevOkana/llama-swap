@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import type { ChatMessage, ContentPart } from "./types";
 import { playgroundRequestHeaders } from "./playgroundSession";
 import { apiFetch } from "./uiAuth";
@@ -84,7 +85,7 @@ export interface ChatOptions {
 function parseDataUrl(url: string): { media_type: string; data: string } {
   const match = /^data:([^;]+);base64,(.*)$/i.exec(url);
   if (!match) {
-    throw new Error("Image is not a base64 data URL");
+    throw new Error(t("chatapi.image_is_not_a_base64_data_url"));
   }
   return { media_type: match[1], data: match[2] };
 }
@@ -235,7 +236,7 @@ export function buildRequest(
 ): { url: string; body: object } {
   const url = "/" + endpoint;
   if (options?.tools?.length && endpoint !== "v1/chat/completions") {
-    throw new Error("Tool calling is only supported on /v1/chat/completions");
+    throw new Error(t("chatapi.tool_calling_is_only_supported_on_v1_chat_completions"));
   }
   switch (endpoint) {
     case "v1/messages":
@@ -572,18 +573,18 @@ export async function* streamChatCompletion(
     const errorText = await response.text();
     const rejectedExtension = response.status === 400 && askedForTimings && errorText.includes(PER_TOKEN_TIMINGS_FIELD);
     if (!rejectedExtension) {
-      throw new Error(`Chat API error: ${response.status} - ${errorText}`);
+      throw new Error(t("chatapi.chat_api_error", { status: response.status, error: errorText }));
     }
     perTokenTimingsWanted = false;
     response = await send(false);
     if (!response.ok) {
-      throw new Error(`Chat API error: ${response.status} - ${await response.text()}`);
+      throw new Error(t("chatapi.chat_api_error", { status: response.status, error: await response.text() }));
     }
   }
 
   const reader = response.body?.getReader();
   if (!reader) {
-    throw new Error("Response body is not readable");
+    throw new Error(t("chatapi.response_body_is_not_readable"));
   }
 
   try {

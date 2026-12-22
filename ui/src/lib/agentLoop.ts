@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import type { ChatMessage, ToolCall } from "./types";
 import type { StreamChunk, ToolCallDelta } from "./chatApi";
 import type { ToolCallOutcome } from "./agentTools";
@@ -145,7 +146,7 @@ export async function* runAgent(
         yield { type: "done", reason: "aborted" };
         return;
       }
-      yield { type: "error", message: error instanceof Error ? error.message : "An error occurred" };
+      yield { type: "error", message: error instanceof Error ? error.message : t("agentloop.an_error_occurred") };
       yield { type: "done", reason: "error" };
       return;
     }

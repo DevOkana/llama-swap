@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { params } from "svelte-spa-router";
   import { models } from "../stores/api";
-  import { loadingMessage, loadingPercent, queuedModelStatus, statusDotColor } from "../stores/modelLoad";
+  import { modelStateLabel, loadingMessage, loadingPercent, queuedModelStatus, statusDotColor } from "../stores/modelLoad";
   import { placementStatus } from "../stores/manualPlacement";
   import type { Model } from "../lib/types";
   import ModelLoadButton from "../components/ModelLoadButton.svelte";
@@ -50,7 +51,7 @@
   let queued = $derived(queuedModelStatus(model, $models, $placementStatus));
   let message = $derived(
     queued
-      ? (queued.waitingFor ? `waiting for ${queued.waitingFor} to load` : "waiting to load")
+      ? (queued.waitingFor ? t("modeldetail.waiting_for", { model: queued.waitingFor }) : t("modeldetail.waiting_to_load"))
       : loadingMessage(model),
   );
 </script>
@@ -58,8 +59,8 @@
 <div class="flex h-full flex-col gap-3 overflow-y-auto p-0 sm:gap-4 sm:p-2">
   {#if !model}
     <Card.Root class="shrink-0 p-6">
-      <p class="text-muted-foreground">Model “{modelId}” not found.</p>
-      <a href="/" class="text-primary hover:underline">Back to Playground</a>
+      <p class="text-muted-foreground">{t("modeldetail.not_found", { model: modelId })}</p>
+      <a href="/" class="text-primary hover:underline">{t("modeldetail.back_to_playground")}</a>
     </Card.Root>
   {:else}
     <Card.Root class="shrink-0 gap-0 overflow-hidden py-0">
@@ -77,13 +78,13 @@
               {#if hasName}
                 <CopyableId value={model.id} class="-ml-1 font-mono text-xs" />
               {/if}
-              <span class="text-xs uppercase tracking-wide">{queued ? "queued" : model.state}</span>
+              <span class="text-xs uppercase tracking-wide">{modelStateLabel(queued ? "queued" : model.state)}</span>
               {#if percent !== undefined}
                 <span class="text-xs tabular-nums">{percent}%</span>
               {/if}
               {#if isReady}
-                <span class="text-xs" title={readySince ? `Ready since ${formatAbsoluteTime(readySince)}` : undefined}>
-                  up {uptime}
+                <span class="text-xs" title={readySince ? t("modeldetail.ready_since", { time: formatAbsoluteTime(readySince) }) : undefined}>
+                  {t("modeldetail.uptime", { uptime })}
                 </span>
               {/if}
             </div>
@@ -95,8 +96,8 @@
                 target="_blank"
                 rel="noopener noreferrer"
                 class="text-muted-foreground hover:text-foreground"
-                title="Open model server"
-                aria-label="Open model server"
+                title={t("modeldetail.open_model_server")}
+                aria-label={t("modeldetail.open_model_server")}
               >
                 <ExternalLink class="size-4" />
               </a>
@@ -112,7 +113,7 @@
         {/if}
         {#if model.aliases && model.aliases.length > 0}
           <div class="text-muted-foreground flex flex-wrap items-center gap-x-1 gap-y-1 text-xs">
-            <span>Aliases:</span>
+            <span>{t("modeldetail.aliases")}</span>
             {#each model.aliases as alias (alias)}
               <CopyableId value={alias} class="font-mono" />
             {/each}
@@ -136,9 +137,9 @@
 
     <Tabs value="activity" class="min-h-[min(20rem,70vh)] flex-1">
       <TabsList variant="line">
-        <TabsTrigger value="activity">Activity</TabsTrigger>
-        <TabsTrigger value="logs">Logs</TabsTrigger>
-        <TabsTrigger value="details">Details</TabsTrigger>
+        <TabsTrigger value="activity">{t("modeldetail.activity")}</TabsTrigger>
+        <TabsTrigger value="logs">{t("modeldetail.logs")}</TabsTrigger>
+        <TabsTrigger value="details">{t("modeldetail.details")}</TabsTrigger>
       </TabsList>
 
       <!-- Activity -->

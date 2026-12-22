@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
   import { compactActivitySource } from "$lib/activitySource";
   import { copyText } from "$lib/clipboard";
@@ -32,9 +33,9 @@
     <Tooltip.Trigger
       class="cursor-copy whitespace-nowrap font-mono text-primary hover:underline"
       onclick={copySource}
-      aria-label={copied ? "Copied full Tailcat caller ID" : "Copy full Tailcat caller ID"}
+      aria-label={copied ? t("sourcecell.copied_full_tailcat_caller_id") : t("sourcecell.copy_full_tailcat_caller_id")}
     >
-      {copied ? "Copied!" : display}
+      {copied ? t("sourcecell.copied") : display}
     </Tooltip.Trigger>
     <Tooltip.Content class="max-w-[32rem] break-all font-mono normal-case">
       {source}

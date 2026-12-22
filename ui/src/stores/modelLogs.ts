@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import { writable, type Readable } from "svelte/store";
 import { apiFetch, loginRequired } from "../lib/uiAuth";
 
@@ -37,7 +38,7 @@ export function streamModelLog(modelId: string): Readable<string> {
           signal,
         });
         if (!res.ok || !res.body) {
-          store.set(`Failed to load logs (HTTP ${res.status})\n`);
+          store.set(t("modellogs.http_error", { status: res.status }));
           if (res.status < 500 && res.status !== 408 && res.status !== 429) return;
           failed = true;
         } else {
@@ -61,7 +62,7 @@ export function streamModelLog(modelId: string): Readable<string> {
       } catch (err) {
         if (signal.aborted) return;
         console.error(`Failed to stream logs for ${modelId}:`, err);
-        store.set(`Failed to load logs: ${String(err)}\n`);
+        store.set(t("modellogs.error", { error: String(err) }));
         failed = true;
       }
       failures = failed ? failures + 1 : 0;

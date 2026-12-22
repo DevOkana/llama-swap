@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import { mergeRouting, mergeSettings } from "./managerDraft";
 import { ManagerSession } from "./managerSession.svelte";
 import { active, ManagerError, type StorageDevice, type StorageItem, type Task } from "./manager";
@@ -81,7 +82,7 @@ export class SettingsStore extends ManagerSession {
       }
     } catch (error) {
       if (!signal.aborted) {
-        this.placementRuntimeError = error instanceof Error ? error.message : "Could not refresh runtime GPU status.";
+        this.placementRuntimeError = error instanceof Error ? error.message : t("managersettingsstoresvelte.could_not_refresh_runtime_gpu_status");
         if (error instanceof ManagerError && [401, 403].includes(error.status)) this.fail(error);
       }
     } finally {
@@ -124,7 +125,7 @@ export class SettingsStore extends ManagerSession {
       this.api<SettingsResponse>("settings"),
       this.api<RoutingResponse>("routing?suggest=gpu"),
     ]);
-    if (response.configSha !== routing.configSha) throw new Error("Configuration changed during refresh. Please retry.");
+    if (response.configSha !== routing.configSha) throw new Error(t("managersettingsstoresvelte.configuration_changed_during_refresh_please_retry"));
     const keepConflict = (merge: () => void) => {
       try {
         merge();
@@ -169,7 +170,7 @@ export class SettingsStore extends ManagerSession {
       this.storageItems = items.items ?? [];
       this.storageLoaded = true;
     } catch (error) {
-      this.storageError = error instanceof Error ? error.message : "Could not load storage.";
+      this.storageError = error instanceof Error ? error.message : t("managersettingsstoresvelte.could_not_load_storage");
       if (error instanceof ManagerError && [401, 403].includes(error.status)) this.fail(error);
     } finally {
       this.storageLoading = false;
@@ -183,7 +184,7 @@ export class SettingsStore extends ManagerSession {
     try {
       this.trackStorageTask(await this.api<Task>("storage/duplicates", {}), "scan");
     } catch (error) {
-      this.storageError = error instanceof Error ? error.message : "Could not start duplicate scan.";
+      this.storageError = error instanceof Error ? error.message : t("managersettingsstoresvelte.could_not_start_duplicate_scan");
       if (error instanceof ManagerError && [401, 403].includes(error.status)) this.fail(error);
     } finally {
       this.storageLoading = false;
@@ -198,7 +199,7 @@ export class SettingsStore extends ManagerSession {
       this.trackStorageTask(await this.api<Task>("storage/delete", { identities }), "delete");
       return true;
     } catch (error) {
-      this.storageError = error instanceof Error ? error.message : "Could not start deletion.";
+      this.storageError = error instanceof Error ? error.message : t("managersettingsstoresvelte.could_not_start_deletion");
       if (error instanceof ManagerError && [401, 403].includes(error.status)) this.fail(error);
       return false;
     } finally {
@@ -212,7 +213,7 @@ export class SettingsStore extends ManagerSession {
       await this.api("tasks/" + encodeURIComponent(this.storageTask.id) + "/cancel", {});
       await this.pollStorageTask();
     } catch (error) {
-      this.storageError = error instanceof Error ? error.message : "Could not cancel task.";
+      this.storageError = error instanceof Error ? error.message : t("managersettingsstoresvelte.could_not_cancel_task");
     }
   }
 
@@ -235,7 +236,7 @@ export class SettingsStore extends ManagerSession {
       const tasks = await this.api<Task[]>("tasks");
       const current = tasks.find((item) => item.id === task.id);
       if (!current) {
-        this.storageError = "The storage task is no longer available.";
+        this.storageError = t("managersettingsstoresvelte.the_storage_task_is_no_longer_available");
         this.storageTask = undefined;
         return;
       }
@@ -243,7 +244,7 @@ export class SettingsStore extends ManagerSession {
       if (active(current)) this.scheduleStoragePoll();
       else await this.loadStorage();
     } catch (error) {
-      this.storageError = error instanceof Error ? error.message : "Could not update storage task.";
+      this.storageError = error instanceof Error ? error.message : t("managersettingsstoresvelte.could_not_update_storage_task");
       if (error instanceof ManagerError && [401, 403].includes(error.status)) this.fail(error);
     }
   }
@@ -288,7 +289,7 @@ export class SettingsStore extends ManagerSession {
     } catch (e) {
       if (!(e instanceof ManagerError && e.status === 409)) throw e;
       await this.refresh("none");
-      this.error = "The configuration changed. Latest settings loaded. Review them before saving again.";
+      this.error = t("managersettingsstoresvelte.the_configuration_changed_latest_settings_loaded_review_them_before_saving_");
       return;
     }
     if (this.waiting) this.watchTasks(() => this.waiting, () => this.run(() => this.poll()));
@@ -301,7 +302,7 @@ export class SettingsStore extends ManagerSession {
     if (!task) {
       this.task = undefined;
       await this.refresh("none");
-      this.error = "The task is no longer available. Review the current settings.";
+      this.error = t("managersettingsstoresvelte.the_task_is_no_longer_available_review_the_current_settings");
       return;
     }
     this.task = task;
@@ -312,7 +313,7 @@ export class SettingsStore extends ManagerSession {
     return this.run(async () => {
       const current = await this.api<RoutingResponse>("routing?suggest=gpu");
       const models = current.running ?? [];
-      if (!models.length) { this.error = "No loaded models are blocking the config update."; return; }
+      if (!models.length) { this.error = t("managersettingsstoresvelte.no_loaded_models_are_blocking_the_config_update"); return; }
       await this.api("unload-models", { models });
       this.routing = current;
       this.routingDraft = routingDraft(current);
@@ -322,14 +323,14 @@ export class SettingsStore extends ManagerSession {
 
   private async finish(task: Task) {
     await this.refresh(task.state === "done" ? this.scope : "none");
-    const what = task.kind !== "routing" ? "Settings" : this.scope === "models" ? "Models and groups" : "Router";
+    const what = task.kind !== "routing" ? t("managersettingsstoresvelte.settings") : this.scope === "models" ? t("managersettingsstoresvelte.models_and_groups") : t("managersettingsstoresvelte.router");
     if (task.state === "done") {
-      this.notice = what + " saved.";
-      if (this.conflict) this.error = "Other unsaved edits conflict with a newer change: " + this.conflict;
+      this.notice = t("managersettingsstoresvelte.saved", { what });
+      if (this.conflict) this.error = t("managersettingsstoresvelte.conflict", { conflict: this.conflict });
     } else
       this.error =
         task.error ||
         task.message ||
-        (task.state === "cancelled" ? what + " update cancelled." : what + " update failed.");
+        (task.state === "cancelled" ? t("managersettingsstoresvelte.update_cancelled", { what }) : t("managersettingsstoresvelte.update_failed", { what }));
   }
 }

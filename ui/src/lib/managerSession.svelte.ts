@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import { createContext } from "svelte";
 import { manager, managerKeyPath, ManagerError } from "./manager";
 
@@ -68,11 +69,11 @@ export abstract class ManagerSession {
       this.disabled = e.status === 403;
       this.login = !this.disabled;
       this.error = this.disabled
-        ? "Access denied. Check the request origin, modelManager.enabled and modelManager.apiKeys."
+        ? t("managersessionsvelte.access_denied")
         : wrong
-          ? "Invalid or expired manager key."
+          ? t("managersessionsvelte.invalid_or_expired_manager_key")
           : "";
-    } else this.error = e instanceof Error ? e.message : "Connection failed.";
+    } else this.error = e instanceof Error ? e.message : t("managersessionsvelte.connection_failed");
   }
 
   protected async run(action: () => Promise<void>) {

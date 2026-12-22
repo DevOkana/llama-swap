@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { renderMarkdown, escapeHtml, renderStreamingMarkdown, createStreamingCache } from "../../lib/markdown";
   import type { RenderedBlock } from "../../lib/markdown";
   import { Copy, Check, Pencil, X, Save, RefreshCw, ChevronDown, ChevronRight, Brain, Code } from "@lucide/svelte";
@@ -194,7 +195,7 @@
         pre.setAttribute('data-copy-btn', 'true');
         const btn = document.createElement('button');
         btn.className = 'code-copy-btn';
-        btn.title = 'Copy code';
+        btn.title = t("chatmessage.copy_code");
         btn.innerHTML = COPY_SVG;
         btn.addEventListener('click', async () => {
           const text = pre.querySelector('code')?.textContent ?? pre.textContent ?? '';
@@ -229,18 +230,18 @@
             aria-expanded={showReasoning}
           >
             <Brain class="size-3.5 shrink-0" />
-            <span class="font-medium">Reasoning</span>
+            <span class="font-medium">{t("chatmessage.reasoning")}</span>
             {#if stats?.reasoning}
               <MessageStats phase={stats.reasoning} kind="reasoning" />
             {:else}
               <span>
-                {reasoning_content.length} chars{#if !isReasoning && reasoningTimeMs > 0}, {formatDuration(reasoningTimeMs, { precision: 1, subSecondMs: true })}{/if}
+                {reasoning_content.length} {t("chatmessage.chars")}{#if !isReasoning && reasoningTimeMs > 0}, {formatDuration(reasoningTimeMs, { precision: 1, subSecondMs: true })}{/if}
               </span>
             {/if}
             {#if isReasoning}
               <span class="flex items-center gap-1">
                 <span class="bg-primary h-1.5 w-1.5 animate-pulse rounded-full"></span>
-                thinking…
+                {t("chatmessage.thinking")}
               </span>
             {/if}
             {#if showReasoning}
@@ -265,7 +266,7 @@
             >
               <img
                 src={imageUrl}
-                alt="Image {idx + 1}"
+                alt={t("chatmessage.image", { count: idx + 1 })}
                 class="max-h-64"
               />
             </button>
@@ -296,7 +297,7 @@
           {/each}
           {@html renderedParts.pendingHtml}
           {#if isStreaming && isQueued}
-            <span class="text-muted-foreground text-xs" role="status">Queued</span>
+            <span class="text-muted-foreground text-xs" role="status">{t("chatmessage.queued")}</span>
           {:else if isStreaming && !isReasoning}
             <span class="inline-block w-2 h-4 bg-current animate-pulse ml-0.5"></span>
           {/if}
@@ -316,13 +317,13 @@
                   size="icon-xs"
                   class="text-muted-foreground"
                   onclick={onRegenerate}
-                  title={interrupted ? "Retry" : "Regenerate response"}
+                  title={interrupted ? t("chatmessage.retry") : t("chatmessage.regenerate")}
                 >
                   <RefreshCw />
                 </Button>
               {/if}
               {#if interrupted === "cancelled"}
-                <span class="text-muted-foreground px-1 text-xs">Cancelled</span>
+                <span class="text-muted-foreground px-1 text-xs">{t("chatmessage.cancelled")}</span>
               {/if}
               {#if hasMessageText}
                 <Button
@@ -330,7 +331,7 @@
                   size="icon-xs"
                   class="text-muted-foreground"
                   onclick={copyToClipboard}
-                  title={copied ? "Copied!" : "Copy to clipboard"}
+                  title={copied ? t("chatmessage.copied") : t("chatmessage.copy_to_clipboard")}
                 >
                   {#if copied}
                     <Check class="text-success" />
@@ -343,7 +344,7 @@
                   size="icon-xs"
                   class={showRaw ? "text-primary" : "text-muted-foreground"}
                   onclick={() => showRaw = !showRaw}
-                  title={showRaw ? "Show rendered" : "Show raw"}
+                  title={showRaw ? t("chatmessage.show_rendered") : t("chatmessage.show_raw")}
                 >
                   <Code />
                 </Button>
@@ -354,7 +355,7 @@
             <button
               class="text-muted-foreground hover:text-foreground ml-auto inline-flex items-center gap-1 rounded-md px-1 py-0.5 transition-colors"
               onclick={() => statsExpanded = !statsExpanded}
-              title={statsExpanded ? "Hide detailed stats" : "Show detailed stats"}
+              title={statsExpanded ? t("chatmessage.hide_detailed_stats") : t("chatmessage.show_detailed_stats")}
               aria-expanded={statsExpanded}
             >
               {#if statsExpanded}
@@ -382,13 +383,13 @@
             onkeydown={handleKeyDown}
           />
           <div class="flex justify-end gap-1">
-            <Button variant="ghost" size="sm" onclick={cancelEdit} title="Cancel">
+            <Button variant="ghost" size="sm" onclick={cancelEdit} title={t("chatmessage.cancel")}>
               <X />
-              Cancel
+              {t("chatmessage.cancel")}
             </Button>
-            <Button size="sm" onclick={saveEdit} title="Save and resend">
+            <Button size="sm" onclick={saveEdit} title={t("chatmessage.save_and_resend")}>
               <Save />
-              Send
+              {t("chatmessage.send")}
             </Button>
           </div>
         </div>
@@ -403,7 +404,7 @@
                 >
                   <img
                     src={imageUrl}
-                    alt="Image {idx + 1}"
+                    alt={t("chatmessage.image", { count: idx + 1 })}
                     class="max-w-[200px]"
                   />
                 </button>
@@ -432,7 +433,7 @@
                 size="icon-xs"
                 class="text-muted-foreground"
                 onclick={copyToClipboard}
-                title={copied ? "Copied!" : "Copy to clipboard"}
+                title={copied ? t("chatmessage.copied") : t("chatmessage.copy_to_clipboard")}
               >
                 {#if copied}
                   <Check class="text-success" />
@@ -442,7 +443,7 @@
               </Button>
             {/if}
             {#if canEdit}
-              <Button variant="ghost" size="icon-xs" class="text-muted-foreground" onclick={startEdit} title="Edit message">
+              <Button variant="ghost" size="icon-xs" class="text-muted-foreground" onclick={startEdit} title={t("chatmessage.edit_message")}>
                 <Pencil />
               </Button>
             {/if}
@@ -456,8 +457,8 @@
 {#if showEditDialog}
   <TextEditDialog
     value={textContent}
-    title="Edit message"
-    saveLabel="Send"
+    title={t("chatmessage.edit_message")}
+    saveLabel={t("chatmessage.send")}
     onsave={saveDialogEdit}
     oncancel={() => (showEditDialog = false)}
   />
@@ -475,7 +476,7 @@
     <button
       class="absolute right-4 top-4 rounded-lg bg-white/10 p-2 text-white transition-colors hover:bg-white/20"
       onclick={() => closeModal()}
-      title="Close"
+      title={t("chatmessage.close")}
     >
       <X class="size-6" />
     </button>

@@ -1,3 +1,4 @@
+import { t, intlLocale } from "$lib/i18n/index.svelte.js";
 // Shared display formatters used across the UI.
 
 export interface FormatDurationOptions {
@@ -26,7 +27,7 @@ export function formatSpeed(speed: number): string {
  * those are rendered as "unknown" instead of a negative number.
  */
 export function formatTokenCount(count: number): string {
-  return count < 0 ? "unknown" : count.toLocaleString();
+  return count < 0 ? "unknown" : count.toLocaleString(intlLocale());
 }
 
 /** Format a byte count as B / KB / MB. */
@@ -38,7 +39,7 @@ export function formatFileSize(bytes: number): string {
 
 /** Format a hardware capacity using binary units through TiB. */
 export function formatCapacity(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "Not detected";
+  if (!Number.isFinite(bytes) || bytes <= 0) return t("format.not_detected");
   const units = ["B", "KiB", "MiB", "GiB", "TiB"];
   let value = bytes;
   let unit = 0;
@@ -69,12 +70,12 @@ export function formatRelativeTime(timestamp: string): string {
   const now = new Date();
   const date = new Date(timestamp);
   const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-  if (diffInSeconds < 5) return "now";
-  if (diffInSeconds < 60) return `${diffInSeconds}s ago`;
+  if (diffInSeconds < 5) return t("format.now");
+  if (diffInSeconds < 60) return t("format.ago_s", { count: diffInSeconds });
   const diffInMinutes = Math.floor(diffInSeconds / 60);
-  if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
+  if (diffInMinutes < 60) return t("format.ago_m", { count: diffInMinutes });
   const diffInHours = Math.floor(diffInMinutes / 60);
-  if (diffInHours < 24) return `${diffInHours}h ago`;
+  if (diffInHours < 24) return t("format.ago_h", { count: diffInHours });
   return formatAbsoluteTime(timestamp);
 }
 

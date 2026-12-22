@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { t } from "$lib/i18n/index.svelte.js";
   import type { Component, ComponentType, SvelteComponent } from "svelte";
   import Router, { replace } from "svelte-spa-router";
   import { wrap } from "svelte-spa-router/wrap";
@@ -65,40 +66,42 @@
     "*": wrap({ asyncComponent: () => import("./routes/Activity.svelte"), loadingComponent: RouteLoading }),
   };
 
-  const routeTitles: Record<string, string> = {
-    "/": "Activity",
-    "/playground": "Playground",
-    "/help": "Help",
-    "/models": "Models",
-    "/activity": "Activity",
-    "/logs": "Logs",
-    "/settings": "Settings",
-    "/performance": "Performance",
-    "/manager": "Model Manager",
-    "/hardware": "Hardware",
-    "/tailcat": "Tailcat",
-  };
+  const routeTitles: Record<string, string> = $derived({
+    "/": t("app.route_activity"),
+    "/playground": t("app.route_playground"),
+    "/help": t("app.route_help"),
+    "/models": t("app.route_models"),
+    "/activity": t("app.route_activity"),
+    "/logs": t("app.route_logs"),
+    "/settings": t("app.route_settings"),
+    "/performance": t("app.route_performance"),
+    "/manager": t("app.route_manager"),
+    "/hardware": t("app.route_hardware"),
+    "/tailcat": t("app.route_tailcat"),
+  });
 
   // The phone header is tight (sidebar button, title, profile picker), so the
   // Playground's tab picker there shows the tab name alone rather than the
   // full "Playground / Chat", which would truncate to nothing useful.
   let playgroundTabLabel = $derived(
-    playgroundTabs.find((t) => t.id === $selectedPlaygroundTab)?.label ?? "Playground"
+    playgroundTabs.some((tab) => tab.id === $selectedPlaygroundTab)
+      ? t(playgroundTabs.find((tab) => tab.id === $selectedPlaygroundTab)!.label)
+      : t("app.route_playground")
   );
 
   let sectionTitle = $derived.by(() => {
     if ($currentRoute === "/playground") {
       const tab = playgroundTabs.find((t) => t.id === $selectedPlaygroundTab);
-      return `Playground / ${tab?.label ?? ""}`;
+      return t("app.playground_title", { tab: tab ? t(tab.label) : "" });
     }
     if ($currentRoute.startsWith("/models/")) {
       const id = $currentRoute.slice("/models/".length);
-      return id ? `Models / ${decodeURIComponent(id)}` : "Models";
+      return id ? t("app.model_title", { model: decodeURIComponent(id) }) : t("app.route_models");
     }
     if ($currentRoute === "/models") {
-      return "Models";
+      return t("app.route_models");
     }
-    return routeTitles[$currentRoute] ?? "Activity";
+    return routeTitles[$currentRoute] ?? t("app.route_activity");
   });
 
   // While inference is paused a banner is fixed across the top of the window.
@@ -175,7 +178,10 @@
     >
       <Pause class="size-4 shrink-0" />
       <span class="truncate">
-        Inference is paused.<span class="hidden sm:inline">{" "}All inference requests are rejected until you resume.</span>
+        {t("inference.is_paused")}
+      </span>
+      <span class="hidden sm:inline">
+        {t("inference.requests_rejected_until_resume")}
       </span>
       <button
         type="button"
@@ -188,7 +194,7 @@
         {:else}
           <Play class="size-3" />
         {/if}
-        Resume
+        {t("inference.resume")}
       </button>
     </div>
   {/if}
@@ -214,7 +220,7 @@
           <DropdownMenu.Root>
             <DropdownMenu.Trigger
               class="hover:bg-muted -mx-1 flex min-w-0 items-center gap-1 rounded-md px-1 py-1 sm:hidden"
-              aria-label="Switch playground tab"
+              aria-label={t("inference.switch_playground_tab")}
             >
               <span class="truncate text-sm font-semibold">{playgroundTabLabel}</span>
               <ChevronDown class="text-muted-foreground size-4 shrink-0" />
@@ -225,7 +231,7 @@
                   <Check
                     class="size-4 {$selectedPlaygroundTab === tab.id ? '' : 'invisible'}"
                   />
-                  {tab.label}
+                  {t(tab.label)}
                 </DropdownMenu.Item>
               {/each}
             </DropdownMenu.Content>
@@ -238,13 +244,13 @@
               href="https://github.com/mostlygeek/llama-swap/discussions/771"
               target="_blank"
               rel="noopener noreferrer"
-              title="Performance monitoring is experimental. Share feedback in discussion #771."
+              title={t("performance.experimental")}
               class="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 hover:bg-amber-500/20 dark:text-amber-400"
             >
-              <FlaskConical class="size-3.5" aria-label="Experimental" />
+              <FlaskConical class="size-3.5" aria-label={t("app.experimental")} />
               <!-- icon only on the narrowest screens, so the profile selector fits -->
               <span class="hidden min-[400px]:inline"
-                >Experimental<span class="hidden sm:inline">, please share feedback</span></span
+                >{t("app.experimental")}<span class="hidden sm:inline">, {t("share.feedback")}</span></span
               >
             </a>
           {/if}
@@ -252,7 +258,7 @@
         <div class="ml-auto flex items-center gap-3">
           {#if $profiles.length > 0}
             <div class="flex items-center gap-2">
-              <span class="text-muted-foreground hidden text-xs sm:inline">Profile</span>
+              <span class="text-muted-foreground hidden text-xs sm:inline">{t("sidebar.profile")}</span>
               <Select.Root
                 type="single"
                 value={$activeProfile ?? noProfileValue}
@@ -260,13 +266,13 @@
               >
                 <Select.Trigger
                   class="w-40"
-                  aria-label="Active profile"
+                  aria-label={t("profile.active")}
                   disabled={$pendingProfileSwitch !== undefined}
                 >
-                  {$activeProfile ?? "None"}
+                  {$activeProfile ?? t("common.none")}
                 </Select.Trigger>
                 <Select.Content>
-                  <Select.Item value={noProfileValue}>None</Select.Item>
+                  <Select.Item value={noProfileValue}>{t("common.none")}</Select.Item>
                   {#each $profiles as profile (profile.id)}
                     <Select.Item value={profile.id}>{profile.id}</Select.Item>
                   {/each}

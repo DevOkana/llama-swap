@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { stateLabel } from "$lib/i18n/states.js";
+  import { t, intlLocale } from "$lib/i18n/index.svelte.js";
   import { onMount } from "svelte";
   import { link } from "svelte-spa-router";
   import {
@@ -16,7 +18,7 @@
     setActiveProfile,
     pendingProfileSwitch,
   } from "../stores/api";
-  import { loadingMessage, loadingPercent, queuedModelStatus, statusDotColor } from "../stores/modelLoad";
+  import { modelStateLabel, loadingMessage, loadingPercent, queuedModelStatus, statusDotColor } from "../stores/modelLoad";
   import { placementStatus } from "../stores/manualPlacement";
   import {
     showUnlistedModels as showUnlisted,
@@ -78,10 +80,10 @@
 
   function peerRefreshTitle(peerID: string): string {
     const catalog = peerStatus[peerID]?.catalog;
-    if (!catalog) return "No model rules; this peer's models are listed in the config";
-    const parts = ["Refresh models from this peer"];
-    if (catalog.fetchedAt) parts.push(`Last fetched ${new Date(catalog.fetchedAt).toLocaleString()}`);
-    if (catalog.lastError) parts.push(`Last error: ${catalog.lastError}`);
+    if (!catalog) return t("modelsdash.no_model_rules_this_peer_s_models_are_listed_in_the_config");
+    const parts = [t("modelsdash.refresh_models_from_this_peer")];
+    if (catalog.fetchedAt) parts.push(t("modelsdash.last_fetched", { date: new Date(catalog.fetchedAt).toLocaleString(intlLocale()) }));
+    if (catalog.lastError) parts.push(t("modelsdash.last_error", { error: catalog.lastError }));
     return parts.join("\n");
   }
 
@@ -131,11 +133,11 @@
   // overwriting the stored choice, so it comes back once it has content again.
   let tabs = $derived.by(() => {
     const list: { id: ModelsDashTab; label: string; count: number }[] = [];
-    if (localModels.length > 0) list.push({ id: "local", label: "Local", count: localModels.length });
-    if (peerGroups.length > 0) list.push({ id: "peers", label: "Peers", count: peerModels.length });
-    if ($selectorModels.length > 0) list.push({ id: "selectors", label: "Selectors", count: $selectorModels.length });
-    if ($profiles.length > 0) list.push({ id: "profiles", label: "Profiles", count: $profiles.length });
-    if (list.length === 0) list.push({ id: "local", label: "Local", count: 0 });
+    if (localModels.length > 0) list.push({ id: "local", label: t("modelsdash.local"), count: localModels.length });
+    if (peerGroups.length > 0) list.push({ id: "peers", label: t("modelsdash.peers"), count: peerModels.length });
+    if ($selectorModels.length > 0) list.push({ id: "selectors", label: t("modelsdash.selectors"), count: $selectorModels.length });
+    if ($profiles.length > 0) list.push({ id: "profiles", label: t("modelsdash.profiles"), count: $profiles.length });
+    if (list.length === 0) list.push({ id: "local", label: t("modelsdash.local"), count: 0 });
     return list;
   });
   let currentTab = $derived<ModelsDashTab>(
@@ -233,7 +235,7 @@
         <div class="text-muted-foreground truncate text-xs italic" title={message}>{message}</div>
       {:else if queued}
         <div class="text-muted-foreground truncate text-xs italic" title={queued.label}>
-          {queued.waitingFor ? `waiting for ${queued.waitingFor} to load` : "waiting to load"}
+          {queued.waitingFor ? t("modeldetail.waiting_for", { model: queued.waitingFor }) : t("modeldetail.waiting_to_load")}
         </div>
       {/if}
     </a>
@@ -248,10 +250,10 @@
       {/if}
     {/if}
     <span class="text-muted-foreground text-xs uppercase tracking-wide">
-      {queued ? "queued" : model.state}{#if percent !== undefined}&nbsp;<span class="tabular-nums">{percent}%</span>{/if}
+      {modelStateLabel(queued ? "queued" : model.state)}{#if percent !== undefined}&nbsp;<span class="tabular-nums">{percent}%</span>{/if}
     </span>
     {#if model.unlisted}
-      <Tag class="px-1.5 text-[0.625rem] uppercase">unlisted</Tag>
+      <Tag class="px-1.5 text-[0.625rem] uppercase">{t("modelsdash.unlisted")}</Tag>
     {/if}
     {#if !model.peerID}
       <a
@@ -259,8 +261,8 @@
         target="_blank"
         rel="noopener noreferrer"
         class="text-muted-foreground hover:text-foreground"
-        title="Open model server"
-        aria-label="Open model server"
+        title={t("modelsdash.open_model_server")}
+        aria-label={t("modelsdash.open_model_server")}
       >
         <ExternalLink class="size-4" />
       </a>
@@ -289,7 +291,7 @@
         <span
           class={`size-2.5 shrink-0 rounded-full ${sectionStatusDotColor(sectionModels)}`}
           role="img"
-          aria-label={`${readyCount} of ${sectionModels.length} ready`}
+          aria-label={t("modelsdash.section_ready", { count: readyCount, total: sectionModels.length })}
         ></span>
         <Card.Title class="text-sm">{title}</Card.Title>
         <span class="text-muted-foreground text-xs">{sectionModels.length}</span>
@@ -303,7 +305,7 @@
       <Card.Content class="p-0">
       {#if sectionModels.length === 0}
         <div class="text-muted-foreground px-3 py-6 sm:px-4 text-center text-sm">
-          No {title.toLowerCase()} available
+          {t("modelsdash.no_available", { title: title.toLowerCase() })}
         </div>
       {:else}
         <div class="divide-y">
@@ -322,7 +324,7 @@
     <Card.Content class="p-0">
     {#if peerGroups.length === 0}
       <div class="text-muted-foreground px-3 py-6 sm:px-4 text-center text-sm">
-        No peer models available
+        {t("modelsdash.no_peer_models_available")}
       </div>
     {:else}
       <div class="divide-y">
@@ -356,7 +358,7 @@
                 onclick={() => handleRefreshPeer(group.peerID)}
                 disabled={refreshing || !peerStatus[group.peerID]?.catalog}
                 title={peerRefreshTitle(group.peerID)}
-                aria-label={`Refresh models from ${group.peerID}`}
+                aria-label={t("modelsdash.refresh_peer", { peer: group.peerID })}
               >
                 <RefreshCw class={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
               </Button>
@@ -367,7 +369,7 @@
                   {@render modelRow(model, true)}
                 {:else}
                   <div class="text-muted-foreground py-3 pr-3 pl-9 text-sm sm:pr-4 sm:pl-10">
-                    No models from this peer
+                    {t("modelsdash.no_models_from_this_peer")}
                   </div>
                 {/each}
               </div>
@@ -396,7 +398,7 @@
                 </div>
               {/if}
               <div class="text-muted-foreground flex flex-wrap items-center gap-x-1 text-xs">
-                <span>targets:</span>
+                <span>{t("modelsdash.targets")}</span>
                 {#each selector.targets ?? [] as target, i (target)}
                   {#if i > 0}<span>,</span>{/if}
                   <a
@@ -408,10 +410,10 @@
               </div>
             </div>
             {#if selector.strategy === "spillover" && selector.spillover}
-              <Tag>spillover {selector.spillover}</Tag>
+              <Tag>{t("modelsdash.spillover", { target: selector.spillover })}</Tag>
             {/if}
             {#if selector.strategy === "fit" && selector.noEvict}
-              <Tag>no evict</Tag>
+              <Tag>{t("modelsdash.no_evict")}</Tag>
             {/if}
             <Tag class="px-1.5 text-[0.625rem] uppercase">{selector.strategy}</Tag>
           </div>
@@ -426,7 +428,7 @@
     <div class="text-destructive text-sm" role="alert">{profileError}</div>
   {/if}
   {#if !$activeProfile}
-    <div class="text-muted-foreground text-sm">No profile is active. Activate one to pin its models.</div>
+    <div class="text-muted-foreground text-sm">{t("modelsdash.no_profile_is_active_activate_one_to_pin_its_models")}</div>
   {/if}
   {#each $profiles as profile (profile.id)}
     {@const active = profile.id === $activeProfile}
@@ -438,10 +440,10 @@
             <span class="flex min-w-0 items-center gap-2">
               <Card.Title class="truncate text-sm">{profile.id}</Card.Title>
               {#if active}
-                <Tag class="bg-success/15 text-success">Active</Tag>
+                <Tag class="bg-success/15 text-success">{t("modelsdash.active")}</Tag>
               {/if}
               <span class="text-muted-foreground text-xs">
-                {mappings.length} {mappings.length === 1 ? "mapping" : "mappings"}
+                {t(mappings.length === 1 ? "modelsdash.mapping" : "modelsdash.mappings", { count: mappings.length })}
               </span>
             </span>
             {#if profile.description}
@@ -454,25 +456,25 @@
             class="shrink-0"
             disabled={$pendingProfileSwitch !== undefined}
             onclick={() => handleSetProfile(active ? null : profile.id)}
-            title={active ? "Deactivate this profile" : "Make this the active profile"}
+            title={active ? t("modelsdash.deactivate_this_profile") : t("modelsdash.make_this_the_active_profile")}
           >
             {#if $pendingProfileSwitch !== undefined && ($pendingProfileSwitch === profile.id || (active && $pendingProfileSwitch === null))}
               <Loader2 class="size-3.5 animate-spin" />
             {/if}
-            {active ? "Deactivate" : "Activate"}
+            {active ? t("modelsdash.deactivate") : t("modelsdash.activate")}
           </Button>
         </div>
       </Card.Header>
       <Card.Content class="p-0">
         {#if mappings.length === 0}
-          <div class="text-muted-foreground px-3 py-4 text-center text-sm sm:px-4">No mappings</div>
+          <div class="text-muted-foreground px-3 py-4 text-center text-sm sm:px-4">{t("modelsdash.no_mappings")}</div>
         {:else}
           <div class="divide-y">
             {#each mappings as [modelID, target] (modelID)}
               {@const targetModel = target ? findModel(target) : undefined}
               <div class="hover:bg-muted/50 flex items-center gap-3 px-3 py-2.5 sm:px-4 has-[>button]:py-1.5">
                 {#if targetModel && !targetModel.peerID}
-                  <span class={`size-2.5 shrink-0 rounded-full ${statusDotColor(targetModel)}`} role="img" aria-label={`Model ${targetModel.state}`}></span>
+                  <span class={`size-2.5 shrink-0 rounded-full ${statusDotColor(targetModel)}`} role="img" aria-label={t("modelsdash.model_state", { state: stateLabel(targetModel.state) })}></span>
                 {/if}
                 <span class="max-w-[45%] truncate text-sm font-medium">{modelID}</span>
                 <span class="text-muted-foreground text-xs" aria-hidden="true">→</span>
@@ -490,7 +492,7 @@
                     <span class="min-w-0 truncate text-sm">{target}</span>
                   {/if}
                 {:else}
-                  <Tag class="px-1.5 text-[0.625rem] uppercase">disabled</Tag>
+                  <Tag class="px-1.5 text-[0.625rem] uppercase">{t("modelsdash.disabled")}</Tag>
                 {/if}
               </div>
             {/each}
@@ -505,28 +507,28 @@
   <DropdownMenu.Root>
     <DropdownMenu.Trigger
       class="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex size-7 items-center justify-center rounded-lg"
-      title="Display options"
-      aria-label="Display options"
+      title={t("modelsdash.display_options")}
+      aria-label={t("modelsdash.display_options")}
     >
       <SlidersHorizontal class="size-4" />
     </DropdownMenu.Trigger>
     <DropdownMenu.Content align="end" class="min-w-[14rem]">
       <DropdownMenu.Label class="text-xs font-medium uppercase tracking-wider">
-        Display Options
+        {t("modelsdash.display_options_alt")}
       </DropdownMenu.Label>
       <DropdownMenu.CheckboxItem
         checked={$groupByClass}
         onCheckedChange={(v) => groupByClass.set(!!v)}
         closeOnSelect={false}
       >
-        <span class="flex-1">Categories</span>
+        <span class="flex-1">{t("modelsdash.categories")}</span>
       </DropdownMenu.CheckboxItem>
       <DropdownMenu.CheckboxItem
         checked={$showUnlisted}
         onCheckedChange={(v) => showUnlisted.set(!!v)}
         closeOnSelect={false}
       >
-        <span class="flex-1">Show unlisted models</span>
+        <span class="flex-1">{t("modelsdash.show_unlisted_models")}</span>
         <span class="text-muted-foreground text-xs">
           ({$models.filter((m) => m.unlisted).length})
         </span>
@@ -541,12 +543,12 @@
       <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <div class="flex min-w-0 items-center gap-2">
           <Boxes class="size-5 shrink-0" />
-          <Card.Title class="text-lg">Models</Card.Title>
+          <Card.Title class="text-lg">{t("modelsdash.models")}</Card.Title>
           <span class="text-muted-foreground truncate text-sm">
-            ({visibleModels.length} of {$models.length})
+            {t("modelsdash.visible_count", { count: visibleModels.length, total: $models.length })}
           </span>
           <span class="text-muted-foreground text-xs uppercase tracking-wide">
-            {readyCount} ready
+            {t("modelsdash.ready_count", { count: readyCount })}
           </span>
         </div>
         <div class="flex items-center gap-2 sm:ml-auto">
@@ -557,8 +559,8 @@
             onclick={handleTogglePause}
             disabled={togglingPause}
             title={$inferencePaused
-              ? "Accept inference requests again"
-              : "Unload all models and reject inference requests until resumed"}
+              ? t("modelsdash.accept_inference_requests_again")
+              : t("modelsdash.unload_all_models_and_reject_inference_requests_until_resumed")}
           >
             {#if togglingPause}
               <Loader2 class="size-3.5 animate-spin" />
@@ -567,7 +569,7 @@
             {:else}
               <Pause class="size-3.5" />
             {/if}
-            {$inferencePaused ? "Resume" : "Pause"}
+            {$inferencePaused ? t("modelsdash.resume") : t("modelsdash.pause")}
           </Button>
           <Button
             variant="outline"
@@ -581,7 +583,7 @@
             {:else}
               <PowerOff class="size-3.5" />
             {/if}
-            Unload All
+            {t("modelsdash.unload_all")}
           </Button>
           {@render displayOptions()}
         </div>
@@ -606,18 +608,18 @@
       <ManualPlacementPanel view="models" />
       {#if $groupByClass}
         {#if localClassGroups.length === 0}
-          {@render modelSection("local", "Local models", localModels)}
+          {@render modelSection("local", t("modelsdash.local_models"), localModels)}
         {:else}
           {#each localClassGroups as group (group.class)}
             {@render modelSection(
               group.class,
-              modelClassLabels[group.class],
+              t(modelClassLabels[group.class]),
               group.models
             )}
           {/each}
         {/if}
       {:else}
-        {@render modelSection("local", "Local models", sortedLocalModels)}
+        {@render modelSection("local", t("modelsdash.local_models"), sortedLocalModels)}
       {/if}
     </TabsContent>
 

@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import type { ImageGenerationRequest, ImageGenerationResponse } from "./types";
 import { playgroundRequestHeaders } from "./playgroundSession";
 import { apiFetch } from "./uiAuth";
@@ -27,7 +28,7 @@ export async function generateImage(
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(`Image API error: ${response.status} - ${errorText}`);
+    throw new Error(t("imageapi.image_api_error", { status: response.status, error: errorText }));
   }
 
   return response.json();

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import { Button } from "$lib/components/ui/button";
   import { ArrowRightLeft, Trash2 } from "@lucide/svelte";
   import { localName, localSize, diskName, localBlocks } from "$lib/manager";
@@ -17,7 +18,7 @@
 <div class="space-y-4">
   <DiskUsage />
   {#each [false, true] as registered}
-    <h4 class="font-semibold">{registered ? "Registered" : "Not registered"}</h4>
+    <h4 class="font-semibold">{registered ? t("localpanel.registered") : t("localpanel.not_registered")}</h4>
     <div class="divide-y rounded-lg border">
       {#each registered ? m.models.filter((f) => f.registered?.length) : m.pending as f}
         {@const targets = m.disks.filter((d) => d.id !== f.dir)}
@@ -33,29 +34,29 @@
               <p class="font-medium">{localName(f)}</p>
               <p class="text-xs text-muted-foreground">
                 {f.dir} · {localSize(f)}
-                {f.mmproj ? "· Vision projector" : ""}
+                {f.mmproj ? t("localpanel.vision_projector") : ""}
               </p>
               {#if registered && sourceDisk && /hdd/i.test(sourceDisk.label) && fastDisk}
-                <p class="text-xs text-muted-foreground">Stored on HDD.</p>
+                <p class="text-xs text-muted-foreground">{t("localpanel.stored_on_hdd")}</p>
                 {#if shortBytes === 0}
-                  <Button size="sm" variant="outline" disabled={m.loading || !!why.move || !!fastDisk.error} onclick={() => m.open("move", f, fastDisk.id)}>Move to NVMe</Button>
+                  <Button size="sm" variant="outline" disabled={m.loading || !!why.move || !!fastDisk.error} onclick={() => m.open("move", f, fastDisk.id)}>{t("localpanel.move_to_nvme")}</Button>
                 {:else}
-                  <p class="text-xs text-amber-700">NVMe needs {localSize({ ...f, size: shortBytes })} more free for this move.</p>
+                  <p class="text-xs text-amber-700">{t("localpanel.nvme_needs")} {localSize({ ...f, size: shortBytes })} {t("localpanel.more_free_for_this_move")}</p>
                 {/if}
               {/if}
               {#each f.registered ?? [] as id}
                 <a class="mr-2 text-xs underline-offset-4 hover:underline" href={"#/models/" + encodeURIComponent(id)}>
                   {id}
                 </a>
-                <Button variant="outline" size="sm" disabled={m.loading} onclick={() => m.edit(id)}>Edit</Button>
+                <Button variant="outline" size="sm" disabled={m.loading} onclick={() => m.edit(id)}>{t("localpanel.edit")}</Button>
               {/each}
-              {#each selectorSets as set (set.id)}<p class="text-xs text-muted-foreground">Target of selector {set.id}; moving or deleting this file updates only registrations that reference it. The selector keeps any other targets.</p>{/each}
+              {#each selectorSets as set (set.id)}<p class="text-xs text-muted-foreground">{t("localpanel.target_of_selector")} {set.id}{t("localpanel.moving_or_deleting_this_file_updates_only_registrations_that_reference")}</p>{/each}
             </div>
             <div class="flex flex-wrap items-center gap-2">
               {#if !registered}
                 <Why why={why.register}>
                   <Button size="sm" disabled={m.loading || !!why.register} onclick={() => m.open("register", f)}>
-                    Register
+                    {t("localpanel.register")}
                   </Button>
                 </Why>
               {/if}
@@ -66,12 +67,12 @@
                     disabled={m.loading || !!why.move}
                     class="inline-flex h-8 items-center gap-2 rounded-md border px-3 text-xs font-medium hover:bg-muted"
                   >
-                    <ArrowRightLeft class="size-4" />Move to…
+                    <ArrowRightLeft class="size-4" />{t("localpanel.move_to")}
                   </DropdownMenu.Trigger>
                   <DropdownMenu.Content align="end">
                     {#each targets as d}
                       <DropdownMenu.Item disabled={!!d.error} onSelect={() => m.open("move", f, d.id)}>
-                        Move to {diskName(d)}
+                        {t("localpanel.move_to_2")} {diskName(d)}
                       </DropdownMenu.Item>
                     {/each}
                   </DropdownMenu.Content>
@@ -85,7 +86,7 @@
                     disabled={m.loading || !!why.move || !!d.error}
                     onclick={() => m.open("move", f, d.id)}
                   >
-                    <ArrowRightLeft />Move to {diskName(d)}
+                    <ArrowRightLeft />{t("localpanel.move_to_2")} {diskName(d)}
                   </Button>
                 </Why>
               {/if}
@@ -97,13 +98,13 @@
                   disabled={m.loading || !!why.delete}
                   onclick={() => m.open("delete", f)}
                 >
-                  <Trash2 />Delete
+                  <Trash2 />{t("localpanel.delete")}
                 </Button>
               </Why>
             </div>
           </div>
         </div>
-      {:else}<p class="p-4 text-muted-foreground">No files in this section.</p>{/each}
+      {:else}<p class="p-4 text-muted-foreground">{t("localpanel.no_files_in_this_section")}</p>{/each}
     </div>
   {/each}
 </div>

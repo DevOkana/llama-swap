@@ -1,17 +1,19 @@
+import { t } from "$lib/i18n/index.svelte.js";
+import type { MessageKey } from "$lib/i18n/messages";
 import type { Model } from "./types";
 
 // Canonical capability key -> human label. Shared by the model Details tab
 // and the Models list so labels live in exactly one place.
-export const capabilityLabels: Record<string, string> = {
-  vision: "Vision",
-  audio_transcriptions: "Transcription",
-  audio_speech: "Speech",
-  image_generation: "Image Gen",
-  image_to_image: "Img→Img",
-  function_calling: "Function Calling",
-  reranker: "Reranker",
-  embeddings: "Embeddings",
-  decisions: "Decisions",
+export const capabilityLabels: Record<string, MessageKey> = {
+  vision: "capabilities.vision",
+  audio_transcriptions: "capabilities.transcription",
+  audio_speech: "capabilities.speech",
+  image_generation: "capabilities.image_gen",
+  image_to_image: "capabilities.img_img",
+  function_calling: "capabilities.function_calling",
+  reranker: "capabilities.reranker",
+  embeddings: "capabilities.embeddings",
+  decisions: "capabilities.decisions",
 };
 
 export interface CapabilityBadge {
@@ -62,7 +64,7 @@ export function listCapabilityBadges(
   const caps = model.capabilities ?? {};
   for (const key of Object.keys(capabilityLabels)) {
     if (caps[key as keyof Model["capabilities"]]) {
-      badges.push({ key, label: capabilityLabels[key] });
+      badges.push({ key, label: t(capabilityLabels[key]) });
     }
   }
 

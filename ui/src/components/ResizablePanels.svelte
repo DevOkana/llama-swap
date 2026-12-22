@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "$lib/i18n/index.svelte.js";
   import type { Snippet } from "svelte";
   import { onMount } from "svelte";
 
@@ -139,7 +140,7 @@
     onmousedown={handleMouseDown}
     ontouchstart={handleTouchStart}
     onkeydown={handleKeyDown}
-    aria-label="Resize panels"
+    aria-label={t("resizablepanels.resize_panels")}
     aria-orientation={direction}
     aria-valuenow={Math.round(leftSize)}
     aria-valuemin={minSize}

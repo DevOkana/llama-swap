@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import { playgroundSessionHeaders } from "./playgroundSession";
 import { apiFetch } from "./uiAuth";
 import { managerKeyPath } from "./manager";
@@ -24,7 +25,7 @@ export const CODE_UNSUPPORTED_PROTOCOL_VERSION = -32022;
 /** The server is running but has no documentation indexed. */
 export class McpUnavailableError extends Error {
   constructor() {
-    super("The MCP endpoint has no documentation indexed");
+    super(t("agenttools.the_mcp_endpoint_has_no_documentation_indexed"));
     this.name = "McpUnavailableError";
   }
 }
@@ -116,7 +117,7 @@ async function rpc(method: string, params?: unknown, toolName?: string, signal?:
     throw new McpUnavailableError();
   }
   if (!response.ok) {
-    throw new Error(`MCP transport error: ${response.status} - ${await response.text()}`);
+    throw new Error(t("agenttools.mcp_transport_error", { status: response.status, error: await response.text() }));
   }
 
   const body = await response.json();

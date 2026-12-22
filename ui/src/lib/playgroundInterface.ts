@@ -1,3 +1,4 @@
+import { t } from "$lib/i18n/index.svelte.js";
 import { get, writable, type Writable } from "svelte/store";
 import { persistentStore } from "../stores/persistent";
 
@@ -36,7 +37,7 @@ export function createPlaygroundInterface(
       await task(abort.signal);
     } catch (err) {
       if (!(err instanceof Error && err.name === "AbortError")) {
-        error.set(err instanceof Error ? err.message : "An error occurred");
+        error.set(err instanceof Error ? err.message : t("playgroundinterface.an_error_occurred"));
       }
     } finally {
       busy.set(false);

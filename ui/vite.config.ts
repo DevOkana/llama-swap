@@ -1,4 +1,5 @@
-import { defineConfig, type Plugin } from "vite";
+import { type Plugin } from "vite";
+import { defineConfig } from "vitest/config";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
 import { compression } from "vite-plugin-compression2";
@@ -31,6 +32,7 @@ const compressionExclude = [/\.(br|gz)$/, /\.(png|jpe?g|gif|webp|avif|ico)$/, /\
 
 // https://vite.dev/config/
 export default defineConfig({
+  test: { setupFiles: ["./src/test/setup.ts"] },
   plugins: [
     svelte(),
     tailwindcss(),
