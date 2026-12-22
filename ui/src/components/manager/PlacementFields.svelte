@@ -145,8 +145,8 @@
       <p class="text-xs sm:col-span-2">{t("modeleditor.split_memory_per_gpu")}. <span class="text-muted-foreground">{t("modeleditor.label_0_means_this_gpu_does_not_participate_in_the_distributed_instance")}</span></p>
       {#each splitGpus as gpu}
         {@const key = placement.split + gpu}
-        <label class="grid min-w-0 content-start gap-1 text-xs">
-          <span class="break-all">{fieldLabel(key)} (MiB)</span>
+        <label class="grid min-w-0 content-start gap-1 text-xs" title={gpu}>
+          <span>{fieldLabel(key, gpus.map((uuid) => ({ uuid })))} (MiB)</span>
           <Input class="tabular-nums" type="text" inputmode="numeric" bind:value={draft[key]} />
         </label>
       {/each}

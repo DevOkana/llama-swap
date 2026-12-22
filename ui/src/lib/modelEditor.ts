@@ -1,3 +1,4 @@
+import { gpuName } from "./gpuNames";
 import type { MessageKey } from "$lib/i18n/messages";
 import { t, intlLocale } from "$lib/i18n/index.svelte.js";
 export type ReplicaSetting = { value?: number; source: "manual" | "measured" | "detected" | "pending" | "automatic" };
@@ -81,8 +82,8 @@ export function placementGpus(values: Record<string, string>) {
     .map((key) => key.slice(placement.split.length));
 }
 
-export function fieldLabel(key: string) {
-  if (key.startsWith(placement.split)) return `GPU ${key.slice(placement.split.length)}`;
+export function fieldLabel(key: string, gpus?: readonly { uuid: string }[]) {
+  if (key.startsWith(placement.split)) return t("modeleditor.memory_on_gpu", { gpu: gpuName(key.slice(placement.split.length), gpus) });
   const label = labels[key] ?? placementLabels[key];
   return label ? t(label) : key;
 }
@@ -97,7 +98,7 @@ function mib(value: string) {
   return Number.isInteger(n) && n >= 0 ? `${n.toLocaleString(intlLocale() ?? "en-US")} MiB` : `${value} MiB`;
 }
 
-export function displayValue(key: string, value: string) {
+export function displayValue(key: string, value: string, gpus?: readonly { uuid: string }[]) {
   if (key === "unlisted") return value === "true" ? t("modeleditor.unlisted") : t("modeleditor.listed");
   if (key === "ttl" && value === "-1") return t("modeleditor.global_timeout");
   if (key === "ttl" && value === "0") return t("modeleditor.never_unload");
@@ -106,7 +107,7 @@ export function displayValue(key: string, value: string) {
   if (key === placement.replicas) return { "0": t("modeleditor.default_one_copy"), "1": t("modeleditor.one_copy"), "2": t("modeleditor.up_to_two_copies") }[value] ?? value;
   if (key === placement.protected) return value === "true" ? t("modeleditor.protected") : t("modeleditor.not_protected");
   if (key === placement.policyMode) return { auto: t("modeleditor.policy_auto"), prefer: t("modeleditor.policy_prefer"), force: t("modeleditor.policy_force"), split: t("modeleditor.policy_split") }[value || "auto"] ?? value;
-  if (key === placement.policyGpus) return value || t("modeleditor.none");
+  if (key === placement.policyGpus) return value ? value.split(",").map((id) => gpuName(id.trim(), gpus)).join(", ") : t("modeleditor.none");
   if (key.startsWith(placement.split)) return value === "0" ? t("modeleditor.not_used") : mib(value);
   return value || (key === "projector" || key === "group" ? t("modeleditor.none") : t("modeleditor.default_2"));
 }

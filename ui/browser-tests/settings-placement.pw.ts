@@ -29,8 +29,8 @@ test("two-GPU settings show per-card budgets and Automatic Fulcro placement", as
   } }));
   await page.goto("/browser-tests/settings-placement.html");
   const placementView = page.getByRole("region", { name: "Automatic Fulcro GPU placement" });
-  await expect(placementView.getByText("GPU0 · Tesla P40")).toBeVisible();
-  await expect(placementView.getByText("GPU1 · Tesla P40")).toBeVisible();
+  await expect(placementView.getByText("GPU 0 · Tesla P40")).toBeVisible();
+  await expect(placementView.getByText("GPU 1 · Tesla P40")).toBeVisible();
   await expect(page.getByText("Total: 48.0 GiB")).toBeVisible();
   await expect(page.getByText(/complete model must fit on one card/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Automatic (Fulcro)" })).toBeVisible();

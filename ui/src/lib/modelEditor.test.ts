@@ -38,7 +38,8 @@ it("labels placement fields and keeps legacy labels", () => {
   expect(fieldLabel(placement.protected)).toBe("Eviction protection");
   expect(fieldLabel(placement.policyMode)).toBe("Default GPU policy");
   expect(fieldLabel(placement.policyGpus)).toBe("Policy GPU UUIDs (comma-separated)");
-  expect(fieldLabel(placement.split + gpu0)).toBe(`GPU ${gpu0}`);
+  expect(fieldLabel(placement.split + gpu0, [{ uuid: gpu0 }])).toBe("Memory on GPU 0");
+  expect(fieldLabel(placement.split + gpu0)).toBe("Memory on GPU-1111…1111");
   expect(fieldLabel("ttl")).toBe("Idle timeout (seconds)");
 });
 

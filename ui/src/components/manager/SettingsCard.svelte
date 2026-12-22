@@ -56,7 +56,7 @@
               <div class="min-w-0 space-y-1 text-xs">
                 <p class="font-medium">{t("settingscard.detected_gpus")}</p>
                 {#each m.response.detected?.gpus ?? [] as gpu (gpu.uuid)}
-                  <p title={gpu.uuid} class="flex justify-between gap-2"><span>GPU{gpu.index} · {gpu.name}</span><span>{(gpu.vramMiB / 1024).toFixed(1)} GiB</span></p>
+                  <p title={gpu.uuid} class="flex justify-between gap-2"><span>GPU {gpu.index} · {gpu.name}</span><span>{(gpu.vramMiB / 1024).toFixed(1)} GiB</span></p>
                 {/each}
                 <p class="border-t pt-1 font-medium">{t("settingscard.total")} {((m.response.detected?.gpus ?? []).reduce((n, gpu) => n + gpu.vramMiB, 0) / 1024).toFixed(1)} GiB</p>
                 <p class="text-muted-foreground">{t("settingscard.the_configured_limit_applies_to_each_gpu_a_model_must_fit_on_one_card_")}</p>

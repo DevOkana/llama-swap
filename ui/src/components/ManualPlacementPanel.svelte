@@ -18,6 +18,7 @@
     putPlacementPolicy,
     PlacementAPIError,
   } from "../stores/manualPlacement";
+  import { gpuName } from "../lib/gpuNames";
   import type { ManualModelPlacement, ManualPlacementStatus } from "../lib/types";
 
   interface MoveImpact {
@@ -46,15 +47,7 @@
   const gib = (value: number | null | undefined) => value == null
     ? t("manualplacementpanel.unknown")
     : `${(value / 1024 ** 3).toFixed(2)} GiB`;
-  const shortGPU = (uuid: string) => uuid.length > 14 ? `${uuid.slice(0, 8)}…${uuid.slice(-4)}` : uuid;
-  const gpuLabel = (uuid: string) => {
-    const index = status?.gpus.findIndex((gpu) => gpu.uuid === uuid) ?? -1;
-    return index < 0 ? shortGPU(uuid) : `GPU ${index} · ${shortGPU(uuid)}`;
-  };
-  const gpuName = (uuid: string) => {
-    const index = status?.gpus.findIndex((gpu) => gpu.uuid === uuid) ?? -1;
-    return index < 0 ? shortGPU(uuid) : `GPU ${index}`;
-  };
+  const gpuLabel = (uuid: string) => gpuName(uuid, status?.gpus);
   const instanceState = (instance: { draining: boolean; state: string; active: number }) =>
     instance.draining ? t("manualplacementpanel.draining") : instance.state === "loading" ? t("manualplacementpanel.loading") : instance.active > 0 ? t("manualplacementpanel.active_alt") : stateLabel(instance.state).toUpperCase();
   let activeRequests = $derived(status?.requests.filter((request) => request.state === "active" || request.state === "pending") ?? []);
@@ -420,15 +413,15 @@
                       <select class="h-9 w-full rounded-md border bg-background px-2" aria-label={t("manualplacementpanel.desired_policy_for", { model: model.model })} value={policySelections[model.model] ?? policyValue(model)} disabled={busy !== ""} onchange={(event) => changePolicy(model, event.currentTarget.value)}>
                         <option value="auto">{t("manualplacementpanel.auto")}</option>
                         {#each status.gpus as gpu, index (gpu.uuid)}
-                          <option value={`prefer|${gpu.uuid}`} title={gpu.uuid}>{t("manualplacementpanel.prefer_gpu")} {index} · {shortGPU(gpu.uuid)}</option>
-                          <option value={`force|${gpu.uuid}`} title={gpu.uuid}>{t("manualplacementpanel.force_gpu")} {index} · {shortGPU(gpu.uuid)}</option>
+                          <option value={`prefer|${gpu.uuid}`} title={gpu.uuid}>{t("manualplacementpanel.prefer_gpu")} {index}</option>
+                          <option value={`force|${gpu.uuid}`} title={gpu.uuid}>{t("manualplacementpanel.force_gpu")} {index}</option>
                         {/each}
                         {#if model.splitGPUs.length > 1}<option value={`split|${model.splitGPUs.join(",")}`} title={model.splitGPUs.join(", ")}>{t("manualplacementpanel.split")} {model.splitGPUs.map(gpuLabel).join(" + ")}</option>{/if}
                       </select>
                     </label>
                   </div>
                   <div role="cell" class="min-w-0 text-sm"><span class="mb-1 block text-xs text-muted-foreground sm:hidden">{t("manualplacementpanel.effective_placement")}</span>
-                    {#if live.length}{#each live as instance (`${instance.model}:${instance.id}`)}<span class="block" title={`${instance.id} · ${instance.gpus.join(", ")}`}>{instance.gpus.map(gpuName).join(" + ")} <span class="text-muted-foreground">{instance.active > 0 ? t("manualplacementpanel.working") : instance.state === "loading" ? t("manualplacementpanel.loading_state") : t("manualplacementpanel.idle")}</span></span>{/each}{:else}<span class="text-muted-foreground">{t("manualplacementpanel.no_resident_instance")}</span>{/if}
+                    {#if live.length}{#each live as instance (`${instance.model}:${instance.id}`)}<span class="block" title={`${instance.id} · ${instance.gpus.join(", ")}`}>{instance.gpus.map(gpuLabel).join(" + ")} <span class="text-muted-foreground">{instance.active > 0 ? t("manualplacementpanel.working") : instance.state === "loading" ? t("manualplacementpanel.loading_state") : t("manualplacementpanel.idle")}</span></span>{/each}{:else}<span class="text-muted-foreground">{t("manualplacementpanel.no_resident_instance")}</span>{/if}
                   </div>
                   <div role="cell" class="min-w-0 text-sm"><span class="text-muted-foreground mb-1 block text-xs sm:hidden">{t("manualplacementpanel.second_copy")}</span>
                     <a class="hover:bg-muted -mx-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1" href={"#/manager?edit=" + encodeURIComponent(model.model)} aria-label={t("manualplacementpanel.configure_second_copy", { model: model.model })} title={t("manualplacementpanel.configure_second_copy", { model: model.model })}>

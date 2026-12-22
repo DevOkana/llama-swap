@@ -4,7 +4,7 @@
   import { cancelInflightRequest, deleteCapture, getCapture, gpuDevices, uiConfig } from "../stores/api";
   import { persistentStore } from "../stores/persistent";
   import { flip } from "svelte/animate";
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import CaptureDialog from "./CaptureDialog.svelte";
   import {
@@ -52,6 +52,7 @@
   import { elementToPngBlob } from "../lib/tableImage";
   import { formatDuration, formatSpeed, formatRelativeTime } from "../lib/format";
   import { formatBytes, inflightGPUDisplay, inflightModelLabel, liveElapsedMs, requestHeader, sessionID } from "../lib/inflight";
+  import { fetchManualPlacement, placementStatus } from "../stores/manualPlacement";
   import { mergeColumnVisibility } from "../lib/columnPrefs";
 
   interface Props {
@@ -448,7 +449,7 @@
       accessorKey: "gpus",
       header: "GPU",
       cell: ({ row }) => {
-        const gpu = inflightGPUDisplay(row.original.gpus, $gpuDevices);
+        const gpu = inflightGPUDisplay(row.original.gpus, $gpuDevices, $placementStatus?.gpus);
         return renderComponent(MiddleEllipsis, { value: gpu.label, title: gpu.title, tailLength: 0, className: "font-mono text-xs tabular-nums" });
       },
     });
@@ -840,6 +841,9 @@
     inflightDragColId = null;
     storedInflightColumnOrder.set(inflightColumnOrder);
   }
+
+  // Cards keep their names while the performance monitor has no data yet.
+  onMount(() => { if (!$placementStatus) void fetchManualPlacement().catch(() => {}); });
 </script>
 
 {#if showInflight}
@@ -939,7 +943,7 @@
                     {@const modelLabel = inflightModelLabel(request.model, request.requested_model)}
                     <span class="whitespace-nowrap" title={modelLabel}>{modelLabel}</span>
                   {:else if columnId === "gpu"}
-                    {@const gpu = inflightGPUDisplay(request.gpus, $gpuDevices)}
+                    {@const gpu = inflightGPUDisplay(request.gpus, $gpuDevices, $placementStatus?.gpus)}
                     <span class="font-mono text-xs tabular-nums" title={gpu.title}>{gpu.label}</span>
                   {:else if columnId === "request"}
                     {@const requestLabel = `${request.method || "-"} ${request.req_path || "-"}`}

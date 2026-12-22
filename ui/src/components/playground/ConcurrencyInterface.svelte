@@ -314,7 +314,7 @@
         const assigned = Boolean(request.destination);
         if (!assigned && instance?.state !== "loading") continue;
         const gpuIDs = instance?.gpus ?? (request.destination ?? "").split(",").filter((id) => id.startsWith("GPU-"));
-        const gpu = gpuIDs.map((id) => placement.gpus.findIndex((item) => item.uuid === id)).filter((index) => index >= 0).map((index) => `GPU${index}`).join(", ");
+        const gpu = gpuIDs.map((id) => placement.gpus.findIndex((item) => item.uuid === id)).filter((index) => index >= 0).map((index) => `GPU ${index}`).join(", ");
         runs[runEntry[0]] = { ...runEntry[1], status: "loading", gpu: gpu || undefined };
       }
     } catch {

@@ -171,10 +171,9 @@ test("Playground separates model policy and Auto, scopes overrides to one chat, 
   await expect(page.getByRole("alert").filter({ hasText: "403: placement controls" }).first()).toBeVisible();
   denied = false;
   await page.reload();
-  const gpuShort = `${gpus[0].slice(0, 8)}…${gpus[0].slice(-4)}`;
-  const hardwareGPU = page.getByRole("heading", { name: `GPU 0 · ${gpuShort}` });
+  const hardwareGPU = page.getByRole("heading", { name: "GPU 0" }).first();
   await expect(hardwareGPU).toHaveAttribute("title", gpus[0]);
-  const policyGPU = page.getByLabel("Desired policy for m").locator("option", { hasText: `Prefer GPU 0 · ${gpuShort}` });
+  const policyGPU = page.getByLabel("Desired policy for m").locator("option", { hasText: "Prefer GPU 0" });
   await expect(policyGPU).toHaveAttribute("title", gpus[0]);
   const override = page.getByLabel("GPU destination for next Playground request");
   await expect(override).toHaveValue("policy");
@@ -213,7 +212,7 @@ test("Playground separates model policy and Auto, scopes overrides to one chat, 
   await page.getByRole("button", { name: "Send test request" }).click();
   await expect.poll(() => sentGPUHeader).toBe("");
   await override.selectOption("prefer");
-  await expect(page.getByLabel("Target GPU").locator("option").nth(0)).toHaveText(`GPU 0 · ${gpuShort}`);
+  await expect(page.getByLabel("Target GPU").locator("option").nth(0)).toHaveText("GPU 0");
   await expect(page.getByLabel("Target GPU").locator("option").nth(0)).toHaveAttribute("title", gpus[0]);
 });
 

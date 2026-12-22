@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gpuName } from "../../lib/gpuNames";
   import { t } from "$lib/i18n/index.svelte.js";
   import { onMount } from "svelte";
   import { fetchManualPlacement, placementRevision, playgroundEffectiveInstance, playgroundGPUOverride, playgroundOverrideReset } from "../../stores/manualPlacement";
@@ -16,11 +17,7 @@
   let failed = $state("");
   let epoch = 0;
   let priorModel = $state<string | null>(null);
-  const gpuLabel = (uuid: string) => {
-    const index = status?.gpus.findIndex((device) => device.uuid === uuid) ?? -1;
-    const abbreviated = uuid.length > 14 ? `${uuid.slice(0, 8)}…${uuid.slice(-4)}` : uuid;
-    return index < 0 ? abbreviated : `GPU ${index} · ${abbreviated}`;
-  };
+  const gpuLabel = (uuid: string) => gpuName(uuid, status?.gpus);
 
   let canonicalModel = $derived($playgroundModels.find((entry) => entry.id === model || entry.aliases?.includes(model))?.id ?? model);
   let modelConfig = $derived(status?.models.find((entry) => entry.model === canonicalModel));

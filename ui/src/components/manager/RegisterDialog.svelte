@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gpuName } from "$lib/gpuNames";
   import { t, intlLocale } from "$lib/i18n/index.svelte.js";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
@@ -26,7 +27,7 @@
     <section class="space-y-2 rounded-md border p-3" aria-label={t("registerdialog.gpu_assignment_preview")}>
       <h3 class="font-medium">{t("registerdialog.gpu_assignment_preview")}</h3>
       {#each m.plan.gpuModels as copy (copy.id)}
-        <p class="text-sm">{copy.id} · {copy.uuid} · {copy.pool || t("registerdialog.fixed_gpu")} · {copy.capacityMiB ? (copy.capacityMiB / 1024).toFixed(1) + " GiB" : ""}</p>
+        <p class="text-sm" title={copy.uuid}>{copy.id} · {gpuName(copy.uuid, m.status?.gpus)} · {copy.pool || t("registerdialog.fixed_gpu")} · {copy.capacityMiB ? (copy.capacityMiB / 1024).toFixed(1) + " GiB" : ""}</p>
         {#if !copy.fits}<p class="text-sm text-destructive">{t("registerdialog.this_copy_is_estimated_to_exceed_this_gpu_s_vram")}</p>{/if}
       {/each}
     </section>

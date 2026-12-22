@@ -30,7 +30,7 @@ test.describe("desktop", () => {
     await page.goto("/browser-tests/model-placement.html");
     const fieldset = page.getByRole("group", { name: "GPU and memory" });
     await expectNoHorizontalOverflow(fieldset);
-    await expect(fieldset.getByText(`GPU ${gpu0}`)).toBeVisible();
+    await expect(fieldset.getByText("Memory on GPU 0")).toBeVisible();
     await expect(fieldset.getByLabel(/Single-GPU memory/)).toHaveAttribute("type", "text");
   });
 });
@@ -50,7 +50,7 @@ test("edits and review keep placement values as strings", async ({ page }) => {
   const single = fieldset.getByLabel(/Single-GPU memory/);
   const secondCopy = page.getByRole("switch", { name: /Open a second copy/ });
   const protection = fieldset.getByLabel(/Eviction protection/);
-  const splits = [gpu0, gpu1].map((gpu) => fieldset.locator("label").filter({ hasText: gpu }).locator("input"));
+  const splits = [0, 1].map((index) => fieldset.locator("label").filter({ hasText: `Memory on GPU ${index}` }).locator("input"));
 
   await single.fill("8192");
   await secondCopy.click();
@@ -68,7 +68,7 @@ test("edits and review keep placement values as strings", async ({ page }) => {
   await expect(dialog.getByText("8,192 MiB", { exact: true })).toBeVisible();
   await expect(dialog.getByText("Up to two copies")).toBeVisible();
   await expect(dialog.getByText("Protected", { exact: true })).toBeVisible();
-  await expect(dialog.getByText(`GPU ${gpu0}`)).toBeVisible();
+  await expect(dialog.getByText("Memory on GPU 0")).toBeVisible();
 
   const changes = JSON.parse((await page.getByTestId("changes").textContent()) ?? "{}");
   expect(changes["placement.singleMiB"]).toBe("8192");

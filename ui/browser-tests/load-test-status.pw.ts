@@ -55,7 +55,7 @@ test("load test distinguishes queued, loading, and writing requests", async ({ p
     await expect(page.locator("span.status").filter({ hasText: /^queued$/ }), "queued status").toHaveCount(1, { timeout: 5000 });
     await expect(page.locator("span.status").filter({ hasText: /^loading$/ })).toHaveCount(1);
     await expect(page.locator("span.status").filter({ hasText: /^writing$/ })).toHaveCount(1);
-    await expect(page.getByText("GPU0", { exact: true })).toBeVisible();
+    await expect(page.getByText("GPU 0", { exact: true })).toBeVisible();
     const captureDir = fileURLToPath(new URL("../../handoff/capturas/", import.meta.url));
     await mkdir(captureDir, { recursive: true });
     await page.screenshot({ path: new URL("../../handoff/capturas/load-test-queued-loading-writing.png", import.meta.url).pathname, fullPage: true });

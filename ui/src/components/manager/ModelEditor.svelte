@@ -11,16 +11,20 @@
     fieldLabel,
     hasPlacement,
     placement,
+    placementGpus,
     replicaFields,
     sections,
     type EditForm,
     type EditReview,
   } from "$lib/modelEditor";
+  import { placementStatus } from "../../stores/manualPlacement";
   import Message from "./Message.svelte";
   import PlacementFields from "./PlacementFields.svelte";
 
   let { form, startAtCopies = false }: { form: EditForm; startAtCopies?: boolean } = $props();
   const m = useManager();
+  // Same order as the buttons in PlacementFields.
+  const cards = $derived($placementStatus?.gpus ?? placementGpus(form.values).map((uuid) => ({ uuid })));
   let draft = $state(untrack(() => ({ ...form.values })));
   const changes = $derived(changedFields(form.values, draft));
   const count = $derived(Object.keys(changes).length);
@@ -55,9 +59,9 @@
         <div class="divide-y rounded-lg border">
           {#each Object.entries(changes) as [key, value]}
             <div class="grid grid-cols-2 gap-2 p-3 wrap-anywhere">
-              <strong class="col-span-2 wrap-anywhere">{fieldLabel(key)}</strong>
-              <del class="text-muted-foreground">{displayValue(key, form.values[key])}</del>
-              <ins class="font-medium no-underline">{displayValue(key, value)}</ins>
+              <strong class="col-span-2 wrap-anywhere">{fieldLabel(key, cards)}</strong>
+              <del class="text-muted-foreground">{displayValue(key, form.values[key], cards)}</del>
+              <ins class="font-medium no-underline">{displayValue(key, value, cards)}</ins>
             </div>
           {/each}
         </div>
@@ -79,7 +83,7 @@
       {:else}
         {#if form.divergent?.length}
           <div class="rounded-md border border-amber-500 p-3 text-sm" role="alert">
-            <p>{t("modeleditor.these_gpu_copies_have_different_saved_values")} {form.divergent.map(fieldLabel).join(", ")}.</p>
+            <p>{t("modeleditor.these_gpu_copies_have_different_saved_values")} {form.divergent.map((key) => fieldLabel(key, cards)).join(", ")}.</p>
             <label class="mt-2 flex items-start gap-2"><input type="checkbox" bind:checked={confirmDivergent} />{t("modeleditor.apply_the_reviewed_shared_changes_to_every_copy_including_those_differ")}</label>
           </div>
         {/if}

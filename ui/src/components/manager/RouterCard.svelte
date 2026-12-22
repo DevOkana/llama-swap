@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gpuName } from "$lib/gpuNames";
   import { t, intlLocale } from "$lib/i18n/index.svelte.js";
   import { secondCopyLabel } from "$lib/managerRouting";
   import { onMount } from "svelte";
@@ -82,7 +83,7 @@
               {@const externalMiB = actual?.externalBytes != null ? Math.ceil(actual.externalBytes / 1048576) : budget.externalMiB}
               {@const loaded = d.placementRuntime?.instances?.filter((instance) => instance.gpus.includes(budget.uuid)) ?? []}
               <div class="rounded border p-2 text-xs" title={budget.uuid}>
-                <strong>GPU{detected?.index ?? "?"} · {detected?.name ?? budget.uuid}</strong>
+                <strong>{detected ? `GPU ${detected.index}` : gpuName(budget.uuid, d.placement.gpus)}{detected ? ` · ${detected.name}` : ""}</strong>
                 <p>{t("routercard.capacity")} {budget.capacityAuto ? t("routercard.auto_driver", { value: mib(budget.capacityMiB) }) : mib(budget.capacityMiB)} {t("routercard.margin")} {mib(budget.marginMiB)} {t("routercard.external")} {mib(externalMiB)}</p>
                 <p>{t("routercard.usable")} {mib(Math.max(0, budget.capacityMiB - budget.marginMiB - externalMiB))}</p>
                 <p>{t("routercard.measured_use")} {actual?.usedBytes != null ? mib(Math.ceil(actual.usedBytes / 1048576)) : t("routercard.unavailable_alt")}</p>

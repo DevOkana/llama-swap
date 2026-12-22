@@ -1,4 +1,5 @@
 import { t } from "$lib/i18n/index.svelte.js";
+import { gpuName } from "./gpuNames";
 import type { PerfDevice } from "./types";
 
 export interface InflightGPUDisplay {
@@ -6,7 +7,7 @@ export interface InflightGPUDisplay {
   title: string;
 }
 
-export function inflightGPUDisplay(ids: string[] | undefined, devices: PerfDevice[]): InflightGPUDisplay {
+export function inflightGPUDisplay(ids: string[] | undefined, devices: PerfDevice[], gpus?: readonly { uuid: string }[]): InflightGPUDisplay {
   if (!ids?.length) return { label: "—", title: t("inflight.gpu_unavailable") };
   const resolved = ids.map((id) => {
     const normalized = id.toLowerCase();
@@ -17,11 +18,7 @@ export function inflightGPUDisplay(ids: string[] | undefined, devices: PerfDevic
     ) ?? (/^\d+$/.test(id)
       ? devices.find((candidate) => candidate.index === Number(id))
       : undefined);
-    const label = device
-      ? `GPU${device.index}`
-      : id.length > 14
-        ? `${id.slice(0, 8)}…${id.slice(-4)}`
-        : id;
+    const label = device ? `GPU ${device.index}` : gpuName(id, gpus);
     const identity = device?.uuid || id;
     const title = device ? `${device.name} · ${identity}` : id;
     return { label, title };
