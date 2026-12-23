@@ -42,12 +42,19 @@ type contextFile struct {
 
 const contextFileSuffix = ".context"
 
-// newContextFiles returns nil for a model that does not save contexts.
-func newContextFiles(modelID string, model config.ModelConfig) (*contextFiles, error) {
+// newContextFiles returns nil for a model that does not save contexts. ownDir
+// is llama-swap's own directory, created when the model uses it; a directory
+// the operator named must exist.
+func newContextFiles(modelID string, model config.ModelConfig, ownDir string) (*contextFiles, error) {
 	if model.Placement == nil || model.Placement.SavedContextsMiB <= 0 {
 		return nil, nil
 	}
 	dir := config.SlotSavePath(model)
+	if ownDir != "" && filepath.Clean(dir) == filepath.Clean(ownDir) {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return nil, fmt.Errorf("model %q: creating the saved contexts directory: %w", modelID, err)
+		}
+	}
 	info, err := os.Stat(dir)
 	if err != nil {
 		return nil, fmt.Errorf("model %q: --slot-save-path: %w", modelID, err)

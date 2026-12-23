@@ -276,6 +276,11 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 			} else if err := ValidateCapacity(rs.Capacity, config.Models); err != nil {
 				return Config{}, fmt.Errorf("routing.router.settings.capacity: %w", err)
 			}
+			if rs.Capacity != nil && rs.Capacity.Placement != nil {
+				if _, err := WithSlotSavePaths(config.Models, config.Store); err != nil {
+					return Config{}, err
+				}
+			}
 		case "matrix":
 			if rs.Matrix == nil {
 				return Config{}, fmt.Errorf("routing.router.use is 'matrix' but routing.router.settings.matrix is not set")

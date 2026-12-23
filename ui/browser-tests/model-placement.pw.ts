@@ -33,6 +33,18 @@ test.describe("desktop", () => {
     await expect(fieldset.getByText("Memory on GPU 0")).toBeVisible();
     await expect(fieldset.getByLabel(/Single-GPU memory/)).toHaveAttribute("type", "text");
   });
+
+  test("saving contexts to disk is off until it has a limit", async ({ page }) => {
+    await page.goto("/browser-tests/model-placement.html");
+    const toggle = page.getByRole("switch", { name: "Save contexts to disk" });
+    const review = page.getByRole("button", { name: /Review/ });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect(review).toBeDisabled();
+    await page.getByLabel("Disk space (MiB)").fill("20480");
+    await review.click();
+    await expect(page.getByTestId("changes")).toHaveText('{"placement.savedContextsMiB":"20480"}');
+  });
 });
 
 test.describe("mobile 390px", () => {

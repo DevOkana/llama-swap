@@ -103,6 +103,9 @@ func addPlacementFields(f *editForm, id string, n *yaml.Node, cfg config.Config)
 		}
 		f.Values[placementPrefix+setting.name] = value
 	}
+	if config.CanSaveContexts(cfg.Models[id]) && (config.SlotSavePath(cfg.Models[id]) != "" || cfg.Store.ContextsPath() != "") {
+		f.Values[placementPrefix+"savedContextsMiB"] = strconv.FormatInt(p.SavedContextsMiB, 10)
+	}
 	f.Values[placementPrefix+"protected"] = strconv.FormatBool(p.Protected)
 	policyMode := "auto"
 	var policyGPUs []string
@@ -157,6 +160,12 @@ func placementChange(cfg config.Config, key, value string) error {
 	switch {
 	case rest == "singleMiB":
 		_, err := amount("placement.singleMiB")
+		return err
+	case rest == "savedContextsMiB":
+		n, err := amount("placement.savedContextsMiB")
+		if err == nil && n > math.MaxInt64>>20 {
+			return errors.New("placement.savedContextsMiB is too large")
+		}
 		return err
 	case rest == "maxReplicas":
 		if !slices.Contains([]string{"0", "1", "2"}, value) {
@@ -266,7 +275,7 @@ func editPlacement(raw []byte, id string, cfg config.Config, changes map[string]
 	}
 
 	for _, field := range []struct{ key, tag string }{
-		{"singleMiB", "!!int"}, {"maxReplicas", "!!int"}, {"protected", "!!bool"},
+		{"singleMiB", "!!int"}, {"savedContextsMiB", "!!int"}, {"maxReplicas", "!!int"}, {"protected", "!!bool"},
 	} {
 		value, ok := changes[placementPrefix+field.key]
 		if !ok {

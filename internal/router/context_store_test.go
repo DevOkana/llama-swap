@@ -23,7 +23,7 @@ func contextFilesFixture(t *testing.T, limitMiB int64) (*contextFiles, string) {
 		Cmd:       fmt.Sprintf("llama-server --slot-save-path %q", filepath.ToSlash(dir)),
 		Placement: &config.ModelPlacement{SavedContextsMiB: limitMiB},
 	}
-	files, err := newContextFiles("m", model)
+	files, err := newContextFiles("m", model, "")
 	require.NoError(t, err)
 	require.NotNil(t, files)
 	return files, dir
@@ -103,7 +103,28 @@ func TestContextFiles_FailedRestoreIsDropped(t *testing.T) {
 }
 
 func TestContextFiles_OffUnlessConfigured(t *testing.T) {
-	files, err := newContextFiles("m", config.ModelConfig{Cmd: "llama-server --slot-save-path /x", Placement: &config.ModelPlacement{}})
+	files, err := newContextFiles("m", config.ModelConfig{Cmd: "llama-server --slot-save-path /x", Placement: &config.ModelPlacement{}}, "")
 	require.NoError(t, err)
 	assert.Nil(t, files)
+}
+
+func TestContextFiles_CreatesItsOwnDirectory(t *testing.T) {
+	store := &config.Store{Path: filepath.Join(t.TempDir(), "swap.db")}
+	models := map[string]config.ModelConfig{
+		"m": {Cmd: "llama-server --port 1 # last", Placement: &config.ModelPlacement{SavedContextsMiB: 1}},
+		"n": {Cmd: "llama-server --port 2", Placement: &config.ModelPlacement{}},
+	}
+	out, err := config.WithSlotSavePaths(models, store)
+	require.NoError(t, err)
+	require.Equal(t, filepath.ToSlash(store.ContextsPath()), config.SlotSavePath(out["m"]))
+	require.Equal(t, models["n"].Cmd, out["n"].Cmd)
+	require.NotContains(t, models["m"].Cmd, "--slot-save-path", "the configured command must not change")
+
+	files, err := newContextFiles("m", out["m"], store.ContextsPath())
+	require.NoError(t, err)
+	require.NotNil(t, files)
+	require.DirExists(t, store.ContextsPath())
+
+	_, err = config.WithSlotSavePaths(models, nil)
+	require.ErrorContains(t, err, "store.path")
 }

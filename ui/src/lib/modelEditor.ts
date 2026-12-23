@@ -49,6 +49,7 @@ export const placement = {
   queue: "placement.replicaQueueThreshold",
   replicaTTL: "placement.replicaTTLSeconds",
   savings: "placement.replicaMinSavingsSeconds",
+  saved: "placement.savedContextsMiB",
   protected: "placement.protected",
   policyMode: "placement.policy.mode",
   policyGpus: "placement.policy.gpus",
@@ -61,6 +62,7 @@ export const placementLabels: Record<string, MessageKey> = {
   [placement.queue]: "modeleditor.field_waiting_requests_before_a_second_copy",
   [placement.replicaTTL]: "modeleditor.field_unload_the_copy_after_idle_seconds",
   [placement.savings]: "modeleditor.field_minimum_saving_seconds",
+  [placement.saved]: "modeleditor.field_saved_contexts",
   [placement.protected]: "modeleditor.field_eviction_protection",
   [placement.policyMode]: "modeleditor.field_default_gpu_policy",
   [placement.policyGpus]: "modeleditor.field_policy_gpu_uuids_comma_separated",
@@ -103,7 +105,7 @@ export function displayValue(key: string, value: string, gpus?: readonly { uuid:
   if (key === "ttl" && value === "-1") return t("modeleditor.global_timeout");
   if (key === "ttl" && value === "0") return t("modeleditor.never_unload");
   if (replicaFields.includes(key) && value === "auto") return t("modeleditor.automatic_2");
-  if (key === placement.single) return value === "0" ? t("modeleditor.disabled") : mib(value);
+  if (key === placement.single || key === placement.saved) return value === "0" ? t("modeleditor.disabled") : mib(value);
   if (key === placement.replicas) return { "0": t("modeleditor.default_one_copy"), "1": t("modeleditor.one_copy"), "2": t("modeleditor.up_to_two_copies") }[value] ?? value;
   if (key === placement.protected) return value === "true" ? t("modeleditor.protected") : t("modeleditor.not_protected");
   if (key === placement.policyMode) return { auto: t("modeleditor.policy_auto"), prefer: t("modeleditor.policy_prefer"), force: t("modeleditor.policy_force"), split: t("modeleditor.policy_split") }[value || "auto"] ?? value;

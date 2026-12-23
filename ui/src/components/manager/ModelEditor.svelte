@@ -30,6 +30,7 @@
   const count = $derived(Object.keys(changes).length);
   let review = $state<EditReview>();
   const replicaInvalid = $derived(draft[placement.replicas] === "2" && replicaFields.some(key => key in draft && draft[key] !== "auto" && !/^(0|[1-9][0-9]*)$/.test(draft[key])));
+  const savedInvalid = $derived(placement.saved in draft && !/^(0|[1-9][0-9]*)$/.test(draft[placement.saved]));
   let confirmDivergent = $state(false);
   // The fields stay disabled until the form has loaded, so focus waits for that.
   let focusPending = $state(untrack(() => startAtCopies));
@@ -139,7 +140,7 @@
         {:else}
           <Button variant="ghost" disabled={m.loading || !count} onclick={() => { draft = { ...form.values }; m.error = ""; }}>{t("modeleditor.reset")}</Button>
           <Button variant="outline" disabled={m.loading} onclick={close}>{t("modeleditor.cancel")}</Button>
-          <Button disabled={m.loading || !count || replicaInvalid || !!form.divergent?.length && !confirmDivergent} onclick={() => m.reviewEdit(changes, confirmDivergent, (r) => review = r)}>{t("modeleditor.review_changes")}{count})</Button>
+          <Button disabled={m.loading || !count || replicaInvalid || savedInvalid || !!form.divergent?.length && !confirmDivergent} onclick={() => m.reviewEdit(changes, confirmDivergent, (r) => review = r)}>{t("modeleditor.review_changes")}{count})</Button>
         {/if}
       </div>
     </div>

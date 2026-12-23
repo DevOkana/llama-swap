@@ -257,7 +257,7 @@
                     "type": "integer",
                     "minimum": 0,
                     "default": 0,
-                    "description": "Disk space for the contexts of conversations that lose their slot, so they are restored instead of read again. 0 (the default) saves nothing. Requires --slot-save-path in the llama-server command. The files hold conversation contents."
+                    "description": "Disk space for the contexts of conversations that lose their slot, so they are restored instead of read again. 0 (the default) saves nothing. Uses the --slot-save-path of the llama-server command or, without one, a directory next to store.path. The files hold conversation contents."
                 }
             },
             "additionalProperties": false,

@@ -50,6 +50,13 @@ func NewCapacityWithMetrics(conf config.Config, logs *logmon.Group, metrics Metr
 	}
 
 	placementEnabled := capacity.Placement != nil
+	if placementEnabled {
+		models, err := config.WithSlotSavePaths(conf.Models, conf.Store)
+		if err != nil {
+			return nil, err
+		}
+		conf.Models = models
+	}
 	var placementGPUs []scheduler.GPU
 	var placementConfig scheduler.PlacementConfig
 	var driverSource *placementDriverSource
@@ -99,7 +106,7 @@ func NewCapacityWithMetrics(conf config.Config, logs *logmon.Group, metrics Metr
 	}
 	base.contexts = make(map[string]*contextFiles)
 	for id, model := range conf.Models {
-		files, err := newContextFiles(id, model)
+		files, err := newContextFiles(id, model, conf.Store.ContextsPath())
 		if err != nil {
 			cleanup()
 			return nil, err

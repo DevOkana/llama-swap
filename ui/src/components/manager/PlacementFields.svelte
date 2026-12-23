@@ -21,6 +21,12 @@
     const saved = form.values[placement.replicas];
     draft[placement.replicas] = on ? "2" : saved === "2" ? "1" : saved;
   }
+  // Set by the switch: an empty limit still counts as on.
+  const saving = $derived(placement.saved in draft && draft[placement.saved] !== "0");
+  function toggleSaving(on: boolean) {
+    const saved = form.values[placement.saved];
+    draft[placement.saved] = on ? (saved === "0" ? "" : saved) : "0";
+  }
   function setPolicy(mode: string) {
     draft[placement.policyMode] = mode;
     if (!(placement.policyGpus in draft)) return;
@@ -139,6 +145,23 @@
       </select>
       <span class="text-muted-foreground">{t("modeleditor.protected_models_skip_automatic_eviction_and_idle_unload")}</span>
     </label>
+  {/if}
+  {#if placement.saved in form.values}
+    <div class="min-w-0 space-y-2 sm:col-span-2">
+      <div class="flex items-start justify-between gap-4 pr-3">
+        <div class="space-y-1">
+          <label for="saved-contexts-switch" class="text-sm">{fieldLabel(placement.saved)}</label>
+          <p class="text-xs text-muted-foreground">{t("modeleditor.saved_contexts_hint")}</p>
+        </div>
+        <Switch id="saved-contexts-switch" class="mt-0.5" {disabled} checked={saving} onCheckedChange={toggleSaving} />
+      </div>
+      {#if saving}
+        <label class="flex items-center gap-2 text-xs">
+          {t("modeleditor.saved_contexts_limit")}
+          <Input class="h-8 w-28 tabular-nums" type="text" inputmode="numeric" aria-invalid={!/^[1-9][0-9]*$/.test(draft[placement.saved]) || undefined} bind:value={draft[placement.saved]} />
+        </label>
+      {/if}
+    </div>
   {/if}
   {#if splitGpus.length}
     <div class="grid min-w-0 gap-3 sm:col-span-2 sm:grid-cols-2" role="group" aria-label={t("modeleditor.split_memory_per_gpu")}>

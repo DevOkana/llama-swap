@@ -2,9 +2,12 @@ package config
 
 import (
 	"fmt"
+	"maps"
 	"math"
+	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -399,6 +402,32 @@ func SlotSavePath(model ModelConfig) string {
 	return path
 }
 
+// CanSaveContexts reports whether cmd starts llama-server directly, the only
+// backend whose slots can be saved.
+func CanSaveContexts(model ModelConfig) bool {
+	args, err := model.SanitizedCommand()
+	return err == nil && len(args) > 0 && isLlamaServerCommand(args[0])
+}
+
+// WithSlotSavePaths returns models with --slot-save-path added to the commands
+// that save contexts without naming a directory. They use Store.ContextsPath.
+func WithSlotSavePaths(models map[string]ModelConfig, store *Store) (map[string]ModelConfig, error) {
+	out := maps.Clone(models)
+	for id, model := range models {
+		if model.Placement == nil || model.Placement.SavedContextsMiB <= 0 || SlotSavePath(model) != "" {
+			continue
+		}
+		dir := store.ContextsPath()
+		if dir == "" {
+			return nil, fmt.Errorf("model %q: placement.savedContextsMiB requires store.path or --slot-save-path in cmd", id)
+		}
+		// On its own line: the command may end in a comment.
+		model.Cmd = strings.TrimRight(model.Cmd, " \t\r\n") + "\n--slot-save-path " + strconv.Quote(filepath.ToSlash(dir))
+		out[id] = model
+	}
+	return out, nil
+}
+
 func validatePlacementModels(budgets map[string]int64, models map[string]ModelConfig) error {
 	ids := make([]string, 0, len(models))
 	for id := range models {
@@ -417,8 +446,8 @@ func validatePlacementModels(budgets map[string]int64, models map[string]ModelCo
 		if err := validateModelPlacement(id, model.Placement, budgets); err != nil {
 			return err
 		}
-		if model.Placement.SavedContextsMiB > 0 && SlotSavePath(model) == "" {
-			return fmt.Errorf("model %q: placement.savedContextsMiB requires a llama-server cmd with --slot-save-path", id)
+		if model.Placement.SavedContextsMiB > 0 && !CanSaveContexts(model) {
+			return fmt.Errorf("model %q: placement.savedContextsMiB requires a llama-server cmd", id)
 		}
 		if err := validateModelPlacementUnloadAfter(id, int64(model.UnloadAfter)); err != nil {
 			return err

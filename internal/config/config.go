@@ -171,6 +171,16 @@ func (s *Store) CapturesPath() string {
 	return strings.TrimSuffix(path, ext) + "_captures" + ext
 }
 
+// ContextsPath returns the directory next to Path for saved conversation
+// contexts, or "" without a Path.
+func (s *Store) ContextsPath() string {
+	if s == nil || strings.TrimSpace(s.Path) == "" {
+		return ""
+	}
+	path := strings.TrimSpace(s.Path)
+	return strings.TrimSuffix(path, filepath.Ext(path)) + "_contexts"
+}
+
 type UIConfig struct {
 	Activity UIActivityConfig `yaml:"activity" json:"activity"`
 	Session  UISessionConfig  `yaml:"session" json:"-"`

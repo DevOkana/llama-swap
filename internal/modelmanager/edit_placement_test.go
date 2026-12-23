@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/mostlygeek/llama-swap/internal/config"
+
+	"gopkg.in/yaml.v3"
 )
 
 const (
@@ -737,5 +739,51 @@ func TestEditPlacement_ReplicaSettingsPreviewApply(t *testing.T) {
 	waitEditTask(t, m, w)
 	if got := editFormOf(t, m, "a").Values["placement.replicaQueueThreshold"]; got != "auto" {
 		t.Fatalf("automatic = %s", got)
+	}
+}
+
+func TestEditPlacement_SavedContexts(t *testing.T) {
+	_, _, raw, _ := newPlacementEditManager(t)
+	load := func(text string) config.Config {
+		t.Helper()
+		cfg, err := config.LoadConfigFromReader(strings.NewReader(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+	offered := func(text string) (string, bool) {
+		t.Helper()
+		var doc yaml.Node
+		if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
+			t.Fatal(err)
+		}
+		f := editForm{Values: map[string]string{}, Choices: map[string][]string{}}
+		addPlacementFields(&f, "a", child(child(doc.Content[0], "models"), "a"), load(text))
+		value, ok := f.Values["placement.savedContextsMiB"]
+		return value, ok
+	}
+	if _, ok := offered(raw); ok {
+		t.Fatal("offered without a place to save them")
+	}
+	raw += "\nstore:\n  path: " + filepath.ToSlash(filepath.Join(t.TempDir(), "swap.db")) + "\n"
+	if value, ok := offered(raw); !ok || value != "0" {
+		t.Fatalf("got %q %v, want it offered and off", value, ok)
+	}
+	for _, invalid := range []string{"", "-1", "auto", "9007199254740992"} {
+		if placementChange(load(raw), "placement.savedContextsMiB", invalid) == nil {
+			t.Errorf("%q accepted", invalid)
+		}
+	}
+	on, err := editPlacement([]byte(raw), "a", load(raw), map[string]string{"placement.savedContextsMiB": "2048"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, _ := offered(string(on)); value != "2048" {
+		t.Fatalf("got %q after turning it on", value)
+	}
+	off, err := editPlacement(on, "a", load(string(on)), map[string]string{"placement.savedContextsMiB": "0"})
+	if err != nil || strings.Contains(string(off), "savedContextsMiB") {
+		t.Fatalf("still there after turning it off: %v", err)
 	}
 }

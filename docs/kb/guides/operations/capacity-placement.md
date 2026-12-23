@@ -135,13 +135,16 @@ restores it when its conversation returns. It is off by default:
 ```yaml
 models:
   chat:
-    cmd: >
-      llama-server --port ${PORT} -m /models/chat.gguf
-      --slot-save-path /var/cache/llama-swap/chat
+    cmd: llama-server --port ${PORT} -m /models/chat.gguf
     placement:
       singleMiB: 22000
       savedContextsMiB: 20480 # disk space these files may use
 ```
+
+The model editor of the UI has the same switch, under **GPU and memory**. The
+files go to a directory next to `store.path` (`llama-swap.db` uses
+`llama-swap_contexts`), which llama-swap creates and passes to llama-server. To
+use another disk, put `--slot-save-path` with an existing directory in `cmd`.
 
 Only conversations that came back at least once are saved, and only when saving
 and restoring takes less time than reading again. Both are measured on your
@@ -149,8 +152,8 @@ hardware. When the limit is reached, the oldest file is deleted.
 
 What goes wrong:
 
-- `savedContextsMiB` without `--slot-save-path`, or with a directory that does
-  not exist, fails to start.
+- `savedContextsMiB` with neither `store.path` nor `--slot-save-path`, or with a
+  `--slot-save-path` that does not exist, fails to start.
 - The files hold the conversations' contents. Keep the directory private to the
   user that runs llama-swap.
 - Contexts are large, about 1 GB for 67,000 tokens on one tested model, and
