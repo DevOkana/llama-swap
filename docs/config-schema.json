@@ -1429,6 +1429,20 @@
                         "default": {},
                         "description": "Compatibility settings for upstream applications."
                     },
+                    "async": {
+                        "type": "object",
+                        "properties": {
+                            "wait": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "default": 60,
+                                "description": "Seconds to keep the model from being swapped out after a job completes, so its result can be downloaded. Ends early once the result is downloaded or the job is cancelled. 0 waits without a time limit."
+                            }
+                        },
+                        "additionalProperties": false,
+                        "default": {},
+                        "description": "Settings for APIs that work in the background after answering, such as /v1/videos. A running job always blocks swapping the model out."
+                    },
                     "capabilities": {
                         "type": "object",
                         "properties": {
@@ -1603,8 +1617,8 @@
                 "properties": {
                     "use": {
                         "type": "string",
-                        "enum": ["allow", "apiKeys", "authFile"],
-                        "description": "Auth hook to run: allow (allows every request; must be last), apiKeys (keys listed in the config), authFile (keys and their grants in a YAML file that is re-read when it changes)."
+                        "enum": ["allow", "anonymous", "apiKeys", "authFile"],
+                        "description": "Auth hook to run: allow (allows every request; must be last), anonymous (allows requests with no Authorization or x-api-key header, with only its grants), apiKeys (keys listed in the config), authFile (keys and their grants in a YAML file that is re-read when it changes)."
                     },
                     "settings": {
                         "description": "Settings for the hook named in `use`."
@@ -1615,6 +1629,24 @@
                     {
                         "if": {"properties": {"use": {"const": "allow"}}},
                         "then": {"properties": {"settings": {"type": "null"}}}
+                    },
+                    {
+                        "if": {"properties": {"use": {"const": "anonymous"}}},
+                        "then": {
+                            "properties": {
+                                "settings": {
+                                    "type": ["object", "null"],
+                                    "properties": {
+                                        "grants": {
+                                            "type": ["array", "null"],
+                                            "items": {"$ref": "#/definitions/addedGrants/items"},
+                                            "description": "What requests without a credential may do, in authFile syntax. Empty or omitted: nothing, unless a grant hook adds to it."
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            }
+                        }
                     },
                     {
                         "if": {"properties": {"use": {"const": "apiKeys"}}},
@@ -1669,8 +1701,8 @@
                 "properties": {
                     "use": {
                         "type": "string",
-                        "enum": ["header", "keyName", "rules", "sourceIP"],
-                        "description": "Grant hook: sourceIP (the direct peer's address is in a CIDR; X-Forwarded-For is ignored), keyName (the authFile key's name matches a pattern), header (a request header is present or has a value; clients can send any header), rules (expressions combining those conditions, each with its own grants)."
+                        "enum": ["header", "keyName", "rules", "sourceIP", "tailcatNode"],
+                        "description": "Grant hook: sourceIP (the direct peer's address is in a CIDR; X-Forwarded-For is ignored), keyName (the authFile key's name matches a pattern), header (a request header is present or has a value; clients can send any header), tailcatNode (the request came over the Tailcat listener from one of these client node keys), rules (expressions combining those conditions, each with its own grants)."
                     },
                     "settings": {
                         "description": "The condition, for the hook named in `use`."
@@ -1748,6 +1780,28 @@
                         }
                     },
                     {
+                        "if": {"properties": {"use": {"const": "tailcatNode"}}},
+                        "then": {
+                            "required": ["grants"],
+                            "properties": {
+                                "grants": {"$ref": "#/definitions/addedGrants"},
+                                "settings": {
+                                    "type": "object",
+                                    "required": ["nodes"],
+                                    "properties": {
+                                        "nodes": {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "items": {"type": "string", "pattern": "^(\\*|nodekey:[0-9a-f]{64})$"},
+                                            "description": "Tailcat client node keys (tailcat printpub output), or \"*\" for any Tailcat client. Requests that didn't come over Tailcat never match."
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            }
+                        }
+                    },
+                    {
                         "if": {"properties": {"use": {"const": "rules"}}},
                         "then": {
                             "properties": {
@@ -1766,7 +1820,7 @@
                                                     "when": {
                                                         "type": "string",
                                                         "minLength": 1,
-                                                        "description": "Conditions combined with & (and), | (or) and parentheses, e.g. sourceIP(10.0.0.0/8) & keyName(ci-*). Conditions: sourceIP(cidr, ...), keyName(pattern, ...), header(name[, value, ...]). Quote an argument with \"...\" when it holds , ( ) or \"."
+                                                        "description": "Conditions combined with & (and), | (or) and parentheses, e.g. sourceIP(10.0.0.0/8) & keyName(ci-*). Conditions: sourceIP(cidr, ...), keyName(pattern, ...), header(name[, value, ...]), tailcatNode(nodekey, ...). Quote an argument with \"...\" when it holds , ( ) or \"."
                                                     },
                                                     "grants": {"$ref": "#/definitions/addedGrants"}
                                                 },

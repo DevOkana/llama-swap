@@ -51,7 +51,7 @@
   import { buildActivityMarkdown, formatDrafted, formatPerRound } from "../lib/activityExport";
   import { elementToPngBlob } from "../lib/tableImage";
   import { formatDuration, formatSpeed, formatRelativeTime } from "../lib/format";
-  import { formatBytes, inflightGPUDisplay, inflightModelLabel, liveElapsedMs, requestHeader, sessionID } from "../lib/inflight";
+  import { cancelLabel, formatBytes, inflightGPUDisplay, inflightModelLabel, jobStatus, liveElapsedMs, requestHeader, sessionID } from "../lib/inflight";
   import { fetchManualPlacement, placementStatus } from "../stores/manualPlacement";
   import { mergeColumnVisibility } from "../lib/columnPrefs";
 
@@ -930,8 +930,8 @@
                       class="text-muted-foreground hover:text-destructive size-6"
                       onclick={() => cancelInflight(request.id)}
                       disabled={cancelingInflightIds.includes(request.id)}
-                      title={t("activitytable.cancel_request")}
-                      aria-label={t("activitytable.cancel_inflight_request")}
+                      title={cancelLabel(request.job)}
+                      aria-label={cancelLabel(request.job)}
                     >
                       <CircleX class="size-4" />
                     </Button>
@@ -947,7 +947,17 @@
                     <span class="font-mono text-xs tabular-nums" title={gpu.title}>{gpu.label}</span>
                   {:else if columnId === "request"}
                     {@const requestLabel = `${request.method || "-"} ${request.req_path || "-"}`}
-                    <MiddleEllipsis value={requestLabel} tailLength={14} className="max-w-[20rem] font-mono text-xs" />
+                    <div class="flex items-center gap-2">
+                      <MiddleEllipsis value={requestLabel} tailLength={14} className="max-w-[20rem] font-mono text-xs" />
+                      {#if request.job}
+                        <span
+                          class="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs whitespace-nowrap tabular-nums"
+                          title="Background job {request.job.id}"
+                        >
+                          {jobStatus(request.job)}
+                        </span>
+                      {/if}
+                    </div>
                   {:else if columnId === "identity"}
                     <MiddleEllipsis value={request.remote_ip} tailLength={8} className="max-w-[12rem] font-mono text-xs" />
                   {:else if columnId === "user_agent"}

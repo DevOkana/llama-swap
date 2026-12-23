@@ -477,7 +477,7 @@ func (b *baseRouter) StartPlacement(modelID string, generation uint64, plan sche
 	go func() {
 		defer close(done)
 		if gate := b.startGate.Load(); gate != nil {
-			if err := (*gate)(); err != nil {
+			if err := (*gate)(b.logicalPlacementID(modelID)); err != nil {
 				b.reportSwapDone(ctx, modelID, generation, err)
 				return
 			}

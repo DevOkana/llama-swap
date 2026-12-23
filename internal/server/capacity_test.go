@@ -74,7 +74,7 @@ routing:
 	st, err := sqlite.New("", "")
 	require.NoError(t, err)
 	logs := logmon.NewGroup(io.Discard, true, true, true)
-	s, err := New(cfg, logs, nil, st, BuildInfo{}, nil, nil, nil, nil)
+	s, err := New(cfg, logs, nil, st, BuildInfo{}, nil, nil, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_ = s.Shutdown(3 * time.Second)
@@ -179,7 +179,7 @@ models:
 		model.Proxy = fmt.Sprintf("http://127.0.0.1:%d", port)
 		cfg.Models[id] = model
 	}
-	s, err := New(cfg, logmon.NewGroup(io.Discard, true, true, true), nil, st, BuildInfo{}, nil, nil, nil, nil)
+	s, err := New(cfg, logmon.NewGroup(io.Discard, true, true, true), nil, st, BuildInfo{}, nil, nil, nil)
 	require.NoError(t, err)
 	require.IsType(t, &router.Capacity{}, s.local)
 	placementRoute := httptest.NewRecorder()
@@ -230,7 +230,7 @@ models:
 	// Reload uses a fresh server; no stale capacity or resident accounting.
 	cfg.Routing.Router.Settings.Capacity.Pools["ram"] = 10
 	cfg.Hooks.OnStartup.Preload = nil
-	s, err = New(cfg, logmon.NewGroup(io.Discard, true, true, true), nil, st, BuildInfo{}, nil, nil, nil, nil)
+	s, err = New(cfg, logmon.NewGroup(io.Discard, true, true, true), nil, st, BuildInfo{}, nil, nil, nil)
 	require.NoError(t, err)
 	defer s.Shutdown(3 * time.Second)
 	request("a")
@@ -276,7 +276,7 @@ models:
 	st, err := sqlite.New("", "")
 	require.NoError(t, err)
 	defer st.Close()
-	s, err := New(cfg, logmon.NewGroup(io.Discard, true, true, true), nil, st, BuildInfo{}, nil, nil, nil, nil)
+	s, err := New(cfg, logmon.NewGroup(io.Discard, true, true, true), nil, st, BuildInfo{}, nil, nil, nil)
 	require.NoError(t, err)
 	defer s.Shutdown(time.Second)
 

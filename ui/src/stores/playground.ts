@@ -2,11 +2,12 @@ import type { MessageKey } from "$lib/i18n/messages";
 import { get } from "svelte/store";
 import { persistentStore } from "./persistent";
 
-export type PlaygroundTab = "chat" | "images" | "speech" | "audio" | "realtime" | "rerank" | "embeddings" | "concurrency";
+export type PlaygroundTab = "chat" | "images" | "videos" | "speech" | "audio" | "realtime" | "rerank" | "embeddings" | "concurrency";
 
 export const playgroundTabs: { id: PlaygroundTab; label: MessageKey }[] = [
   { id: "chat", label: "playground.chat" },
   { id: "images", label: "playground.images" },
+  { id: "videos", label: "playground.videos" },
   { id: "speech", label: "playground.speech" },
   { id: "audio", label: "playground.transcription" },
   { id: "realtime", label: "playground.realtime" },

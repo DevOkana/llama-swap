@@ -1,6 +1,6 @@
 import { t } from "$lib/i18n/index.svelte.js";
 import { gpuName } from "./gpuNames";
-import type { PerfDevice } from "./types";
+import type { InflightJob, PerfDevice } from "./types";
 
 export interface InflightGPUDisplay {
   label: string;
@@ -74,4 +74,19 @@ export function liveElapsedMs(
   nowMs: number
 ): number {
   return serverElapsedMs + Math.max(0, nowMs - (receivedAtMs ?? nowMs));
+}
+
+export function jobStatus(job: InflightJob): string {
+  if (job.state === "completed") return t("inflight.waiting_for_download");
+  if (job.state === "running" && job.progress !== undefined) return `${t("inflight.running")} ${job.progress}%`;
+  return t(job.state === "running" ? "inflight.running" : "inflight.queued");
+}
+
+/**
+ * Cancelling a finished job deletes nothing itself, but lets a waiting swap
+ * stop the server that still has the result.
+ */
+export function cancelLabel(job: InflightJob | undefined): string {
+  if (!job) return t("activitytable.cancel_request");
+  return job.state === "completed" ? t("inflight.release_model") : t("inflight.cancel_job");
 }

@@ -583,13 +583,13 @@ models:
 		}
 	}
 
-	oldSrv, err := server.New(cfg, logs, nil, st, server.BuildInfo{}, nil, nil, nil, nil)
+	oldSrv, err := server.New(cfg, logs, nil, st, server.BuildInfo{}, nil, nil, nil)
 	require.NoError(t, err)
 	defer oldSrv.Shutdown(5 * time.Second)
 	oldSrv.StartPreload()
 	waitPreload("initial startup")
 
-	newSrv, err := server.New(cfg, logs, nil, st, server.BuildInfo{}, nil, nil, nil, nil)
+	newSrv, err := server.New(cfg, logs, nil, st, server.BuildInfo{}, nil, nil, nil)
 	require.NoError(t, err)
 	defer newSrv.Shutdown(5 * time.Second)
 

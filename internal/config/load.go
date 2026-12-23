@@ -185,6 +185,10 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 			return Config{}, fmt.Errorf("model %s: invalid TTL value %d", modelId, modelConfig.UnloadAfter)
 		}
 
+		if modelConfig.Async.Wait < 0 {
+			return Config{}, fmt.Errorf("model %s: invalid async.wait value %d", modelId, modelConfig.Async.Wait)
+		}
+
 		// set model unloadTimeout to the global value when left at the default
 		if modelConfig.UnloadTimeout < 0 {
 			return Config{}, fmt.Errorf("model %s: invalid unloadTimeout value %d", modelId, modelConfig.UnloadTimeout)
@@ -219,6 +223,10 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 			}
 			config.aliases[key] = modelId
 			modelConfig.Aliases = append(modelConfig.Aliases, key)
+		}
+
+		if args, err := modelConfig.SanitizedCommand(); err != nil || args[0] == "" {
+			return Config{}, fmt.Errorf("model %s: cmd must not be empty", modelId)
 		}
 
 		if _, err := url.Parse(modelConfig.Proxy); err != nil {

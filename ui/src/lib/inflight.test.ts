@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inflightGPUDisplay, inflightModelLabel } from "./inflight";
+import { cancelLabel, inflightGPUDisplay, inflightModelLabel, jobStatus } from "./inflight";
 import type { PerfDevice } from "./types";
 
 const devices: PerfDevice[] = [
@@ -30,5 +30,18 @@ describe("in-flight GPU display", () => {
   it("shows requested selector and concrete model when they differ", () => {
     expect(inflightModelLabel("q35-g1", "q35")).toBe("q35 → q35-g1");
     expect(inflightModelLabel("q35-g1", "q35-g1")).toBe("q35-g1");
+  });
+
+  it("describes background jobs", () => {
+    expect(jobStatus({ id: "a", state: "queued", progress: 0 })).toBe("queued");
+    expect(jobStatus({ id: "a", state: "running", progress: 45 })).toBe("running 45%");
+    expect(jobStatus({ id: "a", state: "running" })).toBe("running");
+    expect(jobStatus({ id: "a", state: "completed", progress: 100 })).toBe("waiting for download");
+  });
+
+  it("labels cancelling by what it does", () => {
+    expect(cancelLabel(undefined)).toBe("Cancel request");
+    expect(cancelLabel({ id: "a", state: "running" })).toBe("Cancel job");
+    expect(cancelLabel({ id: "a", state: "completed" })).toBe("Release model (video may be lost)");
   });
 });

@@ -353,10 +353,6 @@ func main() {
 		Ref:    sourcecode.RefForVersion(version),
 	})
 
-	// Shared the same way, so a config reload while inference is paused
-	// keeps it paused (issue #1268).
-	pauseState := server.NewPauseState()
-
 	// Shared the same way: downloads keep running across config reloads.
 	reloadRequests := make(chan struct{}, 1)
 	modelManager := modelmanager.New(*flagConfig, *flagConfigDir, func() {
@@ -380,7 +376,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	initialSrv, err := server.New(cfg, logs, perfMon, initialStore, buildInfo, hardwareSnapshot, referenceDocs, sourceCode, pauseState)
+	initialSrv, err := server.New(cfg, logs, perfMon, initialStore, buildInfo, hardwareSnapshot, referenceDocs, sourceCode)
 	if err != nil {
 		slog.Error("failed to create server", "error", err)
 		initialStore.Close()
@@ -502,7 +498,7 @@ func main() {
 			}
 		}
 
-		newSrv, err := server.New(newCfg, logs, perfMon, newStore, buildInfo, hardwareSnapshot, referenceDocs, sourceCode, pauseState)
+		newSrv, err := server.New(newCfg, logs, perfMon, newStore, buildInfo, hardwareSnapshot, referenceDocs, sourceCode)
 		if err != nil {
 			proxyLog.Warnf("failed to build new server during reload: %v", err)
 			if storeChanged {

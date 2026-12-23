@@ -368,7 +368,7 @@ func TestRouterPlacement_StartGateDeniesLoad(t *testing.T) {
 
 	model := config.ModelConfig{Placement: &config.ModelPlacement{SingleMiB: 8000}}
 	r := newPlacementCapacity(t, placementConf(f, upstream.URL, model))
-	r.SetStartGate(func() error { return swaputil.ErrInferencePaused })
+	r.SetStartGate(func(string) error { return swaputil.ErrInferencePaused })
 
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, newRequest("m"))
@@ -382,6 +382,27 @@ func TestRouterPlacement_StartGateDeniesLoad(t *testing.T) {
 	r.ServeHTTP(w, newRequest("m"))
 	require.Equal(t, http.StatusOK, w.Code)
 	require.Len(t, waitForFileLines(t, f.launchFile, 1), 1)
+}
+
+func TestRouterPlacement_StartGateGetsLogicalModel(t *testing.T) {
+	f := newFakeLlamaServer(t)
+	model := config.ModelConfig{Placement: &config.ModelPlacement{SingleMiB: 8000}}
+	r := newPlacementCapacity(t, placementConf(f, "http://127.0.0.1:1", model))
+	r.logicalByProcess = map[string]string{scheduler.ReplicaKey("m"): "m"}
+	got := make(chan string, 1)
+	r.SetStartGate(func(id string) error {
+		got <- id
+		return swaputil.ErrModelPaused
+	})
+
+	stop := r.StartPlacement(scheduler.ReplicaKey("m"), 1, scheduler.Decision{Action: scheduler.ActionLoad})
+	defer stop()
+	select {
+	case id := <-got:
+		require.Equal(t, "m", id, "a lock on a model must cover its copies")
+	case <-time.After(5 * time.Second):
+		t.Fatal("the start gate did not run")
+	}
 }
 
 func TestRouterPlacement_FailedLoadIsSettledAndRetried(t *testing.T) {

@@ -103,7 +103,7 @@ auth:
 	}
 	st, err := sqlite.New("", "")
 	require.NoError(t, err)
-	s, err := New(cfg, logmon.NewGroup(io.Discard, true, true, true), nil, st, BuildInfo{}, nil, nil, nil, nil)
+	s, err := New(cfg, logmon.NewGroup(io.Discard, true, true, true), nil, st, BuildInfo{}, nil, nil, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_ = s.Shutdown(3 * time.Second)

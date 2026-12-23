@@ -142,8 +142,10 @@ function isSafeUrl(value: string): boolean {
   if (!normalized || normalized.startsWith("#") || normalized.startsWith("/") || normalized.startsWith("./") || normalized.startsWith("../") || normalized.startsWith("?")) {
     return true;
   }
-  const scheme = normalized.match(/^([a-z][a-z0-9+.-]*):/)?.[1];
-  if (!scheme) return true;
+  // A colon before any path, query or fragment ends a scheme, however it is
+  // spelled ("java%09script:").
+  const scheme = normalized.match(/^([^/?#:]*):/)?.[1];
+  if (scheme === undefined) return true;
   return scheme === "http" || scheme === "https" || scheme === "mailto" || scheme === "tel";
 }
 
@@ -195,7 +197,9 @@ const processor = unified()
   .use(remarkParse)
   .use(remarkGfm)
   .use(remarkMath)
-  .use(remarkRehype, { allowDangerousHtml: true })
+  .use(remarkRehype, {
+    handlers: { html: (_state, node) => ({ type: "text", value: node.value }) },
+  })
   .use(rehypeKatex)
   .use(rehypeHighlight)
   .use(rehypeSanitize)

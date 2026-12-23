@@ -12,7 +12,7 @@
   import { Separator } from "$lib/components/ui/separator/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
-  import { Check, ChevronDown, FlaskConical, Loader2, Pause, Play } from "@lucide/svelte";
+  import { Check, ChevronDown, FlaskConical, Loader2, Lock } from "@lucide/svelte";
   import {
     activeProfile,
     checkPerformanceEnabled,
@@ -22,7 +22,7 @@
     models,
     inferencePaused,
     profiles,
-    resumeInference,
+    setInferencePaused,
     setActiveProfile,
     pendingProfileSwitch,
     versionInfo,
@@ -104,7 +104,7 @@
     return routeTitles[$currentRoute] ?? t("app.route_activity");
   });
 
-  // While inference is paused a banner is fixed across the top of the window.
+  // While inference is locked a banner is fixed across the top of the window.
   // --banner-h pushes the layout, including the fixed sidebar, down by its
   // height; it is 0px otherwise.
   let bannerHeight = $derived($inferencePaused ? "2.25rem" : "0px");
@@ -113,7 +113,7 @@
   async function handleResume(): Promise<void> {
     resuming = true;
     try {
-      await resumeInference();
+      await setInferencePaused(false);
     } catch (error) {
       console.error(error);
     } finally {
@@ -176,7 +176,7 @@
       role="status"
       class="bg-warning text-black fixed inset-x-0 top-0 z-30 flex h-9 items-center justify-center gap-2 px-4 text-sm font-medium"
     >
-      <Pause class="size-4 shrink-0" />
+      <Lock class="size-4 shrink-0" />
       <span class="truncate">
         {t("inference.is_paused")}
       </span>
@@ -192,7 +192,7 @@
         {#if resuming}
           <Loader2 class="size-3 animate-spin" />
         {:else}
-          <Play class="size-3" />
+          <Lock class="size-3" />
         {/if}
         {t("inference.resume")}
       </button>

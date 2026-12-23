@@ -35,6 +35,11 @@ func TestServer_RouteAccess(t *testing.T) {
 		"GET /v1/models": inference,
 		"GET /models":    inference,
 
+		"POST /v1/videos":             inference,
+		"GET /v1/videos/{id}":         inference,
+		"GET /v1/videos/{id}/content": inference,
+		"DELETE /v1/videos/{id}":      inference,
+
 		"GET /health":      public,
 		"GET /wol-health":  public,
 		"GET /{$}":         public,
@@ -60,7 +65,9 @@ func TestServer_RouteAccess(t *testing.T) {
 		"POST /api/models/unload":            operator,
 		"POST /api/models/unload/{model...}": operator,
 		"POST /api/models/pause":             operator,
+		"POST /api/models/pause/{model...}":  operator,
 		"POST /api/models/resume":            operator,
+		"POST /api/models/resume/{model...}": operator,
 		"GET /api/profiles":                  operator,
 		"PUT /api/profiles/active":           operator,
 		"POST /api/inflight/{id}/cancel":     operator,
