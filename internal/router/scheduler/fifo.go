@@ -112,6 +112,9 @@ func NewFIFO(name string, logger *logmon.Monitor, planner Swapper, cfg config.Fi
 //     queue. OnServeDone will retry when the busy process drains.
 //  6. Otherwise — start a new swap. This may run in parallel with other active
 //     swaps when their evict sets don't intersect.
+//
+// A NoStart request takes only the fast path. Instead of steps 2 and 4–6 it
+// gets an error, so it can never start, swap or wait for a model.
 func (s *FIFO) OnRequest(req HandlerReq) {
 	if s.placement != nil {
 		s.onRequestPlacement(req)
@@ -131,7 +134,7 @@ func (s *FIFO) OnRequest(req HandlerReq) {
 	}
 
 	// (2) Join an in-flight swap for the same model.
-	if sw, ok := s.active[req.Model]; ok {
+	if sw, ok := s.active[req.Model]; ok && !req.NoStart {
 		s.logger.Debugf("%s: joining in-flight swap for model %s (%d waiters)", s.name, req.Model, len(sw.waiters)+1)
 		sw.waiters = append(sw.waiters, req)
 		return
@@ -153,6 +156,12 @@ func (s *FIFO) OnRequest(req HandlerReq) {
 	}
 	if s.cfg.SerialLoads && len(s.active) > 0 {
 		s.enqueue(req)
+		return
+	}
+
+	if req.NoStart {
+		s.logger.Debugf("%s: refusing no-start request for model %s (not ready to serve)", s.name, req.Model)
+		s.grantError(req, fmt.Errorf("%w: %s", swaputil.ErrModelNotLoaded, req.Model))
 		return
 	}
 

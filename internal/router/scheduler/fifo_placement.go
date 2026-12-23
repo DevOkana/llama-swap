@@ -641,6 +641,15 @@ func (s *FIFO) onRequestPlacement(req HandlerReq) {
 	s.tryPlacement(req, false)
 }
 
+func (s *FIFO) hasReadyCopy(canonical string) bool {
+	for _, resident := range s.placement.residents {
+		if resident.logicalID == canonical && (resident.state == InstanceReady || resident.state == InstanceSaturated) {
+			return true
+		}
+	}
+	return false
+}
+
 // tryPlacement resolves identity, reserves one serving slot, then plans. When
 // alreadyAdmitted is true the slot was reserved by an earlier queue insertion
 // and must not be reserved again.
@@ -657,6 +666,10 @@ func (s *FIFO) tryPlacement(req HandlerReq, alreadyAdmitted bool) {
 		} else {
 			s.rejectAdmission(req, ErrModelNotFound)
 		}
+		return
+	}
+	if req.NoStart && !alreadyAdmitted && !s.hasReadyCopy(canonical) {
+		s.rejectAdmission(req, fmt.Errorf("%w: %s", swaputil.ErrModelNotLoaded, req.Model))
 		return
 	}
 	if !alreadyAdmitted {

@@ -1,9 +1,12 @@
 package scheduler
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 	"time"
+
+	"github.com/mostlygeek/llama-swap/internal/swaputil"
 )
 
 type conversationRig struct {
@@ -457,5 +460,21 @@ func TestConversation_FamilyDoesNotCostALongContext(t *testing.T) {
 	slots[0].tokens, slots[0].worth = 11000, 11001
 	if got := r.s.slotToOverwrite(resident, 7); got != 0 {
 		t.Fatalf("took slot %d instead of its own family's", got)
+	}
+}
+
+func TestFIFOPlacement_NoStartNeedsAReadyCopy(t *testing.T) {
+	r := newConversationRig(t)
+	ask := func(id string) error {
+		admit := make(chan error, 1)
+		r.s.OnRequest(HandlerReq{Model: "m", Ctx: replicaContext(id), RequestID: id, NoStart: true, Admit: admit, Respond: make(chan HandlerResp, 1), PositionCh: make(chan int, 1)})
+		return <-admit
+	}
+	if err := ask("ready"); err != nil {
+		t.Fatalf("refused although a copy is ready: %v", err)
+	}
+	clear(r.s.placement.residents)
+	if err := ask("unloaded"); !errors.Is(err, swaputil.ErrModelNotLoaded) {
+		t.Fatalf("got %v, want the model not to be started", err)
 	}
 }

@@ -167,6 +167,9 @@ type HandlerReq struct {
 	// zero when it uses the model's configured context. Placement planning
 	// folds it into the requested process signature.
 	ContextTokens int
+	// NoStart limits the request to a model that is ready to serve now; see
+	// FIFO.OnRequest.
+	NoStart bool
 	// The following are scheduler-owned placement retry metadata.
 	placementRetries     uint8
 	placementExcludedGPU string
