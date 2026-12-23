@@ -102,6 +102,10 @@ models:
 This matters for `metadata` and `filters.setParams`, where a stringified number
 may not be what the upstream expects.
 
+Quote model IDs that YAML reads as numbers or booleans. For example, use
+`"007":` under `models` and `members: ["007"]` in a group. This keeps both
+leading zeros in `${MODEL_ID}`.
+
 ## Environment variable macros
 
 `${env.VAR_NAME}` reads from the process environment:
