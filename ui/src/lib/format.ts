@@ -19,7 +19,7 @@ export function formatDuration(ms: number, opts: FormatDurationOptions = {}): st
 
 /** Format a tokens-per-second value; negative values are reported as "unknown". */
 export function formatSpeed(speed: number): string {
-  return speed < 0 ? "unknown" : speed.toFixed(2) + " t/s";
+  return speed < 0 ? t("common.unknown") : speed.toFixed(2) + " t/s";
 }
 
 /**
@@ -27,7 +27,7 @@ export function formatSpeed(speed: number): string {
  * those are rendered as "unknown" instead of a negative number.
  */
 export function formatTokenCount(count: number): string {
-  return count < 0 ? "unknown" : count.toLocaleString(intlLocale());
+  return count < 0 ? t("common.unknown") : count.toLocaleString(intlLocale());
 }
 
 /** Format a byte count as B / KB / MB. */

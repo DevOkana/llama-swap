@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from "$lib/i18n/index.svelte.js";
+  import { taskMessage } from "$lib/taskText";
   import type { Snippet } from "svelte";
   import { LoaderCircle } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
@@ -38,7 +39,7 @@
     </fieldset>
     {#if m.waiting && m.scope === part}
       <div role="status" class="space-y-2">
-        <p class="flex items-center gap-2"><LoaderCircle class="size-4 shrink-0 animate-spin" />{m.task?.message || t("routingpartcard.waiting_for_the_config_update")}</p>
+        <p class="flex items-center gap-2"><LoaderCircle class="size-4 shrink-0 animate-spin" />{m.task?.message ? taskMessage(m.task.message) : t("routingpartcard.waiting_for_the_config_update")}</p>
         {#if m.routing?.running?.length}
           <p>{t("routingpartcard.loaded_models_block_the_reload")} {m.routing.running.join(", ")}</p>
           <Button size="sm" variant="outline" disabled={m.loading} onclick={() => m.unloadAndContinue()}>{t("routingpartcard.unload_models_and_continue")}</Button>

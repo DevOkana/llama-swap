@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from "$lib/i18n/index.svelte.js";
+  import { taskMessage } from "$lib/taskText";
   import { onMount } from "svelte";
   import { KeyRound, LoaderCircle, Lock } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
@@ -97,7 +98,7 @@
       </fieldset>
       {#if m.waiting}
         <p role="status" class="flex items-center gap-2">
-          <LoaderCircle class="size-4 shrink-0 animate-spin" />{m.task?.message || t("settingscard.waiting_for_settings_update")}
+          <LoaderCircle class="size-4 shrink-0 animate-spin" />{m.task?.message ? taskMessage(m.task.message) : t("settingscard.waiting_for_settings_update")}
         </p>
         {#if m.routing?.running?.length}<p>{t("settingscard.loaded_models_block_the_reload")} {m.routing.running.join(", ")}</p><Button size="sm" variant="outline" disabled={m.loading} onclick={() => m.unloadAndContinue()}>{t("settingscard.unload_models_and_continue")}</Button>{/if}
       {:else}

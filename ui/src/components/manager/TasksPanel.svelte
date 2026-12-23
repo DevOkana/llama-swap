@@ -2,6 +2,7 @@
   import { t } from "$lib/i18n/index.svelte.js";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
+  import { taskMessage, taskTitle } from "$lib/taskText";
   import { active, bytes, progressLabel, taskStates } from "$lib/manager";
   import { useManager } from "$lib/managerStore.svelte";
   const m = useManager();
@@ -14,7 +15,7 @@
   {#each m.tasks as task (task.id)}
     <div class="space-y-2 p-4 wrap-anywhere">
       <div class="flex flex-wrap items-center gap-3">
-        <strong class="min-w-32 flex-1">{kinds[task.kind]} · {task.title}</strong>
+        <strong class="min-w-32 flex-1">{kinds[task.kind]} · {taskTitle(task.title)}</strong>
         {t(taskStates[task.state])}
         {#if active(task) && !task.committing}
           {#if task.kind === "download"}
@@ -33,12 +34,12 @@
         {/if}
       </div>
       {#if task.bytesTotal > 0}
-        <progress class="w-full accent-primary" aria-label={task.title} value={task.bytesDone} max={task.bytesTotal}
+        <progress class="w-full accent-primary" aria-label={taskTitle(task.title)} value={task.bytesDone} max={task.bytesTotal}
         ></progress>
         <p class="text-xs text-muted-foreground">{progressLabel(task)}</p>
       {/if}
-      {#if task.message}<p>{task.message}</p>{/if}
-      {#if task.warning}<p class="text-amber-700 dark:text-amber-400">{task.warning}</p>{/if}
+      {#if task.message}<p>{taskMessage(task.message)}</p>{/if}
+      {#if task.warning}<p class="text-amber-700 dark:text-amber-400">{taskMessage(task.warning)}</p>{/if}
       {#if task.error}<p class="text-destructive">{task.error}</p>{/if}
       {#if task.kind === "move" && task.state === "done" && task.result?.path}
         <p>{t("taskspanel.new_path")} <code>{task.result.path}</code></p>

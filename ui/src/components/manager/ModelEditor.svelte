@@ -68,7 +68,7 @@
         {#if review.memory}
           {@const mem = review.memory}
           <div class="rounded-md bg-muted p-3">
-            <strong>{t("modeleditor.estimated_memory")} {mem.fit === "no" ? t("modeleditor.exceeds_limits") : mem.fit}</strong>
+            <strong>{t("modeleditor.estimated_memory")} {mem.fit === "no" ? t("modeleditor.exceeds_limits") : mem.fit === "ok" ? t("estimatecard.fits") : mem.fit === "tight" ? t("estimatecard.tight") : mem.fit}</strong>
             <p>{mem.vram.toLocaleString(intlLocale() ?? "en-US")} MiB VRAM · {mem.ram.toLocaleString(intlLocale() ?? "en-US")} MiB RAM</p>
             {#if mem.train && mem.ctx > mem.train}<p>{t("modeleditor.context_exceeds_the_training_length_of")} {mem.train} tokens.</p>{/if}
           </div>
