@@ -107,6 +107,7 @@ type Server struct {
 
 	shutdownCtx    context.Context
 	shutdownFn     context.CancelFunc
+	persistDone    chan struct{} // closed when persistState returns
 	shuttingDown   atomic.Bool
 	preloadMu      sync.Mutex
 	preloadStarted bool
@@ -355,6 +356,7 @@ func New(cfg config.Config, logs *logmon.Group, perfCtl *perf.Controller, st sto
 		tasks:         async.NewTracker(logs.ProxyLogs),
 		shutdownCtx:   shutdownCtx,
 		shutdownFn:    shutdownFn,
+		persistDone:   make(chan struct{}),
 	}
 	// a nil *perf.Controller must stay a nil interface
 	if perfCtl != nil {
@@ -385,6 +387,9 @@ func New(cfg config.Config, logs *logmon.Group, perfCtl *perf.Controller, st sto
 		return nil, fmt.Errorf("building the MCP tool registry: %w", err)
 	}
 	s.tools = tools
+
+	s.restoreState(shutdownCtx)
+	go s.persistState()
 
 	s.routes()
 	return s, nil
@@ -816,6 +821,14 @@ func (s *Server) Shutdown(timeout time.Duration) error {
 
 	if s.tasks != nil {
 		s.tasks.Close()
+	}
+
+	// The router stops answering once it shuts down, so save first.
+	if s.persistDone != nil {
+		<-s.persistDone
+		saveCtx, cancel := context.WithTimeout(context.Background(), timeout)
+		s.saveState(saveCtx)
+		cancel()
 	}
 
 	var wg sync.WaitGroup

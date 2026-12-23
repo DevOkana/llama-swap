@@ -432,6 +432,26 @@ func (b *baseRouter) ObservePromptRead(read scheduler.PromptRead) {
 	}()
 }
 
+// Learned returns the times placement measured, by model.
+func (b *baseRouter) Learned(ctx context.Context) (map[string]scheduler.LearnedTimes, error) {
+	fifo, ok := b.schedule.(*scheduler.FIFO)
+	if !ok || !placementMode(b.config) {
+		return nil, nil
+	}
+	var out map[string]scheduler.LearnedTimes
+	err := b.runControl(ctx, func() { out = fifo.Learned() })
+	return out, err
+}
+
+// RestoreLearned gives placement the times an earlier process measured.
+func (b *baseRouter) RestoreLearned(ctx context.Context, times map[string]scheduler.LearnedTimes) error {
+	fifo, ok := b.schedule.(*scheduler.FIFO)
+	if !ok || !placementMode(b.config) {
+		return nil
+	}
+	return b.runControl(ctx, func() { fifo.RestoreLearned(times) })
+}
+
 func (b *baseRouter) inflightGPUIDs(ctx context.Context, physicalID string) []string {
 	if placementMode(b.config) {
 		status, err := b.PlacementStatus(ctx)

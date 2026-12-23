@@ -55,6 +55,7 @@ type Controller struct {
 	runners  []*runner
 	prune    pruneState // auto detection and the monitors it keeps
 	history  ring.Buffer[[]Metric]
+	restored bool // RestoreHistory ran
 	lastTick time.Time
 	runCtx   context.Context    // parent of the running monitors
 	cancel   context.CancelFunc // cancels runCtx; nil while stopped
