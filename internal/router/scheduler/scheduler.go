@@ -155,6 +155,8 @@ type HandlerReq struct {
 	Conversation uint64
 	// Slot is the backend slot chosen at grant time, or NoSlot.
 	Slot int
+	// Move is what to do with the contexts of Slot before serving, or nil.
+	Move *ContextMove
 	// PlacementMode/GPUUUIDs are an authorized, per-request routing override.
 	PlacementMode string
 	GPUUUIDs      []string

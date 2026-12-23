@@ -157,15 +157,15 @@ func (s *FIFO) worthWaiting(req HandlerReq, canonical string, inst Instance, ind
 
 // takeSlot records which slot a request is about to use: its conversation's
 // own, else the one that costs least to overwrite.
-func (s *FIFO) takeSlot(req HandlerReq, physical, canonical string) int {
+func (s *FIFO) takeSlot(req HandlerReq, physical, canonical string) (int, *ContextMove) {
 	resident := s.placement.residents[physical]
 	if resident == nil || !req.Inference || req.RequestID == "" {
-		return NoSlot
+		return NoSlot, nil
 	}
 	slots := s.slotsOf(resident)
 	best := s.slotToOverwrite(resident)
 	if best == NoSlot {
-		return NoSlot
+		return NoSlot, nil
 	}
 	if own, ok := s.conversationSlotOn(physical, req.Conversation); ok && slots[own].requestID == "" {
 		best = own
@@ -186,6 +186,7 @@ func (s *FIFO) takeSlot(req HandlerReq, physical, canonical string) int {
 			}
 		}
 	}
+	previous := slots[best]
 	slot := conversationSlot{conversation: req.Conversation, requestID: req.RequestID}
 	if slots[best].conversation == req.Conversation {
 		slot.tokens = slots[best].tokens
@@ -193,9 +194,9 @@ func (s *FIFO) takeSlot(req HandlerReq, physical, canonical string) int {
 	slot.worth = s.slotWorth(canonical, slot.tokens)
 	slots[best] = slot
 	if !s.placement.cfg.Models[canonical].LlamaServer || resident.verifiedSlots <= 0 {
-		return NoSlot
+		return NoSlot, nil
 	}
-	return best
+	return best, s.planContextMove(canonical, req.Conversation, best, previous)
 }
 
 // slotWorth is always positive, so any used slot outranks an unused one.

@@ -323,6 +323,7 @@ func newPlacementConfig(conf config.Config, gpus []scheduler.GPU) (scheduler.Pla
 			Protected:                  model.Placement.Protected,
 			Slots:                      placementSlots(model),
 			LlamaServer:                placementIsLlamaServer(model),
+			SavesContexts:              model.Placement.SavedContextsMiB > 0,
 			AwaitBackend:               placementIsLlamaServer(model) && strings.TrimSpace(model.CheckEndpoint) == "none",
 			Policy:                     schedulerPolicy(model.Placement.Policy),
 			MaxReplicas:                model.Placement.MaxReplicas,

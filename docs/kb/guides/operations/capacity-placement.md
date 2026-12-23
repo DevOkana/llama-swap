@@ -3,7 +3,7 @@ title: GPU capacity placement and elastic replicas
 summary: Place models within per-GPU memory budgets and configure measured, opportunistic replicas with graceful recovery.
 category: guides
 tags: [gpu, capacity, placement, replicas, vram, scheduling]
-config_keys: [routing.router.settings.capacity.placement, globalTTL, unloadTimeout, models.*.ttl, models.*.unloadTimeout, models.*.placement.maxReplicas, models.*.placement.replicaMinSavingsSeconds, models.*.placement.replicaQueueThreshold, models.*.placement.replicaTTLSeconds]
+config_keys: [models.*.placement.savedContextsMiB, routing.router.settings.capacity.placement, globalTTL, unloadTimeout, models.*.ttl, models.*.unloadTimeout, models.*.placement.maxReplicas, models.*.placement.replicaMinSavingsSeconds, models.*.placement.replicaQueueThreshold, models.*.placement.replicaTTLSeconds]
 updated: 2026-12-19
 ---
 
@@ -124,3 +124,35 @@ action when a running model must be reloaded onto the selected devices.
 Per-request context changes use `X-Llama-Swap-Context-Tokens` and a positive
 `placement.maxContextTokens`; they require a credential with a matching
 `allowHeaderFlag: context-tokens` grant.
+
+## Saving contexts to disk
+
+A copy remembers as many conversations as it has slots. When more take turns,
+each overwrites another's context, which is then read again from the start.
+`placement.savedContextsMiB` saves a context before it is overwritten and
+restores it when its conversation returns. It is off by default:
+
+```yaml
+models:
+  chat:
+    cmd: >
+      llama-server --port ${PORT} -m /models/chat.gguf
+      --slot-save-path /var/cache/llama-swap/chat
+    placement:
+      singleMiB: 22000
+      savedContextsMiB: 20480 # disk space these files may use
+```
+
+Only conversations that came back at least once are saved, and only when saving
+and restoring takes less time than reading again. Both are measured on your
+hardware. When the limit is reached, the oldest file is deleted.
+
+What goes wrong:
+
+- `savedContextsMiB` without `--slot-save-path`, or with a directory that does
+  not exist, fails to start.
+- The files hold the conversations' contents. Keep the directory private to the
+  user that runs llama-swap.
+- Contexts are large, about 1 GB for 67,000 tokens on one tested model, and
+  every save writes that much to the disk. Mind the wear of consumer SSDs.
+- Files are deleted at shutdown and at startup. They do not survive a restart.

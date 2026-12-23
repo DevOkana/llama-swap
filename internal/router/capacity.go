@@ -97,6 +97,17 @@ func NewCapacityWithMetrics(conf config.Config, logs *logmon.Group, metrics Metr
 		base.shutdownFn()
 		base.procCancel()
 	}
+	base.contexts = make(map[string]*contextFiles)
+	for id, model := range conf.Models {
+		files, err := newContextFiles(id, model)
+		if err != nil {
+			cleanup()
+			return nil, err
+		}
+		if files != nil {
+			base.contexts[id] = files
+		}
+	}
 	for id, model := range conf.Models {
 		p, err := process.New(base.procCtx, id, model, logmon.NewWriter(logs.UpstreamLogs), logs.ProxyLogs)
 		if err != nil {

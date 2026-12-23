@@ -20,12 +20,14 @@ import (
 // LogicalID is forced to the map key. Protected keeps a resident out of
 // automatic eviction by the planner.
 type PlacementModel struct {
-	Request      Request
-	Protected    bool
-	Policy       PlacementPolicy
-	Slots        int
-	LlamaServer  bool
-	AwaitBackend bool
+	Request     Request
+	Protected   bool
+	Policy      PlacementPolicy
+	Slots       int
+	LlamaServer bool
+	// SavesContexts lets contexts that lose their slot be saved and restored.
+	SavesContexts bool
+	AwaitBackend  bool
 	// MaxReplicas opts into a second replica of this logical model. Zero (or
 	// one) is the legacy single-copy behavior; values above two are rejected
 	// at EnablePlacement.
@@ -195,6 +197,7 @@ type placementState struct {
 	serviceStarts      map[string]placementServiceStart
 	reads              map[string]promptReads
 	slotFloor          map[string]float64
+	contexts           map[string]*contextStore
 	moves              map[string]PlacementPolicy
 	manualRequests     map[string]ManualRequestStatus
 	manualRequestOrder []string
@@ -337,6 +340,7 @@ func (s *FIFO) EnablePlacement(cfg PlacementConfig) error {
 		serviceStarts:      make(map[string]placementServiceStart),
 		reads:              make(map[string]promptReads),
 		slotFloor:          make(map[string]float64),
+		contexts:           make(map[string]*contextStore),
 		moves:              make(map[string]PlacementPolicy),
 		manualRequests:     make(map[string]ManualRequestStatus),
 	}
@@ -2471,7 +2475,7 @@ func (s *FIFO) grantPhysical(req HandlerReq, physical, canonical string) {
 	if err := swaputil.SetReqData(req.Ctx, "fifo_priority", strconv.Itoa(s.cfg.Priority[canonical])); err != nil {
 		s.logger.Debugf("failed to set fifo_priority metadata: %v", err)
 	}
-	req.Slot = s.takeSlot(req, physical, canonical)
+	req.Slot, req.Move = s.takeSlot(req, physical, canonical)
 	if s.effects.GrantServe(req, physical) {
 		s.inFlight[physical]++
 		if req.Inference {

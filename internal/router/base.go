@@ -73,6 +73,10 @@ type baseRouter struct {
 	runDone         chan struct{}
 	requestSequence atomic.Uint64
 
+	// contexts has the saved contexts of each model that saves them. It is
+	// written once before the run loop starts.
+	contexts map[string]*contextFiles
+
 	// late has the *lateRequests of each model, see lateRequests.
 	late sync.Map
 
@@ -314,7 +318,7 @@ func (b *baseRouter) GrantError(req scheduler.HandlerReq, err error) {
 // the router would never again be willing to evict this model.
 func (b *baseRouter) GrantServe(req scheduler.HandlerReq, modelID string) bool {
 	p := b.processes[modelID]
-	return b.grant(req, scheduler.HandlerResp{HandleFunc: b.trackedServe(modelID, req.RequestID, req.Inference, req.Slot, p)})
+	return b.grant(req, scheduler.HandlerResp{HandleFunc: b.trackedServe(modelID, req.RequestID, req.Inference, req.Slot, req.Move, p)})
 }
 
 // StopProcesses implements scheduler.Effects, stopping the named processes in
@@ -376,7 +380,7 @@ func (b *baseRouter) StopProcessesAsync(timeout time.Duration, ids []string, don
 // notification rather than blocking the HTTP goroutine forever.
 //
 // A request with a Lease sends the event when its lease ends instead.
-func (b *baseRouter) trackedServe(modelID, requestID string, inference bool, slot int, p process.Process) http.HandlerFunc {
+func (b *baseRouter) trackedServe(modelID, requestID string, inference bool, slot int, move *scheduler.ContextMove, p process.Process) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if placementMode(b.config) {
 			w.Header().Set("X-Llama-Swap-Instance", modelID)
@@ -410,6 +414,7 @@ func (b *baseRouter) trackedServe(modelID, requestID string, inference bool, slo
 			swaputil.SendError(w, r, err)
 			return
 		}
+		b.moveContexts(r.Context(), p, move)
 		if l := leaseFrom(r.Context()); l != nil {
 			l.begin(p, b.lateRequests(modelID), done)
 		} else {
@@ -1006,7 +1011,11 @@ func (b *baseRouter) Shutdown(timeout time.Duration) error {
 	case <-b.runDone:
 		return nil
 	}
-	return <-req.respond
+	err := <-req.respond
+	for _, files := range b.contexts {
+		files.removeAll()
+	}
+	return err
 }
 
 func (b *baseRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {

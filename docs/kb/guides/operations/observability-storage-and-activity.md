@@ -4,7 +4,7 @@ summary: Use logs, metrics, captures and the Activity view to diagnose requests 
 category: guides
 tags: [operations, logs, metrics, activity, captures, stdout, http, realtime, websocket]
 config_keys: [logLevel, logToStdout, metricsMaxInMemory, captureBuffer, store.path, store.persistCaptures]
-updated: 2026-11-03
+updated: 2026-12-23
 ---
 
 # Observability, storage and Activity
@@ -70,6 +70,10 @@ store:
   persistCaptures: true
 captureBuffer: 2048 # MB of compressed captures to keep
 ```
+
+The same file keeps the last hour of the Performance graphs and the loading and
+reading times that GPU placement measured, saved every five minutes and at
+shutdown. Logs are not kept. The directory must exist.
 
 Captures live in their own file so large blobs do not slow down the activity
 log. Each activity row records the ID of its capture, such as

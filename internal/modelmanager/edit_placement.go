@@ -37,7 +37,7 @@ func samePlacement(a, b *config.ModelPlacement) bool {
 		a.ReplicaQueueThreshold == b.ReplicaQueueThreshold && a.ReplicaTTLSeconds == b.ReplicaTTLSeconds &&
 		a.ReplicaMinSavingsSeconds == b.ReplicaMinSavingsSeconds && a.ReplicaQueueExplicitZero == b.ReplicaQueueExplicitZero &&
 		a.ReplicaTTLExplicitZero == b.ReplicaTTLExplicitZero && a.ReplicaSavingsExplicitZero == b.ReplicaSavingsExplicitZero &&
-		a.MaxContextTokens == b.MaxContextTokens && a.Protected == b.Protected && maps.Equal(a.SplitMiB, b.SplitMiB) && sameManualPolicy(a.Policy, b.Policy)
+		a.MaxContextTokens == b.MaxContextTokens && a.SavedContextsMiB == b.SavedContextsMiB && a.Protected == b.Protected && maps.Equal(a.SplitMiB, b.SplitMiB) && sameManualPolicy(a.Policy, b.Policy)
 }
 
 func sameManualPolicy(a, b *config.ManualPlacementPolicy) bool {

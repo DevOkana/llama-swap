@@ -252,6 +252,12 @@
                     "maximum": 2147483647,
                     "default": 0,
                     "description": "Maximum context tokens an authorized request may select with X-Llama-Swap-Context-Tokens. 0 (the default) disables overrides. The operator's GPU capacityMiB budgets must cover the KV cache for this maximum; llama-swap cannot verify that assumption. Overrides require a real credential and allowHeaderFlag: context-tokens."
+                },
+                "savedContextsMiB": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "default": 0,
+                    "description": "Disk space for the contexts of conversations that lose their slot, so they are restored instead of read again. 0 (the default) saves nothing. Requires --slot-save-path in the llama-server command. The files hold conversation contents."
                 }
             },
             "additionalProperties": false,

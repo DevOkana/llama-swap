@@ -62,6 +62,10 @@ type ModelPlacement struct {
 	// MaxContextTokens caps authorized per-request context overrides; 0
 	// disables them. The operator's GPU budgets must cover this context.
 	MaxContextTokens int `yaml:"maxContextTokens,omitempty"`
+	// SavedContextsMiB is how much disk the contexts of conversations that
+	// lose their slot may use in the directory the command gives to
+	// --slot-save-path. Zero, the default, saves nothing.
+	SavedContextsMiB int64 `yaml:"savedContextsMiB,omitempty"`
 }
 
 // ManualPlacementPolicy is a persistent placement preference. GPU values are
@@ -219,8 +223,8 @@ func (m *ModelPlacement) UnmarshalYAML(node *yaml.Node) error {
 			if err := requirePlacementInteger(value, "model placement "+key.Value); err != nil {
 				return err
 			}
-		case "maxContextTokens":
-			if err := requirePlacementInteger(value, "model placement maxContextTokens"); err != nil {
+		case "maxContextTokens", "savedContextsMiB":
+			if err := requirePlacementInteger(value, "model placement "+key.Value); err != nil {
 				return err
 			}
 		case "policy":
@@ -377,6 +381,24 @@ func validatePlacementBudget(p *PlacementConfig) (map[string]int64, error) {
 	return budgets, nil
 }
 
+// SlotSavePath returns the directory a llama-server command saves slots in, or
+// "" when it does not.
+func SlotSavePath(model ModelConfig) string {
+	args, err := model.SanitizedCommand()
+	if err != nil || len(args) == 0 || !isLlamaServerCommand(args[0]) {
+		return ""
+	}
+	path := ""
+	for i, arg := range args {
+		if value, ok := strings.CutPrefix(arg, "--slot-save-path="); ok {
+			path = value
+		} else if arg == "--slot-save-path" && i+1 < len(args) {
+			path = args[i+1]
+		}
+	}
+	return path
+}
+
 func validatePlacementModels(budgets map[string]int64, models map[string]ModelConfig) error {
 	ids := make([]string, 0, len(models))
 	for id := range models {
@@ -394,6 +416,9 @@ func validatePlacementModels(budgets map[string]int64, models map[string]ModelCo
 		}
 		if err := validateModelPlacement(id, model.Placement, budgets); err != nil {
 			return err
+		}
+		if model.Placement.SavedContextsMiB > 0 && SlotSavePath(model) == "" {
+			return fmt.Errorf("model %q: placement.savedContextsMiB requires a llama-server cmd with --slot-save-path", id)
 		}
 		if err := validateModelPlacementUnloadAfter(id, int64(model.UnloadAfter)); err != nil {
 			return err
@@ -464,6 +489,10 @@ func validateModelPlacement(id string, p *ModelPlacement, budgets map[string]int
 	}
 	if p.MaxContextTokens < 0 || p.MaxContextTokens > maxPlacementContextTokens {
 		return fmt.Errorf("model %q: placement.maxContextTokens must be between 0 and %d", id, maxPlacementContextTokens)
+	}
+
+	if p.SavedContextsMiB < 0 || p.SavedContextsMiB > maxPlacementMiB {
+		return fmt.Errorf("model %q: placement.savedContextsMiB must be between 0 and %d", id, int64(maxPlacementMiB))
 	}
 
 	singleViable := false
