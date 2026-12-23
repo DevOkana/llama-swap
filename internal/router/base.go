@@ -1094,6 +1094,7 @@ func (b *baseRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		Inference:     placementMode(b.config) && placementInferenceRequest(req),
 		Client:        req.UserAgent(),
 		Conversation:  data.Conversation,
+		PromptFamily:  data.PromptFamily,
 		Slot:          scheduler.NoSlot,
 		PlacementMode: placementModeOverride,
 		GPUUUIDs:      gpuUUIDs,

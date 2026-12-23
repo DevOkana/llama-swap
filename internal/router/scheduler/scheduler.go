@@ -153,6 +153,9 @@ type HandlerReq struct {
 	// Conversation fingerprints how the request's messages start, so later
 	// turns can return to the copy holding their context. Zero is unknown.
 	Conversation uint64
+	// PromptFamily fingerprints the tools and system prompt, which other
+	// conversations of the same agent share. Zero is unknown.
+	PromptFamily uint64
 	// Slot is the backend slot chosen at grant time, or NoSlot.
 	Slot int
 	// Move is what to do with the contexts of Slot before serving, or nil.

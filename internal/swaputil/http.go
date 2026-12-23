@@ -79,6 +79,9 @@ type ReqContextData struct {
 	SendLoadingState bool
 	// Conversation fingerprints how the messages start; zero is unknown.
 	Conversation uint64
+	// PromptFamily fingerprints what conversations of one agent share: tools
+	// and system prompt. Zero is unknown.
+	PromptFamily uint64
 	// Metadata is a request-scoped key/value bag that handlers may mutate
 	// while processing. The metrics middleware copies it into ActivityLogEntry.
 	Metadata map[string]string
@@ -678,12 +681,14 @@ func extractContext(r *http.Request) (ReqContextData, error) {
 	contentType := r.Header.Get("Content-Type")
 
 	if strings.Contains(contentType, "application/json") {
+		conversation, family := conversationFingerprint(bodyBytes)
 		return ReqContextData{
 			Model:        gjson.GetBytes(bodyBytes, "model").String(),
 			Streaming:    gjson.GetBytes(bodyBytes, "stream").Bool(),
 			ApiKey:       apiKey,
 			Metadata:     make(map[string]string),
-			Conversation: conversationFingerprint(bodyBytes),
+			Conversation: conversation,
+			PromptFamily: family,
 		}, nil
 	}
 

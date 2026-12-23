@@ -197,6 +197,7 @@ type placementState struct {
 	serviceStarts      map[string]placementServiceStart
 	reads              map[string]promptReads
 	slotFloor          map[string]float64
+	families           map[string]map[uint64]promptFamily
 	contexts           map[string]*contextStore
 	moves              map[string]PlacementPolicy
 	manualRequests     map[string]ManualRequestStatus
@@ -340,6 +341,7 @@ func (s *FIFO) EnablePlacement(cfg PlacementConfig) error {
 		serviceStarts:      make(map[string]placementServiceStart),
 		reads:              make(map[string]promptReads),
 		slotFloor:          make(map[string]float64),
+		families:           make(map[string]map[uint64]promptFamily),
 		contexts:           make(map[string]*contextStore),
 		moves:              make(map[string]PlacementPolicy),
 		manualRequests:     make(map[string]ManualRequestStatus),

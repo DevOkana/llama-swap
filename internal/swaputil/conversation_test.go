@@ -10,7 +10,7 @@ import (
 )
 
 func TestConversationFingerprint(t *testing.T) {
-	first := conversationFingerprint([]byte(`{"messages":[{"role":"system","content":"s"},{"role":"user","content":"hi"}]}`))
+	first, family := conversationFingerprint([]byte(`{"messages":[{"role":"system","content":"s"},{"role":"user","content":"hi"}]}`))
 	if first == 0 {
 		t.Fatal("no fingerprint")
 	}
@@ -18,7 +18,7 @@ func TestConversationFingerprint(t *testing.T) {
 		"next turn":      `{"chat_template_kwargs":{"enable_thinking":false},"messages":[{"role":"system","content":"s"},{"role":"user","content":"hi"},{"role":"assistant","content":"a"},{"role":"user","content":"more"}]}`,
 		"part and cache": `{"messages":[{"role":"system","content":[{"type":"text","text":"s","cache_control":{"type":"ephemeral"}}]},{"role":"user","content":[{"type":"text","text":"hi"}]}]}`,
 	} {
-		if got := conversationFingerprint([]byte(body)); got != first {
+		if got, _ := conversationFingerprint([]byte(body)); got != first {
 			t.Errorf("%s: not recognised as the same conversation", name)
 		}
 	}
@@ -26,12 +26,24 @@ func TestConversationFingerprint(t *testing.T) {
 		"other question, same instructions": `{"messages":[{"role":"system","content":"s"},{"role":"user","content":"hello"}]}`,
 		"other instructions":                `{"messages":[{"role":"system","content":"z"},{"role":"user","content":"hi"}]}`,
 	} {
-		if got := conversationFingerprint([]byte(body)); got == first || got == 0 {
+		if got, _ := conversationFingerprint([]byte(body)); got == first || got == 0 {
 			t.Errorf("%s: got %d", name, got)
 		}
 	}
+	for body, same := range map[string]bool{
+		`{"messages":[{"role":"system","content":"s"},{"role":"user","content":"hello"}]}`:                true,
+		`{"messages":[{"role":"system","content":"z"},{"role":"user","content":"hi"}]}`:                   false,
+		`{"tools":[{"a":1}],"messages":[{"role":"system","content":"s"},{"role":"user","content":"hi"}]}`: false,
+	} {
+		if _, got := conversationFingerprint([]byte(body)); (got == family) != same || got == 0 {
+			t.Errorf("%s: same family = %v, want %v", body, got == family, same)
+		}
+	}
+	if _, got := conversationFingerprint([]byte(`{"messages":[{"role":"user","content":"hi"}]}`)); got != 0 {
+		t.Error("a conversation that shares nothing has a family")
+	}
 	for _, body := range []string{`{"prompt":"x"}`, `{"messages":[]}`, `{"input":"text"}`, `{"messages":[{"role":"system","content":"s"}]}`} {
-		if got := conversationFingerprint([]byte(body)); got != 0 {
+		if got, _ := conversationFingerprint([]byte(body)); got != 0 {
 			t.Errorf("%s: got %d, want none", body, got)
 		}
 	}

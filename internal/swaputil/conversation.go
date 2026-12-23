@@ -16,12 +16,14 @@ var conversationSeed = maphash.MakeSeed()
 
 // conversationFingerprint identifies a conversation by how it starts: every
 // message up to the first one from the user. Clients resend that start on each
-// turn. It returns zero when the body carries no conversation.
-func conversationFingerprint(body []byte) uint64 {
+// turn. family identifies what comes before that message, tools included, which
+// different conversations of one agent share. Both are zero when the body
+// carries no conversation, and family also when nothing comes before.
+func conversationFingerprint(body []byte) (conversation, family uint64) {
 	messages := gjson.GetBytes(body, "messages")
 	if !messages.IsArray() {
 		if messages = gjson.GetBytes(body, "input"); !messages.IsArray() {
-			return 0
+			return 0, 0
 		}
 	}
 	var h maphash.Hash
@@ -29,9 +31,19 @@ func conversationFingerprint(body []byte) uint64 {
 	for _, key := range []string{"system", "instructions"} {
 		hashContent(&h, gjson.GetBytes(body, key))
 	}
-	found := false
+	found, shared := false, false
+	for _, key := range []string{"system", "instructions"} {
+		shared = shared || gjson.GetBytes(body, key).Exists()
+	}
 	messages.ForEach(func(_, message gjson.Result) bool {
 		role := message.Get("role").String()
+		if role == "user" {
+			tools := gjson.GetBytes(body, "tools")
+			if shared || tools.Exists() {
+				family = max(1, maphash.String(conversationSeed, strconv.FormatUint(h.Sum64(), 16)+"\x00"+tools.Raw))
+			}
+		}
+		shared = true
 		h.WriteString(role)
 		h.WriteByte(0)
 		hashContent(&h, message.Get("content"))
@@ -39,9 +51,9 @@ func conversationFingerprint(body []byte) uint64 {
 		return !found
 	})
 	if !found {
-		return 0
+		return 0, 0
 	}
-	return max(1, h.Sum64())
+	return max(1, h.Sum64()), family
 }
 
 // hashContent treats a string and a single text part alike, and skips part

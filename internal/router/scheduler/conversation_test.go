@@ -404,3 +404,58 @@ func holder(last map[uint64]place, at place) uint64 {
 	}
 	return 0
 }
+
+// Agents of two kinds keep starting new conversations. Each should take a slot
+// of its own kind, unless the backend turns out to reuse nothing.
+func TestConversation_NewOnesPreferTheirPromptFamily(t *testing.T) {
+	const prompt = 10000
+	run := func(reuses bool) (shared, total int) {
+		r := newConversationRig(t)
+		held := map[place]uint64{}
+		for i := uint64(1); i <= 60; i++ {
+			family := i%2 + 1
+			id := fmt.Sprintf("agent-%d", i)
+			r.s.OnRequest(HandlerReq{
+				Model: "m", Ctx: replicaContext(id), RequestID: id, Inference: true, Conversation: i, PromptFamily: family, Slot: NoSlot,
+				Admit: make(chan error, 1), Respond: make(chan HandlerResp, 1), PositionCh: make(chan int, 1),
+			})
+			grant := r.served(id)
+			at, cached := place{grant.model, grant.req.Slot}, 0
+			if held[at] == family {
+				shared++
+				if reuses {
+					cached = prompt
+				}
+			}
+			held[at] = family
+			total++
+			size := prompt + int(i%7)*100
+			r.s.OnPromptRead(PromptRead{Instance: grant.model, Conversation: i, Read: size - cached, Cached: cached, ReadTime: 10 * time.Second})
+			*r.now = r.now.Add(time.Second)
+			r.finish(grant)
+		}
+		return shared, total
+	}
+	if shared, total := run(true); shared < total-6 {
+		t.Errorf("only %d of %d new conversations found their system prompt", shared, total)
+	}
+	if shared, total := run(false); shared == total {
+		t.Error("the preference must fade when the backend reuses nothing")
+	}
+}
+
+func TestConversation_FamilyDoesNotCostALongContext(t *testing.T) {
+	r := newConversationRig(t)
+	resident := r.s.placement.residents["m"]
+	r.s.placement.families["m"] = map[uint64]promptFamily{7: {reused: 10000, observed: true}}
+	slots := r.s.slotsOf(resident)
+	slots[0] = conversationSlot{conversation: 1, family: 7, tokens: 90000, worth: 90001}
+	slots[1] = conversationSlot{conversation: 2, family: 8, tokens: 12000, worth: 12001}
+	if got := r.s.slotToOverwrite(resident, 7); got != 1 {
+		t.Fatalf("took slot %d: saving 10000 tokens costs 90000", got)
+	}
+	slots[0].tokens, slots[0].worth = 11000, 11001
+	if got := r.s.slotToOverwrite(resident, 7); got != 0 {
+		t.Fatalf("took slot %d instead of its own family's", got)
+	}
+}

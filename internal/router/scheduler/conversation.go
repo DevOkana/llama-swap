@@ -12,7 +12,11 @@ const NoSlot = -1
 // context of its last conversation, so returning there avoids reading it again.
 type conversationSlot struct {
 	conversation uint64
+	family       uint64
 	tokens       int
+	// borrowed marks a slot taken over from another conversation of the same
+	// family, until the backend reports how much of it was reused.
+	borrowed bool
 	// worth ranks what would be lost by overwriting the slot: the tokens to
 	// read again, plus the model's floor when it was last used. The floor
 	// rises with each overwrite, so contexts nobody returns to lose out.
@@ -28,6 +32,27 @@ type promptReads struct {
 }
 
 const promptReadDecay = 0.75
+
+// promptFamily is what conversations that start with the same tools and system
+// prompt can reuse from each other.
+type promptFamily struct {
+	// shortest is the smallest conversation seen: the shared start is no
+	// longer than that. It is the estimate until a reuse was observed.
+	shortest int
+	reused   int
+	observed bool
+}
+
+func (f promptFamily) tokens() int {
+	if f.observed {
+		return f.reused
+	}
+	return f.shortest
+}
+
+// promptFamilyMemory bounds the families remembered per model. Forgetting them
+// only costs learning them again.
+const promptFamilyMemory = 1024
 
 // PromptRead is a backend's report for one finished request.
 type PromptRead struct {
@@ -102,11 +127,11 @@ func (s *FIFO) keepConversation(req HandlerReq, canonical string, snapshot Snaps
 		if resident == nil || inst.State != InstanceReady {
 			continue
 		}
-		index := s.slotToOverwrite(resident)
+		index := s.slotToOverwrite(resident, req.PromptFamily)
 		if index == NoSlot {
 			continue
 		}
-		worth := resident.slots[index].worth
+		worth := s.overwriteCost(canonical, resident.slots[index], req.PromptFamily)
 		if worth < cheapest {
 			cheapest, best = worth, nil
 		}
@@ -120,16 +145,46 @@ func (s *FIFO) keepConversation(req HandlerReq, canonical string, snapshot Snaps
 	return decision
 }
 
-// slotToOverwrite is the idle slot whose context costs least to lose. Unused
-// slots are worth nothing.
-func (s *FIFO) slotToOverwrite(resident *placementResident) int {
-	best := NoSlot
+// overwriteCost is what a conversation of this family loses by taking a slot:
+// the context there, less the start it can keep using.
+func (s *FIFO) overwriteCost(canonical string, slot conversationSlot, family uint64) float64 {
+	if family == 0 || slot.family != family {
+		return slot.worth
+	}
+	return slot.worth - float64(s.placement.families[canonical][family].tokens())
+}
+
+// slotToOverwrite is the idle slot that costs least to take. Unused slots are
+// worth nothing.
+func (s *FIFO) slotToOverwrite(resident *placementResident, family uint64) int {
+	best, cheapest := NoSlot, math.Inf(1)
 	for i, slot := range s.slotsOf(resident) {
-		if slot.requestID == "" && (best == NoSlot || slot.worth < resident.slots[best].worth) {
-			best = i
+		if cost := s.overwriteCost(resident.logicalID, slot, family); slot.requestID == "" && cost < cheapest {
+			best, cheapest = i, cost
 		}
 	}
 	return best
+}
+
+// learnFamily records the size of a conversation and, if it took over a slot of
+// its family, how much of it the backend could keep.
+func (s *FIFO) learnFamily(canonical string, slot conversationSlot, read PromptRead) {
+	if slot.family == 0 {
+		return
+	}
+	families := s.placement.families[canonical]
+	if families == nil || len(families) >= promptFamilyMemory {
+		families = make(map[uint64]promptFamily)
+		s.placement.families[canonical] = families
+	}
+	family := families[slot.family]
+	if size := read.Read + read.Cached; family.shortest == 0 || size < family.shortest {
+		family.shortest = size
+	}
+	if slot.borrowed {
+		family.reused, family.observed = read.Cached, true
+	}
+	families[slot.family] = family
 }
 
 // worthWaiting compares the wait for a busy copy with reading the conversation
@@ -163,7 +218,7 @@ func (s *FIFO) takeSlot(req HandlerReq, physical, canonical string) (int, *Conte
 		return NoSlot, nil
 	}
 	slots := s.slotsOf(resident)
-	best := s.slotToOverwrite(resident)
+	best := s.slotToOverwrite(resident, req.PromptFamily)
 	if best == NoSlot {
 		return NoSlot, nil
 	}
@@ -187,9 +242,11 @@ func (s *FIFO) takeSlot(req HandlerReq, physical, canonical string) (int, *Conte
 		}
 	}
 	previous := slots[best]
-	slot := conversationSlot{conversation: req.Conversation, requestID: req.RequestID}
+	slot := conversationSlot{conversation: req.Conversation, family: req.PromptFamily, requestID: req.RequestID}
 	if slots[best].conversation == req.Conversation {
 		slot.tokens = slots[best].tokens
+	} else {
+		slot.borrowed = req.PromptFamily != 0 && slots[best].family == req.PromptFamily
 	}
 	slot.worth = s.slotWorth(canonical, slot.tokens)
 	slots[best] = slot
@@ -237,6 +294,8 @@ func (s *FIFO) OnPromptRead(read PromptRead) {
 			reads.kept = reads.kept*promptReadDecay + float64(min(read.Cached, slot.tokens))
 			reads.expected = reads.expected*promptReadDecay + float64(slot.tokens)
 		}
+		s.learnFamily(resident.logicalID, *slot, read)
+		slot.borrowed = false
 		slot.tokens = read.Read + read.Cached
 		slot.worth = s.slotWorth(resident.logicalID, slot.tokens)
 	}
