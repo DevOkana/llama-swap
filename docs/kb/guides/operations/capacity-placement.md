@@ -4,7 +4,7 @@ summary: Place models within per-GPU memory budgets and configure measured, oppo
 category: guides
 tags: [gpu, capacity, placement, replicas, vram, scheduling]
 config_keys: [models.*.placement.savedContextsMiB, routing.router.settings.capacity.placement, globalTTL, unloadTimeout, models.*.ttl, models.*.unloadTimeout, models.*.placement.maxReplicas, models.*.placement.replicaMinSavingsSeconds, models.*.placement.replicaQueueThreshold, models.*.placement.replicaTTLSeconds]
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
 # GPU capacity placement and elastic replicas
@@ -155,4 +155,6 @@ What goes wrong:
   user that runs llama-swap.
 - Contexts are large, about 1 GB for 67,000 tokens on one tested model, and
   every save writes that much to the disk. Mind the wear of consumer SSDs.
+- llama-server stops generating while it writes, so other conversations on that
+  copy pause: 14 to 21 seconds for 129,000 tokens on the same model.
 - Files are deleted at shutdown and at startup. They do not survive a restart.
