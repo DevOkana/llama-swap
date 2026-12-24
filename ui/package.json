@@ -41,7 +41,7 @@
     "yaml": "^2.9.0"
   },
   "dependencies": {
-    "@tanstack/table-core": "^8.21.3",
+    "@tanstack/table-core": "^9.3.3",
     "highlight.js": "^11.13.0",
     "html-to-image": "^1.11.13",
     "idb": "^8.0.4",
