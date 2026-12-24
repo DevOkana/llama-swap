@@ -236,37 +236,24 @@ func (m *Manager) handleRegisterInspect(w http.ResponseWriter, r *http.Request, 
 	var projectorDefault string
 	targetDim := metaInt(h.Meta, "clip.vision.projection_dim")
 	targetEmbedding := metaInt(h.Meta, h.Arch+".embedding_length")
-	entries, readErr := os.ReadDir(filepath.Dir(model))
-	if readErr == nil {
-		root := dir.Path
-		if req.Repo != "" {
-			root = filepath.Join(root, filepath.FromSlash(req.Repo))
+	root := filepath.Join(dir.Path, filepath.FromSlash(req.Repo))
+	folder := filepath.Dir(filepath.Join(root, filepath.FromSlash(req.File)))
+	for _, file := range scanLocal(cfg) {
+		if file.Dir != dir.ID || !file.MMProj || file.Missing > 0 || filepath.Dir(file.Path) != folder {
+			continue
 		}
-		cleanRoot := filepath.Clean(root)
-		for _, entry := range entries {
-			if entry.IsDir() || !strings.Contains(strings.ToLower(entry.Name()), "mmproj") || !strings.HasSuffix(strings.ToLower(entry.Name()), ".gguf") {
-				continue
-			}
-			candidate := filepath.Join(filepath.Dir(model), entry.Name())
-			cleanCandidate := filepath.Clean(candidate)
-			if !strings.HasPrefix(cleanCandidate, cleanRoot+string(os.PathSeparator)) && cleanCandidate != cleanRoot {
-				continue
-			}
-			projector, readErr := localHeader(candidate)
-			if readErr != nil {
-				continue
-			}
-			compatible := strings.EqualFold(projector.Arch, "clip")
-			if compatible {
-				rel, relErr := filepath.Rel(root, candidate)
-				if relErr == nil {
-					projectors = append(projectors, filepath.ToSlash(rel))
-					projectorDim := metaInt(projector.Meta, "clip.vision.projection_dim")
-					if targetDim > 0 && targetEmbedding > 0 && targetDim == targetEmbedding && projectorDim == targetEmbedding && projectorDefault == "" {
-						projectorDefault = filepath.ToSlash(rel)
-					}
-				}
-			}
+		projector, err := localHeader(file.Path)
+		if err != nil || !strings.EqualFold(projector.Arch, "clip") {
+			continue
+		}
+		rel, err := filepath.Rel(root, file.Path)
+		if err != nil {
+			continue
+		}
+		projectors = append(projectors, filepath.ToSlash(rel))
+		projectorDim := metaInt(projector.Meta, "clip.vision.projection_dim")
+		if targetDim > 0 && targetEmbedding > 0 && targetDim == targetEmbedding && projectorDim == targetEmbedding && projectorDefault == "" {
+			projectorDefault = filepath.ToSlash(rel)
 		}
 	}
 	slices.Sort(projectors)

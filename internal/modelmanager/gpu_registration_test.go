@@ -310,6 +310,41 @@ func TestRegisterInspect_ReportsReasoningRepoAndCompatibleProjector(t *testing.T
 	}
 }
 
+func TestRegisterInspect_FindsProjectorInSymlinkedDirectory(t *testing.T) {
+	root := tempDir(t)
+	repoDir := filepath.Join(root, "real", "owner", "repo")
+	other := filepath.Join(root, "real", "owner", "other")
+	for _, dir := range []string{repoDir, other} {
+		if err := os.MkdirAll(dir, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(filepath.Join(root, "real"), link); err != nil {
+		t.Skip(err)
+	}
+	projector := buildGGUF(t, []kv{{"general.architecture", 8, "clip"}}, nil)
+	for path, data := range map[string][]byte{
+		filepath.Join(repoDir, "model.gguf"):  buildGGUF(t, []kv{{"general.architecture", 8, "gemma3"}}, nil),
+		filepath.Join(repoDir, "mmproj.gguf"): projector,
+		filepath.Join(other, "mmproj.gguf"):   projector,
+	} {
+		if err := os.WriteFile(path, data, 0o640); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := config.Config{ModelManager: config.ModelManagerConfig{Dirs: []config.ModelManagerDir{{ID: "models", Path: link}}}}
+	body, _ := json.Marshal(registerInspectRequest{Dir: "models", Repo: "owner/repo", File: "model.gguf"})
+	rec := httptest.NewRecorder()
+	New("", "", nil).handleRegisterInspect(rec, httptest.NewRequest("POST", "/register/inspect", bytes.NewReader(body)), cfg)
+	var got struct {
+		Projectors []string `json:"projectors"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || len(got.Projectors) != 1 || got.Projectors[0] != "mmproj.gguf" {
+		t.Fatalf("projectors = %v (%s)", got.Projectors, rec.Body)
+	}
+}
+
 func TestModelRepositoryUsesBaseModelRepoWhenPrimaryIsNotARepository(t *testing.T) {
 	meta := map[string]any{
 		"general.repo_url":              "https://huggingface.co/unsloth",
