@@ -50,6 +50,8 @@ SD_IMAGE=${BASE_SDCPP_IMAGE:-ghcr.io/leejet/stable-diffusion.cpp}
 # current GitHub repository so forked CI builds publish to the fork's own
 # ghcr.io namespace without code changes.
 LS_REPO=${GITHUB_REPOSITORY:-mostlygeek/llama-swap}
+# image names must be lowercase, GitHub owners may not be
+LS_REPO=$(printf '%s' "$LS_REPO" | tr '[:upper:]' '[:lower:]')
 
 # LS_BINARY_REPO is where the llama-swap release tarball is downloaded
 # from. Decoupled from LS_REPO so forks (which usually have no releases of
