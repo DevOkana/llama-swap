@@ -161,6 +161,21 @@ para conocer las condiciones de cada operación.
 El chat de ayuda puede consultar documentación y herramientas disponibles; el
 acceso al gestor usa su propio permiso y la clave no se incluye en el prompt.
 
+### Qué sabe hacer cada modelo
+
+Al registrar un modelo se rellenan sus capacidades (llamadas a funciones,
+razonamiento, imagen, audio, embeddings y reordenación) con lo que indican el
+fichero, su proyector y su repositorio de Hugging Face. También se guardan las
+etiquetas del repositorio en `metadata.source`.
+
+En el editor de un modelo ya registrado hay dos botones:
+
+- **Leer repositorio** vuelve a copiar las etiquetas y marca lo que declaran.
+- **Preguntar al modelo** le envía peticiones reales y comprueba las respuestas.
+  Carga el modelo si hace falta, y eso puede descargar otro.
+
+Nada se guarda hasta que revisas los cambios.
+
 ## 8. Recarga y diagnóstico
 
 La recarga bloquea temporalmente la entrada de nuevas peticiones mientras

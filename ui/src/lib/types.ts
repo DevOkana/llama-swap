@@ -10,6 +10,7 @@ export interface ModelCapabilities {
   image_generation?: boolean;
   image_to_image?: boolean;
   function_calling?: boolean;
+  reasoning?: boolean;
   reranker?: boolean;
   embeddings?: boolean;
   decisions?: boolean;
@@ -33,6 +34,8 @@ export interface Model {
   playgroundType?: PlaygroundModelType;
   aliases?: string[];
   capabilities?: ModelCapabilities;
+  // what the repository the model came from says about it
+  source?: { repo?: string; tags?: string[] };
   modalities?: ModelModalities;
   context_length?: number;
   // when the model last became ready (RFC 3339); only set while ready

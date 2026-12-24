@@ -186,7 +186,10 @@ func (c ModelCapConfig) Merge(auto ModelCapConfig) ModelCapConfig {
 	if len(merged.Out) == 0 {
 		merged.Out = auto.Out
 	}
-	if !merged.Tools {
+	// Embedding models and rerankers write no text, so they cannot call tools
+	// or reason, whatever their chat template reports.
+	writes := !c.Embeddings && !c.Reranker
+	if !merged.Tools && writes {
 		merged.Tools = auto.Tools
 	}
 	if !merged.Reranker {
@@ -198,10 +201,10 @@ func (c ModelCapConfig) Merge(auto ModelCapConfig) ModelCapConfig {
 	if merged.Context == 0 {
 		merged.Context = auto.Context
 	}
-	if !merged.Reasoning {
+	if !merged.Reasoning && writes {
 		merged.Reasoning = auto.Reasoning
 	}
-	if len(merged.ReasoningEfforts) == 0 {
+	if len(merged.ReasoningEfforts) == 0 && writes {
 		merged.ReasoningEfforts = auto.ReasoningEfforts
 	}
 	return merged

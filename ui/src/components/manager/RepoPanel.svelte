@@ -6,6 +6,7 @@
   import { useManager } from "$lib/managerStore.svelte";
   import { auxiliary, bytes, diskName, hasRoom, usable, type Hit, type Repo } from "$lib/manager";
   import { ggufSuggestions, repoEmptyMessage } from "$lib/repoSuggestions";
+  import SourceTags from "../SourceTags.svelte";
   import DiskUsage from "./DiskUsage.svelte";
   import EstimateSettings from "./EstimateSettings.svelte";
   import EstimateCard from "./EstimateCard.svelte";
@@ -45,6 +46,7 @@
     </Button>
     <h4 class="font-semibold wrap-anywhere">{repo.repo}</h4>
   </div>
+  {#if repo.tags?.length}<SourceTags tags={repo.tags} />{/if}
   <DiskUsage picker />
   <EstimateSettings />
   <div class="flex flex-wrap items-center gap-3">

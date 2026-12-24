@@ -15,6 +15,9 @@
       changes = next;
       reviewed(result);
     },
+    async readProfile(_target: object, done: (profile: object) => void) {
+      done({ source: { repo: "owner/repo", tags: ["gguf", "license:mit"] }, capabilities: ["reasoning"] });
+    },
     applyEdit(next: Record<string, string>) {
       applied = next;
     },

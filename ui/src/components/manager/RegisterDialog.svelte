@@ -5,6 +5,9 @@
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import { useManager } from "$lib/managerStore.svelte";
+  import { untrack } from "svelte";
+  import SourceTags from "../SourceTags.svelte";
+  import CapabilityChecks from "./CapabilityChecks.svelte";
   import EstimateCard from "./EstimateCard.svelte";
   import EstimateSettings from "./EstimateSettings.svelte";
   const m = useManager();
@@ -14,6 +17,11 @@
       m.template; m.kv; m.projector; m.policy; m.reserve; m.gpu;
       void m.calculateContext();
     }
+  });
+  $effect(() => {
+    if (m.action !== "register" || !m.registration) return;
+    m.projector;
+    untrack(() => void m.loadProfile());
   });
 </script>
 
@@ -125,6 +133,17 @@
         <Input id="registration-context" type="number" min="512" max={m.tpl?.maxCtx} bind:value={m.ctx} />
       {/if}
     </section>
+    <fieldset class="grid min-w-0 gap-3 rounded-md border p-3">
+      <legend class="px-1 font-medium">{t("capabilityfields.what_the_model_can_do")}</legend>
+      <CapabilityChecks
+        checked={(name) => m.abilities.includes(name)}
+        toggle={(name, on) => m.toggleAbility(name, on)}
+        disabled={(name) => !m.projector && (name === "vision" || name === "audio")}
+      />
+      <p class="text-xs text-muted-foreground">{m.projector ? "" : t("registerdialog.image_and_audio_need_a_projector")} {t("registerdialog.filled_in_from_the_file_and_repository")}</p>
+      {#if m.profile?.source.tags?.length}<SourceTags tags={m.profile.source.tags} />{/if}
+      {#if m.profileError}<p class="text-xs text-muted-foreground">{t("capabilityfields.repository_not_read")} {m.profileError}</p>{/if}
+    </fieldset>
     <details class="rounded-md border p-3">
       <summary class="cursor-pointer font-medium">{t("registerdialog.advanced_settings")}</summary>
       <div class="mt-3 grid gap-4">

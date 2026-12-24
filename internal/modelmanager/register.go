@@ -93,6 +93,10 @@ type RegisterRequest struct {
 	GPU                 string            `json:"gpu,omitempty"`          // empty/single, one UUID, or "auto"
 	GPUPools            map[string]string `json:"gpuPools,omitempty"`     // UUID -> capacity pool
 	GPUPoolUnits        map[string]string `json:"gpuPoolUnits,omitempty"` // UUID -> explicit MiB or GiB when the pool total is ambiguous
+	// Capabilities and Source are what the model is declared to do and what its
+	// repository says about it, as reviewed in the registration form.
+	Capabilities []string    `json:"capabilities,omitempty"`
+	Source       modelSource `json:"source,omitzero"`
 	// ConfigSHA is the sha256 of the config file the preview was made from;
 	// apply refuses if the file changed since.
 	ConfigSHA string `json:"configSha"`
@@ -126,6 +130,8 @@ type RegisterPlan struct {
 	Capacities          map[string]int64 `json:"-"`
 	EvictCost           int64            `json:"-"`
 	Unlisted            bool             `json:"-"`
+	Capabilities        map[string]any   `json:"-"`
+	Source              modelSource      `json:"-"`
 	Diff                string           `json:"diff"`
 	ConfigSHA           string           `json:"configSha"`
 	PlanSHA             string           `json:"planSha"` // the config the plan would write
@@ -219,51 +225,45 @@ func (m *Manager) handleRegisterInspect(w http.ResponseWriter, r *http.Request, 
 		return ""
 	}
 	chat := strings.ToLower(metaString("tokenizer.chat_template"))
-	reasoning := strings.Contains(chat, "enable_thinking") || strings.Contains(chat, "<think>")
+	reasoning := templateReasons(chat)
 	reasoningDefault := "template default"
 	if strings.Contains(chat, "enable_thinking = true") || strings.Contains(chat, "enable_thinking=true") {
 		reasoningDefault = "on"
 	} else if strings.Contains(chat, "enable_thinking = false") || strings.Contains(chat, "enable_thinking=false") {
 		reasoningDefault = "off"
 	}
-	visionModel := strings.Contains(strings.ToLower(h.Arch), "vl") || strings.Contains(strings.ToLower(h.Arch), "vision")
-	for key := range h.Meta {
-		visionModel = visionModel || strings.HasPrefix(strings.ToLower(key), "clip.") || strings.Contains(strings.ToLower(key), ".vision.")
-	}
 	var projectors []string
 	var projectorDefault string
-	if visionModel {
-		targetDim := metaInt(h.Meta, "clip.vision.projection_dim")
-		targetEmbedding := metaInt(h.Meta, h.Arch+".embedding_length")
-		entries, readErr := os.ReadDir(filepath.Dir(model))
-		if readErr == nil {
-			root := dir.Path
-			if req.Repo != "" {
-				root = filepath.Join(root, filepath.FromSlash(req.Repo))
+	targetDim := metaInt(h.Meta, "clip.vision.projection_dim")
+	targetEmbedding := metaInt(h.Meta, h.Arch+".embedding_length")
+	entries, readErr := os.ReadDir(filepath.Dir(model))
+	if readErr == nil {
+		root := dir.Path
+		if req.Repo != "" {
+			root = filepath.Join(root, filepath.FromSlash(req.Repo))
+		}
+		cleanRoot := filepath.Clean(root)
+		for _, entry := range entries {
+			if entry.IsDir() || !strings.Contains(strings.ToLower(entry.Name()), "mmproj") || !strings.HasSuffix(strings.ToLower(entry.Name()), ".gguf") {
+				continue
 			}
-			cleanRoot := filepath.Clean(root)
-			for _, entry := range entries {
-				if entry.IsDir() || !strings.Contains(strings.ToLower(entry.Name()), "mmproj") || !strings.HasSuffix(strings.ToLower(entry.Name()), ".gguf") {
-					continue
-				}
-				candidate := filepath.Join(filepath.Dir(model), entry.Name())
-				cleanCandidate := filepath.Clean(candidate)
-				if !strings.HasPrefix(cleanCandidate, cleanRoot+string(os.PathSeparator)) && cleanCandidate != cleanRoot {
-					continue
-				}
-				projector, readErr := localHeader(candidate)
-				if readErr != nil {
-					continue
-				}
-				compatible := strings.EqualFold(projector.Arch, "clip")
-				if compatible {
-					rel, relErr := filepath.Rel(root, candidate)
-					if relErr == nil {
-						projectors = append(projectors, filepath.ToSlash(rel))
-						projectorDim := metaInt(projector.Meta, "clip.vision.projection_dim")
-						if targetDim > 0 && targetEmbedding > 0 && targetDim == targetEmbedding && projectorDim == targetEmbedding && projectorDefault == "" {
-							projectorDefault = filepath.ToSlash(rel)
-						}
+			candidate := filepath.Join(filepath.Dir(model), entry.Name())
+			cleanCandidate := filepath.Clean(candidate)
+			if !strings.HasPrefix(cleanCandidate, cleanRoot+string(os.PathSeparator)) && cleanCandidate != cleanRoot {
+				continue
+			}
+			projector, readErr := localHeader(candidate)
+			if readErr != nil {
+				continue
+			}
+			compatible := strings.EqualFold(projector.Arch, "clip")
+			if compatible {
+				rel, relErr := filepath.Rel(root, candidate)
+				if relErr == nil {
+					projectors = append(projectors, filepath.ToSlash(rel))
+					projectorDim := metaInt(projector.Meta, "clip.vision.projection_dim")
+					if targetDim > 0 && targetEmbedding > 0 && targetDim == targetEmbedding && projectorDim == targetEmbedding && projectorDefault == "" {
+						projectorDefault = filepath.ToSlash(rel)
 					}
 				}
 			}
@@ -441,6 +441,24 @@ func (m *Manager) plan(cfg config.Config, raw []byte, req RegisterRequest) (*Reg
 		args = append(args, flags...)
 	}
 	p := &RegisterPlan{Estimate: preview, Name: req.Name, Group: tpl.Group, Cmd: strings.Join(args, " "), TTL: tpl.TTL, Aliases: slices.Clone(req.Aliases), ReasoningOffAliases: slices.Clone(req.ReasoningOffAliases), Ctx: ctx, ConfigSHA: sha(raw)}
+	if len(req.Capabilities) > 0 {
+		if err := capabilityList(req.Capabilities); err != nil {
+			return nil, err
+		}
+		if projPath == "" && (slices.Contains(req.Capabilities, "vision") || slices.Contains(req.Capabilities, "audio")) {
+			return nil, errors.New("image and audio input need a projector")
+		}
+		changes := map[string]bool{}
+		for _, name := range req.Capabilities {
+			changes[name] = true
+		}
+		p.Capabilities = map[string]any{}
+		applyCapabilities(p.Capabilities, changes)
+	}
+	if err := req.Source.validate(); err != nil {
+		return nil, err
+	}
+	p.Source = req.Source
 	p.Sequences = max(1, parsePlacement(p.Cmd).seqs)
 	p.CtxPerSlot = (ctx + p.Sequences - 1) / p.Sequences
 	if cp := cfg.Routing.Router.Settings.Capacity; cfg.Routing.Router.Use == "capacity" && cp != nil && cp.Placement != nil {
@@ -723,6 +741,12 @@ func insertModel(raw []byte, p *RegisterPlan, note string) ([]byte, string, erro
 	if p.Unlisted {
 		modelText += mi + "  unlisted: true\n"
 	}
+	if len(p.Capabilities) > 0 {
+		modelText += mi + "  capabilities: " + inlineJSON(p.Capabilities) + "\n"
+	}
+	if !p.Source.empty() {
+		modelText += mi + "  metadata: " + inlineJSON(map[string]any{"source": p.Source}) + "\n"
+	}
 	modelText += "\n"
 
 	inserts := map[int]string{}
@@ -800,6 +824,16 @@ func insertModel(raw []byte, p *RegisterPlan, note string) ([]byte, string, erro
 	}
 	if p.Unlisted {
 		wantModel["unlisted"] = true
+	}
+	for key, value := range map[string]any{"capabilities": p.Capabilities, "metadata": map[string]any{"source": p.Source}} {
+		if key == "capabilities" && len(p.Capabilities) == 0 || key == "metadata" && p.Source.empty() {
+			continue
+		}
+		var plain map[string]any
+		if err := json.Unmarshal([]byte(inlineJSON(value)), &plain); err != nil {
+			return nil, "", err
+		}
+		wantModel[key] = plain
 	}
 	before["models"].(map[string]any)[p.Name] = wantModel
 	if !reflect.DeepEqual(before, after) {

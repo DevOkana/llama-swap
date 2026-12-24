@@ -130,3 +130,37 @@ test("a number of waiting requests is saved for the second copy", async ({ page 
   expect(changes["placement.maxReplicas"]).toBe("2");
   expect(changes["placement.replicaQueueThreshold"]).toBe("2");
 });
+
+test("a model's abilities come from its repository and from asking it", async ({ page }) => {
+  const asked: string[] = [];
+  await page.route("**/v1/chat/completions", async (route) => {
+    const body = route.request().postDataJSON();
+    asked.push(body.model);
+    const content = body.messages[0].content;
+    if (Array.isArray(content)) return route.fulfill({ status: 500, json: { error: { message: "image input is not supported" } } });
+    await route.fulfill({ json: { choices: [{ message: body.tools
+      ? { tool_calls: [{ function: { name: "get_weather", arguments: '{"city":"Lisbon"}' } }] }
+      : { content: "6, Lisbon" } }] } });
+  });
+  await page.goto("/browser-tests/model-placement.html");
+  const group = page.getByRole("group", { name: "What the model can do" });
+  await group.getByRole("button", { name: "Read repository" }).click();
+  await expect(group.getByRole("checkbox", { name: "Reasoning" })).toBeChecked();
+  await expect(group.getByLabel("Repository tags")).toHaveValue("gguf, license:mit");
+  await page.getByRole("button", { name: "Ask the model" }).click();
+  await expect(page.getByText("Confirmed: Function Calling.")).toBeVisible();
+  await expect(group.getByRole("checkbox", { name: "Function Calling" })).toBeChecked();
+  await expect(group.getByRole("checkbox", { name: "Reasoning" })).not.toBeChecked();
+  expect(new Set(asked)).toEqual(new Set(["placement-model"]));
+  await page.getByRole("button", { name: /Review/ }).click();
+  await expect(page.getByTestId("changes")).toHaveText('{"capabilities.tools":"true","source.repo":"owner/repo","source.tags":"gguf, license:mit"}');
+});
+
+test("a model that cannot be asked keeps its abilities", async ({ page }) => {
+  await page.route("**/v1/chat/completions", (route) => route.fulfill({ status: 503, json: { error: { message: "out of memory" } } }));
+  await page.goto("/browser-tests/model-placement.html");
+  await page.getByRole("checkbox", { name: "Embeddings" }).check();
+  await page.getByRole("button", { name: "Ask the model" }).click();
+  await expect(page.getByRole("alert")).toContainText("out of memory");
+  await expect(page.getByRole("checkbox", { name: "Embeddings" })).toBeChecked();
+});

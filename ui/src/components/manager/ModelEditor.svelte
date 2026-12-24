@@ -18,6 +18,7 @@
     type EditReview,
   } from "$lib/modelEditor";
   import { placementStatus } from "../../stores/manualPlacement";
+  import CapabilityFields from "./CapabilityFields.svelte";
   import Message from "./Message.svelte";
   import PlacementFields from "./PlacementFields.svelte";
 
@@ -126,6 +127,9 @@
             {/if}
           </fieldset>
         {/each}
+        {#if "capabilities.tools" in form.values}
+          <CapabilityFields id={form.id} bind:draft disabled={m.loading} />
+        {/if}
         {#if hasPlacement(form.values)}
           <PlacementFields {form} bind:draft disabled={m.loading} />
         {/if}

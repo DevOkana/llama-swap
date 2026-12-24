@@ -114,6 +114,7 @@ type RepoInfo struct {
 	Repo   string            `json:"repo"`
 	SHA    string            `json:"sha"`
 	Quants []Quant           `json:"quants"`
+	Tags   []string          `json:"tags,omitempty"`
 	Sizes  map[string]int64  `json:"-"`
 	SHA256 map[string]string `json:"-"`
 }
@@ -123,7 +124,9 @@ func (c *hfClient) repoInfo(ctx context.Context, repo string) (*RepoInfo, error)
 		return nil, errors.New("invalid repo id")
 	}
 	var raw struct {
-		SHA      string `json:"sha"`
+		SHA      string   `json:"sha"`
+		Pipeline string   `json:"pipeline_tag"`
+		Tags     []string `json:"tags"`
 		Siblings []struct {
 			Name string `json:"rfilename"`
 			Size int64  `json:"size"`
@@ -138,7 +141,7 @@ func (c *hfClient) repoInfo(ctx context.Context, repo string) (*RepoInfo, error)
 	if !shaRe.MatchString(raw.SHA) {
 		return nil, errors.New("hugging face returned no revision")
 	}
-	info := &RepoInfo{Repo: repo, SHA: raw.SHA, Sizes: map[string]int64{}, SHA256: map[string]string{}}
+	info := &RepoInfo{Repo: repo, SHA: raw.SHA, Tags: usableTags(raw.Pipeline, raw.Tags), Sizes: map[string]int64{}, SHA256: map[string]string{}}
 	groups := map[string]*Quant{}
 	for _, s := range raw.Siblings {
 		if !strings.HasSuffix(strings.ToLower(s.Name), ".gguf") || !validRepoPath(s.Name) {

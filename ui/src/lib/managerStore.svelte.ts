@@ -1,5 +1,6 @@
 import { t } from "$lib/i18n/index.svelte.js";
 import type { EditForm, EditReview } from "./modelEditor";
+import { capabilityNames, type CapabilityName } from "./detectCapabilities";
 import { createContext } from "svelte";
 import { ManagerError } from "./manager";
 import { ManagerSession, provideManagerSession } from "./managerSession.svelte";
@@ -28,6 +29,7 @@ import {
 type Action = "register" | "move" | "delete";
 type Plan = { estimate?: Estimate; diff: string; configSha: string; planSha: string; ctx: number; ctxPerSlot: number; sequences: number; placementSingleMiB?: number; gpuModels?: { id: string; uuid: string; pool: string; capacityMiB: number; fits: boolean }[] };
 type LocalModelInfo = { contextLength: number; reasoning: boolean; reasoningDefault: string; projectors: string[]; projectorDefault?: string; repo: string };
+type ModelProfile = { source: { repo?: string; tags?: string[] }; capabilities: CapabilityName[]; warning?: string };
 type MergePreview = { canonical: string; aliases: string[]; removed: string[]; diff: string; configSha: string; planSha: string; parallelSlots: number };
 type MergeSuggestion = { canonical: string; others: string[]; shared: string };
 
@@ -133,6 +135,9 @@ export class ManagerStore extends ManagerSession {
   compatibleProjectors = $state<string[]>([]);
   projector = $state("");
   plan = $state<Plan>();
+  profile = $state<ModelProfile>();
+  profileError = $state("");
+  abilities = $state<CapabilityName[]>([]);
   registration = $derived(this.selected && localFile(this.selected, this.disks));
   localProjectors = $derived(this.modelInfo ? this.compatibleProjectors : []);
   registrationKey = $derived(
@@ -174,6 +179,13 @@ export class ManagerStore extends ManagerSession {
     kvType: this.kv,
     mmproj: this.projector,
     extra: this.reasoning ? ["--reasoning", this.reasoning] : [],
+  });
+
+  // Sent with the preview and the registration, not with the context
+  // calculation: they do not change it.
+  private declared = $derived({
+    capabilities: this.abilities,
+    ...(this.profile?.source.repo ? { source: this.profile.source } : {}),
   });
 
   private sampledAt = 0;
@@ -362,7 +374,9 @@ export class ManagerStore extends ManagerSession {
     this.target = target;
     this.name = suggestedName(file.path);
     this.projector = this.reasoning = this.aliases = this.reasoningOffAliases = "";
-    this.modelInfo = undefined;
+    this.modelInfo = this.profile = undefined;
+    this.abilities = [];
+    this.profileError = "";
     this.compatibleProjectors = [];
     this.contextAutomatic = true;
     this.ctx = 0;
@@ -388,13 +402,41 @@ export class ManagerStore extends ManagerSession {
       this.reasoning = "";
     });
   }
+  toggleAbility(name: CapabilityName, on: boolean) {
+    this.abilities = capabilityNames.filter((other) => (other === name ? on : this.abilities.includes(other)));
+  }
+  /** Fills in what the model and its repository declare, for review. */
+  async loadProfile() {
+    const target = this.registration;
+    if (!target || this.action !== "register") return;
+    const mmproj = this.projector;
+    const first = !this.profile;
+    this.profileError = "";
+    try {
+      const profile = await this.api<ModelProfile>("profile", { ...target, mmproj });
+      if (this.action !== "register" || this.registration?.file !== target.file || this.projector !== mmproj) return;
+      // Changing the projector only changes the inputs, so other choices stay.
+      const inputs = ["vision", "audio"];
+      this.abilities = capabilityNames.filter((name) =>
+        (first || inputs.includes(name) ? profile.capabilities : this.abilities).includes(name));
+      this.profile = profile;
+      this.profileError = profile.warning ?? "";
+    } catch (error) {
+      if (this.projector !== mmproj) return;
+      if (!mmproj) this.abilities = this.abilities.filter((name) => name !== "vision" && name !== "audio");
+      this.profileError = error instanceof Error ? error.message : String(error);
+    }
+  }
+  readProfile(target: { id: string; source: string }, done: (profile: ModelProfile) => void) {
+    return this.run(async () => done(await this.api<ModelProfile>("profile", target)));
+  }
   close() {
     this.action = this.selected = this.plan = this.checkedContext = undefined;
     this.error = "";
   }
   preview() {
     return this.run(async () => {
-      this.plan = await this.api<Plan>("register/preview", this.body);
+      this.plan = await this.api<Plan>("register/preview", { ...this.body, ...this.declared });
       this.ctx = this.plan.ctx;
       this.contextEstimate = this.plan.estimate;
       this.contextPerSlot = this.plan.ctxPerSlot;
@@ -433,6 +475,7 @@ export class ManagerStore extends ManagerSession {
     return this.run(async () => {
       const { backup } = await this.api<{ backup: string }>("register/apply", {
         ...this.body,
+        ...this.declared,
         configSha: this.plan!.configSha,
         planSha: this.plan!.planSha,
       });

@@ -1,5 +1,6 @@
 import { t } from "$lib/i18n/index.svelte.js";
 import type { MessageKey } from "$lib/i18n/messages";
+import type { CapabilityName } from "./detectCapabilities";
 import type { Model } from "./types";
 
 // Canonical capability key -> human label. Shared by the model Details tab
@@ -11,9 +12,20 @@ export const capabilityLabels: Record<string, MessageKey> = {
   image_generation: "capabilities.image_gen",
   image_to_image: "capabilities.img_img",
   function_calling: "capabilities.function_calling",
+  reasoning: "capabilities.reasoning",
   reranker: "capabilities.reranker",
   embeddings: "capabilities.embeddings",
   decisions: "capabilities.decisions",
+};
+
+// Labels for the abilities the model manager can save.
+export const capabilityFieldLabels: Record<CapabilityName, MessageKey> = {
+  tools: "capabilities.function_calling",
+  reasoning: "capabilities.reasoning",
+  vision: "capabilities.vision",
+  audio: "capabilities.audio_input",
+  embeddings: "capabilities.embeddings",
+  reranker: "capabilities.reranker",
 };
 
 export interface CapabilityBadge {
@@ -47,6 +59,7 @@ export const capabilityBadgeClass: Record<string, string> = {
   image_generation: "bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300",
   image_to_image: "bg-orange-500/15 text-orange-700 dark:text-orange-300",
   function_calling: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+  reasoning: "bg-lime-500/15 text-lime-700 dark:text-lime-300",
   reranker: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300",
   embeddings: "bg-teal-500/15 text-teal-700 dark:text-teal-300",
   decisions: "bg-blue-500/15 text-blue-700 dark:text-blue-300",

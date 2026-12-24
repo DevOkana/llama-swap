@@ -25,15 +25,18 @@ import (
 
 // apiModel is one entry in the /api/events modelStatus payload.
 type apiModel struct {
-	Id            string         `json:"id"`
-	Name          string         `json:"name"`
-	Description   string         `json:"description"`
-	State         string         `json:"state"`
-	Unlisted      bool           `json:"unlisted"`
-	PeerID        string         `json:"peerID"`
-	Aliases       []string       `json:"aliases,omitempty"`
-	Capabilities  map[string]any `json:"capabilities,omitempty"`
-	ContextLength int            `json:"context_length,omitempty"`
+	Id           string         `json:"id"`
+	Name         string         `json:"name"`
+	Description  string         `json:"description"`
+	State        string         `json:"state"`
+	Unlisted     bool           `json:"unlisted"`
+	PeerID       string         `json:"peerID"`
+	Aliases      []string       `json:"aliases,omitempty"`
+	Capabilities map[string]any `json:"capabilities,omitempty"`
+	// Source is what the model's repository says about it, as saved in the
+	// model's metadata by the model manager.
+	Source        any `json:"source,omitempty"`
+	ContextLength int `json:"context_length,omitempty"`
 	// ReadySince is when the model last became ready (RFC 3339). Only set
 	// while the model is ready.
 	ReadySince string `json:"readySince,omitempty"`
@@ -158,6 +161,9 @@ func (s *Server) modelStatus() []apiModel {
 		// event callbacks that have no request of their own.
 		caps := s.resolveCapabilities(s.shutdownCtx, id, mc)
 		arch, capsMap, _, ctxLen := renderCapabilities(caps)
+		if caps.SupportsReasoning() {
+			capsMap["reasoning"] = true
+		}
 		var modalities *apiModalities
 		if in, ok := arch["input_modalities"].([]string); ok {
 			modalities = &apiModalities{In: in}
@@ -176,6 +182,7 @@ func (s *Server) modelStatus() []apiModel {
 			Unlisted:        mc.Unlisted,
 			Aliases:         mc.Aliases,
 			Capabilities:    capsMap,
+			Source:          mc.Metadata["source"],
 			Modalities:      modalities,
 			ContextLength:   ctxLen,
 			ReadySince:      readySince,

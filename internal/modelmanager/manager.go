@@ -857,6 +857,8 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.handleMove(w, r, actor)
 	case r.Method == http.MethodPost && (path == "/register/preview" || path == "/register/apply" || path == "/register/context"):
 		m.handleRegister(w, r, actor, path == "/register/apply")
+	case r.Method == http.MethodPost && path == "/profile":
+		m.handleProfile(w, r, cfg)
 	case r.Method == http.MethodPost && path == "/register/inspect":
 		m.handleRegisterInspect(w, r, cfg)
 	default:

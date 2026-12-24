@@ -23,6 +23,9 @@ var editFlags = map[string][]string{
 	"projector": {"--mmproj", "-mm"},
 }
 
+// capabilityPrefix marks the form fields that say what the model can do.
+const capabilityPrefix = "capabilities."
+
 // Only copy literal template references from the main file. Expanded commands
 // can contain environment secrets and must never be serialized back to disk.
 func editTemplates(root *yaml.Node, mm config.ModelManagerConfig) map[string]string {
@@ -87,6 +90,17 @@ func newEditForm(id string, raw []byte, n *yaml.Node, cfg config.Config, groups 
 		}
 	}
 	addPlacementFields(&f, id, n, cfg)
+	if a := child(n, "capabilities"); a == nil || a.Kind == yaml.MappingNode {
+		for _, name := range capabilityNames {
+			key := capabilityPrefix + name
+			v[key] = strconv.FormatBool(hasCapability(cfg.Models[id].Capabilities, name))
+			choices[key] = []string{"false", "true"}
+		}
+	}
+	if a := child(n, "metadata"); a == nil || a.Kind == yaml.MappingNode {
+		source := configuredSource(cfg.Models[id].Metadata)
+		v["source.repo"], v["source.tags"] = source.Repo, strings.Join(source.Tags, ", ")
+	}
 	model, _, _, _ := launchArgs(cfg.Models[id].Cmd)
 	c := child(n, "cmd")
 	if model == "" || c == nil || c.Kind != yaml.ScalarNode || strings.ContainsAny(c.Value, "'\"\\#") {
@@ -159,6 +173,7 @@ func (f editForm) patch(raw []byte, n *yaml.Node, cfg config.Config, groups map[
 	fields := map[string]string{}
 	req := routingRequest{fields: map[string]map[string]string{f.ID: fields}}
 	placementChanges := map[string]string{}
+	capabilityChanges := map[string]bool{}
 	rewriteAliasFilters := false
 	cmd := ""
 	if c := child(n, "cmd"); c != nil {
@@ -176,7 +191,7 @@ func (f editForm) patch(raw []byte, n *yaml.Node, cfg config.Config, groups map[
 	for _, k := range slices.Sorted(maps.Keys(changes)) {
 		value := changes[k]
 		old, ok := f.Values[k]
-		if !ok || old == value || len(value) > 1024 || strings.ContainsAny(value, "$\r\n\x00") {
+		if !ok || old == value || len(value) > 1024 && k != "source.tags" || strings.ContainsAny(value, "$\r\n\x00") {
 			return nil, errUnsafeEdit
 		}
 		if options, ok := f.Choices[k]; ok && !slices.Contains(options, value) {
@@ -189,7 +204,13 @@ func (f editForm) patch(raw []byte, n *yaml.Node, cfg config.Config, groups map[
 			placementChanges[k] = value
 			continue
 		}
+		if name, ok := strings.CutPrefix(k, capabilityPrefix); ok {
+			capabilityChanges[name] = value == "true"
+			continue
+		}
 		switch k {
+		case "source.repo", "source.tags":
+			// Both are written together below.
 		case "name", "description":
 			fields[k] = quote(value)
 		case "unlisted":
@@ -304,6 +325,44 @@ func (f editForm) patch(raw []byte, n *yaml.Node, cfg config.Config, groups map[
 			}
 			cmd = strings.Join(tokens, " ")
 		}
+	}
+	if len(capabilityChanges) > 0 {
+		caps := map[string]any{}
+		if a := child(n, "capabilities"); a != nil && a.Decode(&caps) != nil {
+			return nil, errUnsafeEdit
+		}
+		if value, ok := changes["context"]; ok && caps["context"] != nil {
+			caps["context"], _ = strconv.Atoi(value)
+		}
+		applyCapabilities(caps, capabilityChanges)
+		fields["capabilities"] = inlineJSON(caps)
+	}
+	_, repoChanged := changes["source.repo"]
+	if _, tagsChanged := changes["source.tags"]; repoChanged || tagsChanged {
+		value := func(k string) string {
+			if changed, ok := changes[k]; ok {
+				return changed
+			}
+			return f.Values[k]
+		}
+		source := modelSource{Repo: strings.TrimSpace(value("source.repo"))}
+		for _, tag := range strings.Split(value("source.tags"), ",") {
+			if tag = strings.TrimSpace(tag); tag != "" {
+				source.Tags = append(source.Tags, tag)
+			}
+		}
+		if err := source.validate(); err != nil {
+			return nil, err
+		}
+		metadata := map[string]any{}
+		if a := child(n, "metadata"); a != nil && a.Decode(&metadata) != nil {
+			return nil, errUnsafeEdit
+		}
+		delete(metadata, "source")
+		if !source.empty() {
+			metadata["source"] = source
+		}
+		fields["metadata"] = inlineJSON(metadata)
 	}
 	if rewriteAliasFilters {
 		aliasValue := f.Values["aliases"]

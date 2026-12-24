@@ -27,7 +27,7 @@ export type Status = {
 };
 export type Hit = { id: string; downloads: number; likes: number; lastModified: string };
 export type Quant = { name: string; files: string[]; size: number; mmproj: boolean };
-export type Repo = { repo: string; sha: string; quants: Quant[] | null };
+export type Repo = { repo: string; sha: string; quants: Quant[] | null; tags?: string[] };
 export type Estimate = {
   arch: string;
   weightsGiB: number;

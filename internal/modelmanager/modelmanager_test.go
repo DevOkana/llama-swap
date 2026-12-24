@@ -60,6 +60,8 @@ func buildGGUF(t *testing.T, meta []kv, tensors []struct {
 			str(v)
 		case uint32:
 			w(v)
+		case bool:
+			w(v)
 		case []int32:
 			w(uint32(5))
 			w(uint64(len(v)))

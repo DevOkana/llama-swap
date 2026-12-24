@@ -1,3 +1,5 @@
+import { capabilityFieldLabels } from "./capabilities";
+import type { CapabilityName } from "./detectCapabilities";
 import { gpuName } from "./gpuNames";
 import type { MessageKey } from "$lib/i18n/messages";
 import { t, intlLocale } from "$lib/i18n/index.svelte.js";
@@ -23,6 +25,9 @@ export const sections = [
   ["modeleditor.section_startup_flags", ["template", "context", "cacheK", "cacheV", "layers", "reasoning", "projector"]],
 ] as const;
 
+export const sourceFields = { repo: "source.repo", tags: "source.tags" } as const;
+export const capabilityField = (name: CapabilityName) => `capabilities.${name}`;
+
 export const labels: Record<string, MessageKey> = {
   name: "modeleditor.field_display_name",
   description: "modeleditor.field_description",
@@ -41,6 +46,9 @@ export const labels: Record<string, MessageKey> = {
   layers: "modeleditor.field_gpu_layers",
   reasoning: "modeleditor.field_reasoning",
   projector: "modeleditor.field_vision_projector",
+  [sourceFields.repo]: "modeleditor.field_source_repository",
+  [sourceFields.tags]: "modeleditor.field_repository_tags",
+  ...Object.fromEntries(Object.entries(capabilityFieldLabels).map(([name, label]) => [`capabilities.${name}`, label])),
 };
 
 export const placement = {
@@ -102,6 +110,8 @@ function mib(value: string) {
 
 export function displayValue(key: string, value: string, gpus?: readonly { uuid: string }[]) {
   if (key === "unlisted") return value === "true" ? t("modeleditor.unlisted") : t("modeleditor.listed");
+  if (key.startsWith("capabilities.")) return value === "true" ? t("modeleditor.yes") : t("modeleditor.no");
+  if (key === sourceFields.repo || key === sourceFields.tags) return value || t("modeleditor.none");
   if (key === "ttl" && value === "-1") return t("modeleditor.global_timeout");
   if (key === "ttl" && value === "0") return t("modeleditor.never_unload");
   if (replicaFields.includes(key) && value === "auto") return t("modeleditor.automatic_2");

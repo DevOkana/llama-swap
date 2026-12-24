@@ -64,11 +64,33 @@ test("advanced settings are folded and KV changes recalculate automatic context"
     await route.fulfill({ json: { name: "q35", ctx: 32768, ctxPerSlot: 32768, sequences: 1 } });
   });
   await page.goto("/browser-tests/gpu-register.html?one");
-  await expect(page.getByText("Advanced settings")).toBeVisible();
+  await expect(page.getByText("Advanced settings", { exact: true })).toBeVisible();
   await expect(page.getByLabel("KV cache")).toBeHidden();
-  await page.getByText("Advanced settings").click();
+  await page.getByText("Advanced settings", { exact: true }).click();
   await expect(page.getByLabel("KV cache")).toBeVisible();
   await page.getByLabel("KV cache").selectOption("f16");
   await expect.poll(() => kvValues.some((value) => value === "f16")).toBe(true);
   await expect(page.getByLabel("Vision projector")).toHaveCount(0);
+});
+
+test("registration fills in and sends what the model declares", async ({ page }) => {
+  let body: Record<string, unknown> | undefined;
+  const plan = { name: "q35", diff: "+model", configSha: "cfg", planSha: "plan", ctx: 32768, ctxPerSlot: 32768, sequences: 1 };
+  await page.route("**/api/manager/register/context", (route) => route.fulfill({ json: plan }));
+  await page.route("**/api/manager/profile", (route) => route.fulfill({ json: {
+    source: { repo: "owner/repo", tags: ["image-text-to-text", "license:mit"] }, capabilities: ["tools", "reasoning"],
+  } }));
+  await page.route("**/api/manager/register/preview", async (route) => {
+    body = route.request().postDataJSON();
+    await route.fulfill({ json: plan });
+  });
+  await page.goto("/browser-tests/gpu-register.html");
+  await expect(page.getByRole("checkbox", { name: "Function Calling" })).toBeChecked();
+  await expect(page.getByRole("list", { name: "Repository tags" }).getByText("license:mit")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Vision" })).toBeDisabled();
+  await page.getByRole("checkbox", { name: "Reasoning" }).uncheck();
+  await page.getByRole("button", { name: "Validate and preview" }).click();
+  await expect(page.getByRole("button", { name: "Apply registration" })).toBeVisible();
+  expect(body?.capabilities).toEqual(["tools"]);
+  expect(body?.source).toEqual({ repo: "owner/repo", tags: ["image-text-to-text", "license:mit"] });
 });

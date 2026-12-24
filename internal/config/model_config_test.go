@@ -800,3 +800,13 @@ func TestConfig_ModelAsyncWait(t *testing.T) {
 	_, err := load("    async:\n      wait: -1\n")
 	assert.ErrorContains(t, err, "invalid async.wait value -1")
 }
+
+func TestConfig_ModelCapabilities_MergeTextlessModels(t *testing.T) {
+	auto := ModelCapConfig{Tools: true, Reasoning: true, ReasoningEfforts: []string{"low"}, Context: 8192}
+	for _, declared := range []ModelCapConfig{{Embeddings: true}, {Reranker: true}} {
+		got := declared.Merge(auto)
+		if got.Tools || got.SupportsReasoning() || got.Context != 8192 {
+			t.Errorf("Merge(%+v) = %+v", declared, got)
+		}
+	}
+}

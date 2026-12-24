@@ -29,6 +29,9 @@
             replicaSettings: { "placement.replicaQueueThreshold": {value: 4, source: "detected"} },
             values: {
               name: "Placement model",
+              ...Object.fromEntries(["tools", "reasoning", "vision", "audio", "embeddings", "reranker"].map((name) => [`capabilities.${name}`, "false"])),
+              "source.repo": "",
+              "source.tags": "",
               ttl: "-1",
               "placement.singleMiB": "12000",
               "placement.maxReplicas": "0",
