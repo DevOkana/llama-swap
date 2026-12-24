@@ -237,6 +237,22 @@ func validateTensorOverrides(value string, gpuCount int) error {
 	return nil
 }
 
+// unplaceableLaunchers do not hand CUDA_VISIBLE_DEVICES to the server they
+// start, or hide which server that is, so a GPU cannot be assigned to them.
+var unplaceableLaunchers = map[string]struct{}{
+	"sh": {}, "bash": {}, "dash": {}, "zsh": {}, "ash": {}, "ksh": {}, "fish": {}, "busybox": {},
+	"cmd": {}, "powershell": {}, "pwsh": {},
+	"docker": {}, "podman": {}, "nerdctl": {}, "kubectl": {}, "kubeswap": {},
+	"ssh": {}, "sudo": {}, "systemd-run": {},
+}
+
+func commandName(arg string) string {
+	return strings.TrimSuffix(strings.ToLower(filepath.Base(arg)), ".exe")
+}
+
+// placedCommandKind classifies a command for GPU placement: "llama" for a
+// direct llama-server, "single" for any other server, which runs on one GPU,
+// and "" when it cannot be placed. The index is that of the server binary.
 func placedCommandKind(args []string) (string, int) {
 	if len(args) == 0 {
 		return "", 0
@@ -244,19 +260,24 @@ func placedCommandKind(args []string) (string, int) {
 	if isDirectLlamaServerBinary(args[0]) {
 		return "llama", 0
 	}
-	if filepath.Base(args[0]) == "env" {
-		i := 1
-		for i < len(args) && strings.Contains(args[i], "=") && !strings.HasPrefix(args[i], "-") {
-			i++
+	at := 0
+	if commandName(args[0]) == "env" {
+		at = 1
+		for at < len(args) && strings.Contains(args[at], "=") && !strings.HasPrefix(args[at], "-") {
+			at++
 		}
-		if i < len(args) && filepath.Base(args[i]) == "ace-server" {
-			return "single", i
+		if at == len(args) || strings.HasPrefix(args[at], "-") {
+			return "", 0
 		}
 	}
-	if filepath.Base(args[0]) == "sd-server" || filepath.Base(args[0]) == "ace-server" {
-		return "single", 0
+	if _, ok := unplaceableLaunchers[commandName(args[at])]; ok {
+		return "", 0
 	}
-	return "", 0
+	// a wrapped llama-server would skip the checks on its placement flags
+	if slices.ContainsFunc(args[at:], isDirectLlamaServerBinary) {
+		return "", 0
+	}
+	return "single", at
 }
 
 func IsLlamaServerCommand(args []string) bool {
@@ -271,7 +292,7 @@ func validatePlacedCommand(model config.ModelConfig) error {
 	}
 	kind, executableAt := placedCommandKind(args)
 	if kind == "" {
-		return fmt.Errorf("GPU placement supports llama-server, sd-server, or env VAR=… ace-server commands")
+		return fmt.Errorf("GPU placement needs a command that starts the server directly: shells, containers, remote launchers and wrapped llama-server commands are not supported")
 	}
 	if kind == "llama" {
 		splitConfigured := model.Placement != nil && len(model.Placement.SplitMiB) >= 2

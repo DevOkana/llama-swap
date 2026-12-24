@@ -176,6 +176,31 @@ En el editor de un modelo ya registrado hay dos botones:
 
 Nada se guarda hasta que revisas los cambios.
 
+## Voz y transcripción
+
+El planificador coloca cualquier servidor que use una sola GPU, no solo los de
+llama.cpp. Sirve para pasar de audio a texto y de texto a audio:
+
+```yaml
+models:
+  whisper:
+    cmd: whisper-server --port ${PORT} -m whisper.bin --inference-path /v1/audio/transcriptions --convert
+    checkEndpoint: /health
+    capabilities: {in: [audio], out: [text]}
+    ttl: 600
+    placement: {singleMiB: 2560}
+  voz:
+    cmd: python servidor-tts.py --port ${PORT}
+    checkEndpoint: /health
+    capabilities: {in: [text], out: [audio]}
+    ttl: 300
+    placement: {singleMiB: 6144}
+```
+
+Los clientes usan `/v1/audio/transcriptions` y `/v1/audio/speech` con el nombre
+del modelo. El comando debe arrancar el servidor directamente: no se admiten
+shells ni contenedores, porque la GPU elegida no llegaría al servidor.
+
 ## 8. Recarga y diagnóstico
 
 La recarga bloquea temporalmente la entrada de nuevas peticiones mientras
