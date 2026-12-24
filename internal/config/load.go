@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -382,6 +383,27 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 			toPreload = append(toPreload, real)
 		}
 		config.Hooks.OnStartup.Preload = toPreload
+	}
+
+	for modelID, model := range config.Models {
+		if len(model.LoadWith) == 0 {
+			continue
+		}
+		companions := make([]string, 0, len(model.LoadWith))
+		for _, name := range model.LoadWith {
+			real, found := config.RealModelName(strings.TrimSpace(name))
+			if !found {
+				return Config{}, fmt.Errorf("models.%s.loadWith references unknown model %q", modelID, name)
+			}
+			if real == modelID {
+				return Config{}, fmt.Errorf("models.%s.loadWith cannot name the model itself", modelID)
+			}
+			if !slices.Contains(companions, real) {
+				companions = append(companions, real)
+			}
+		}
+		model.LoadWith = companions
+		config.Models[modelID] = model
 	}
 
 	// Validate API keys (env macros already substituted at string level)

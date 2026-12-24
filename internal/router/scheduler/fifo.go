@@ -129,6 +129,13 @@ func (s *FIFO) OnRequest(req HandlerReq) {
 		return
 	}
 
+	if req.SpareOnly {
+		if err := s.spareLoadError(req.Model); err != nil {
+			s.rejectAdmission(req, err)
+			return
+		}
+	}
+
 	if !s.admit(req) {
 		return
 	}
@@ -182,6 +189,18 @@ func (s *FIFO) OnRequest(req HandlerReq) {
 	// (6) Start a new (possibly parallel) swap.
 	s.logger.Debugf("%s: starting swap for model %s, evicting %v", s.name, req.Model, evict)
 	s.startSwap(req, evict, running)
+}
+
+// spareLoadError reports why a SpareOnly request for modelID cannot start its
+// model right now. Requests somebody is waiting for always go first.
+func (s *FIFO) spareLoadError(modelID string) error {
+	if len(s.active) > 0 {
+		return fmt.Errorf("%w: %s", swaputil.ErrLoadInProgress, modelID)
+	}
+	if len(s.queued) > 0 || len(s.planner.EvictionFor(modelID, s.runningSet(modelID), s.inFlight)) > 0 {
+		return fmt.Errorf("%w: %s", swaputil.ErrNoSpareMemory, modelID)
+	}
+	return nil
 }
 
 // OnCancel removes a request whose client has disconnected from the queue and

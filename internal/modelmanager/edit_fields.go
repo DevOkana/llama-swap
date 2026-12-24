@@ -59,6 +59,9 @@ func newEditForm(id string, raw []byte, n *yaml.Node, cfg config.Config, groups 
 			v["aliases"] = strings.Join(aliases, ", ")
 		}
 	}
+	if !slices.ContainsFunc(cfg.Models[id].LoadWith, func(s string) bool { return strings.Contains(s, ",") }) {
+		v["loadWith"] = strings.Join(cfg.Models[id].LoadWith, ", ")
+	}
 	var reasoningOff []string
 	for alias, params := range cfg.Models[id].Filters.SetParamsByID {
 		if thinkingOff(params) {
@@ -246,6 +249,18 @@ func (f editForm) patch(raw []byte, n *yaml.Node, cfg config.Config, groups map[
 			}
 			fields[k] = inlineJSON(list)
 			rewriteAliasFilters = true
+		case "loadWith":
+			list := []string{}
+			for _, name := range strings.Split(value, ",") {
+				if name = strings.TrimSpace(name); name == "" {
+					continue
+				}
+				if _, found := cfg.Models[name]; !found || name == f.ID || slices.Contains(list, name) {
+					return nil, errors.New("models that load with this one must be other configured models")
+				}
+				list = append(list, name)
+			}
+			fields[k] = inlineJSON(list)
 		case "reasoningOffAliases":
 			aliases := strings.Split(f.Values["aliases"], ",")
 			if changed, ok := changes["aliases"]; ok {

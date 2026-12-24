@@ -650,6 +650,30 @@ func (s *FIFO) hasReadyCopy(canonical string) bool {
 	return false
 }
 
+// sparePlacementError is spareLoadError for GPU placement: the plan must be a
+// direct load of the model's first copy.
+func (s *FIFO) sparePlacementError(req HandlerReq, canonical string) error {
+	p := s.placement
+	if len(s.active) > 0 || len(p.pendingEvictions) > 0 || len(p.moves) > 0 {
+		return fmt.Errorf("%w: %s", swaputil.ErrLoadInProgress, canonical)
+	}
+	now := p.cfg.Clock()
+	s.reconcileResidents(now)
+	refused := fmt.Errorf("%w: %s", swaputil.ErrNoSpareMemory, canonical)
+	if len(s.queued) > 0 || p.unaccounted || s.residentCount(canonical) > 0 {
+		return refused
+	}
+	decision, inventoryOK := s.placementPlanForRequest(req, canonical, now)
+	if !inventoryOK || !s.directLoad(decision, canonical) {
+		return refused
+	}
+	return nil
+}
+
+func (s *FIFO) directLoad(decision Decision, canonical string) bool {
+	return directSingleLoad(decision) || directSplitLoad(decision, s.placement.cfg.Models[canonical])
+}
+
 // tryPlacement resolves identity, reserves one serving slot, then plans. When
 // alreadyAdmitted is true the slot was reserved by an earlier queue insertion
 // and must not be reserved again.
@@ -671,6 +695,12 @@ func (s *FIFO) tryPlacement(req HandlerReq, alreadyAdmitted bool) {
 	if req.NoStart && !alreadyAdmitted && !s.hasReadyCopy(canonical) {
 		s.rejectAdmission(req, fmt.Errorf("%w: %s", swaputil.ErrModelNotLoaded, req.Model))
 		return
+	}
+	if req.SpareOnly && !alreadyAdmitted {
+		if err := s.sparePlacementError(req, canonical); err != nil {
+			s.rejectAdmission(req, err)
+			return
+		}
 	}
 	if !alreadyAdmitted {
 		if !s.admitCanonical(req, canonical) {
@@ -751,6 +781,15 @@ func (s *FIFO) tryPlacement(req HandlerReq, alreadyAdmitted bool) {
 // that is still loading. It reports whether req must stay queued.
 func (s *FIFO) resolvePlacement(req HandlerReq, canonical string, decision Decision, now time.Time, allowReplica bool) bool {
 	if s.expiredPlacementWaiter(req, now) {
+		return false
+	}
+	// Reached with another plan only when the first load failed and is retried.
+	if req.SpareOnly && !s.directLoad(decision, canonical) {
+		err := fmt.Errorf("%w: %s", swaputil.ErrNoSpareMemory, canonical)
+		s.forgetPlacementDeadline(req)
+		s.release(canonical)
+		s.updateManualRequest(req, "error", "", err.Error())
+		s.effects.GrantError(req, err)
 		return false
 	}
 	if decision.Action != ActionReuse {

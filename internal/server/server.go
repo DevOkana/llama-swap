@@ -392,6 +392,8 @@ func New(cfg config.Config, logs *logmon.Group, perfCtl *perf.Controller, st sto
 	}
 	s.tools = tools
 
+	s.startCompanionLoads()
+
 	s.restoreState(shutdownCtx)
 	go s.persistState()
 

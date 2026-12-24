@@ -170,6 +170,9 @@ type HandlerReq struct {
 	// NoStart limits the request to a model that is ready to serve now; see
 	// FIFO.OnRequest.
 	NoStart bool
+	// SpareOnly refuses the request instead of queueing it or unloading
+	// another model for it.
+	SpareOnly bool
 	// The following are scheduler-owned placement retry metadata.
 	placementRetries     uint8
 	placementExcludedGPU string

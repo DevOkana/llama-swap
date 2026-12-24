@@ -1287,6 +1287,14 @@
                         "default": 0,
                         "description": "Manual cost of evicting this model in the capacity router. Higher costs favor retention. Minimize summed cost, then eviction count, then sorted model IDs; a bounded search may return a feasible nonoptimal plan."
                     },
+                    "loadWith": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "default": [],
+                        "description": "Model IDs or aliases to load after this model becomes ready. Each loads only if it fits in free memory: it never unloads another model and never waits for memory. Works one way; list this model on the others for the reverse."
+                    },
                     "placement": {
                         "$ref": "#/definitions/modelPlacement"
                     },

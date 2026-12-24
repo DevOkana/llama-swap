@@ -18,6 +18,7 @@
     type EditReview,
   } from "$lib/modelEditor";
   import { placementStatus } from "../../stores/manualPlacement";
+  import LoadWithFields from "./LoadWithFields.svelte";
   import CapabilityFields from "./CapabilityFields.svelte";
   import Message from "./Message.svelte";
   import PlacementFields from "./PlacementFields.svelte";
@@ -127,6 +128,9 @@
             {/if}
           </fieldset>
         {/each}
+        {#if "loadWith" in form.values}
+          <LoadWithFields id={form.id} bind:draft disabled={m.loading} />
+        {/if}
         {#if "capabilities.tools" in form.values}
           <CapabilityFields id={form.id} bind:draft disabled={m.loading} />
         {/if}

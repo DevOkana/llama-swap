@@ -12,6 +12,7 @@ import (
 
 	"github.com/mostlygeek/llama-swap/internal/auth"
 	"github.com/mostlygeek/llama-swap/internal/config"
+	"github.com/mostlygeek/llama-swap/internal/event"
 	"github.com/mostlygeek/llama-swap/internal/hint"
 	"github.com/mostlygeek/llama-swap/internal/logmon"
 	"github.com/mostlygeek/llama-swap/internal/process"
@@ -224,6 +225,7 @@ func (b *baseRouter) run() {
 
 		case ev := <-b.swapDoneCh:
 			b.schedule.OnSwapDone(ev)
+			event.Emit(swaputil.SwapDoneEvent{ProcessName: ev.ModelID, Ready: ev.Err == nil})
 			b.notifyProcessed()
 
 		case ev := <-b.serveDoneCh:
@@ -1105,6 +1107,7 @@ func (b *baseRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		Respond:    make(chan scheduler.HandlerResp),
 		PositionCh: make(chan int, 1),
 		NoStart:    data.NoStart,
+		SpareOnly:  data.SpareOnly,
 	}
 
 	select {

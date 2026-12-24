@@ -7,6 +7,8 @@ import {
   hasPlacement,
   placement,
   placementGpus,
+  splitList,
+  toggleInList,
 } from "./modelEditor";
 
 const gpu0 = "GPU-11111111-1111-1111-1111-111111111111";
@@ -76,4 +78,14 @@ it("does not submit hidden replica fields", () => {
   expect(changedFields(values, { ...values, [placement.replicas]: "1", [placement.queue]: "4" }))
     .toEqual({ [placement.replicas]: "1" });
   expect(displayValue(placement.queue, "auto")).toBe("Automatic");
+});
+
+it("adds and removes models from the load-together list", () => {
+  expect(splitList(" a ,, b")).toEqual(["a", "b"]);
+  expect(toggleInList("", "a")).toBe("a");
+  expect(toggleInList("a, b", "c")).toBe("a, b, c");
+  expect(toggleInList("a, b", "a")).toBe("b");
+  expect(toggleInList("a", "a")).toBe("");
+  expect(fieldLabel("loadWith")).toBe("Load together");
+  expect(displayValue("loadWith", "")).toBe("None");
 });

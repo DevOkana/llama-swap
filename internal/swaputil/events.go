@@ -14,6 +14,16 @@ const InferencePausedEventID = 0x0B
 const UpstreamDetectedEventID = 0x0C
 const PeerCatalogChangedEventID = 0x0D
 const PlacementChangedEventID = 0x0E
+const SwapDoneEventID = 0x0F
+
+// SwapDoneEvent is emitted once the scheduler has accounted for a finished
+// load and handed it to the requests that were waiting for it.
+type SwapDoneEvent struct {
+	ProcessName string
+	Ready       bool
+}
+
+func (SwapDoneEvent) Type() uint32 { return SwapDoneEventID }
 
 type PlacementChangedEvent struct{ Model string }
 

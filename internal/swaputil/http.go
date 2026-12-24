@@ -85,6 +85,9 @@ type ReqContextData struct {
 	// NoStart marks a request that may only be served by a model that is
 	// already ready: it must never start, swap or wait for one.
 	NoStart bool
+	// SpareOnly marks a load nobody is waiting for: it may start a model only
+	// in memory that is free now, never by unloading or by queueing.
+	SpareOnly bool
 	// Metadata is a request-scoped key/value bag that handlers may mutate
 	// while processing. The metrics middleware copies it into ActivityLogEntry.
 	Metadata map[string]string
@@ -102,6 +105,8 @@ var (
 	ErrModelPaused       = fmt.Errorf("model inference is paused")
 	ErrLocksUnreadable   = fmt.Errorf("inference locks could not be read")
 	ErrModelNotLoaded    = fmt.Errorf("model is not loaded")
+	ErrNoSpareMemory     = fmt.Errorf("no free memory for an optional load")
+	ErrLoadInProgress    = fmt.Errorf("another model is loading")
 )
 
 // IsWebSocketUpgrade reports whether r contains a valid websocket protocol
@@ -296,7 +301,9 @@ func SendError(w http.ResponseWriter, r *http.Request, err error) {
 		SendResponse(w, r, http.StatusNotFound, "no router for requested model")
 	case errors.Is(err, ErrInferencePaused):
 		SendResponse(w, r, http.StatusServiceUnavailable, ErrInferencePaused.Error())
-	case errors.Is(err, ErrModelNotLoaded):
+	case errors.Is(err, ErrLoadInProgress):
+		SendResponse(w, r, http.StatusTooEarly, err.Error())
+	case errors.Is(err, ErrModelNotLoaded), errors.Is(err, ErrNoSpareMemory):
 		SendResponse(w, r, http.StatusConflict, err.Error())
 	case errors.Is(err, ErrModelPaused):
 		SendResponse(w, r, http.StatusServiceUnavailable, err.Error())

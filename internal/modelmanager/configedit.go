@@ -316,6 +316,31 @@ func removeModels(raw []byte, ids []string) ([]byte, error) {
 			drop[item.Line] = true
 		}
 	}
+	// Nor may another model's loadWith list.
+	for i := 0; i+1 < len(models.Content); i += 2 {
+		list := child(models.Content[i+1], "loadWith")
+		if list == nil || list.Kind != yaml.SequenceNode || slices.Contains(ids, models.Content[i].Value) {
+			continue
+		}
+		var kept []string
+		for _, item := range list.Content {
+			if !slices.Contains(ids, item.Value) {
+				kept = append(kept, item.Value)
+			} else if list.Style&yaml.FlowStyle == 0 {
+				drop[item.Line] = true
+			}
+		}
+		if list.Style&yaml.FlowStyle == 0 || len(kept) == len(list.Content) {
+			continue
+		}
+		line := lines[list.Line-1]
+		from := list.Column - 1
+		to := strings.Index(line[from:], "]")
+		if to < 0 {
+			return nil, fmt.Errorf("model %s lists loadWith over several lines; edit it by hand", models.Content[i].Value)
+		}
+		lines[list.Line-1] = line[:from] + inlineJSON(append([]string{}, kept...)) + line[from+to+1:]
+	}
 	var out strings.Builder
 	for i, l := range lines {
 		if !drop[i+1] {
@@ -335,6 +360,23 @@ func removeModels(raw []byte, ids []string) ([]byte, error) {
 	if ms, ok := want["models"].(map[string]any); ok {
 		for _, id := range ids {
 			delete(ms, id)
+		}
+		after, _ := got["models"].(map[string]any)
+		for id, m := range ms {
+			model, _ := m.(map[string]any)
+			list, _ := model["loadWith"].([]any)
+			kept := slices.DeleteFunc(slices.Clone(list), func(v any) bool { s, _ := v.(string); return slices.Contains(ids, s) })
+			if len(kept) == len(list) {
+				continue
+			}
+			model["loadWith"] = kept
+			// An emptied block list parses as null and an emptied flow list as [].
+			if left, ok := after[id].(map[string]any); ok && len(kept) == 0 {
+				if rest, _ := left["loadWith"].([]any); len(rest) == 0 {
+					delete(left, "loadWith")
+					delete(model, "loadWith")
+				}
+			}
 		}
 		if len(ms) == 0 { // an emptied block parses as null
 			want["models"] = nil

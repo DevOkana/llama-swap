@@ -520,6 +520,25 @@ func (d *discardResponseWriter) WriteHeader(status int) {
 	d.status = status
 }
 
+// warm starts modelID with a GET / nobody is waiting for and returns its
+// status. Upstreams may answer any status, so callers judge success by the
+// model's state. With spareOnly the model starts only in memory that is free.
+func (s *Server) warm(modelID string, spareOnly bool) int {
+	req, err := http.NewRequestWithContext(s.shutdownCtx, http.MethodGet, "/", nil)
+	if err != nil {
+		return http.StatusInternalServerError
+	}
+	req = req.WithContext(swaputil.SetContext(req.Context(), swaputil.ReqContextData{
+		Model: modelID, ModelID: modelID, SpareOnly: spareOnly, Metadata: make(map[string]string),
+	}))
+
+	// Not through route: the load is internal and carries no auth.Identity,
+	// so the grant check would refuse it.
+	dw := &discardResponseWriter{status: http.StatusOK}
+	s.local.ServeHTTP(dw, req)
+	return dw.status
+}
+
 // StartPreload fires a background GET / at every model named in
 // Hooks.OnStartup.Preload so they are warm before the first real request.
 // Preload names are already resolved to real model IDs by config loading.
@@ -558,16 +577,7 @@ func (s *Server) StartPreload() {
 			}
 			s.logs.ProxyLogs.Infof("preloading model: %s", modelID)
 
-			req, err := http.NewRequestWithContext(s.shutdownCtx, http.MethodGet, "/", nil)
-			if err != nil {
-				continue
-			}
-			req = req.WithContext(swaputil.SetContext(req.Context(), swaputil.ReqContextData{Model: modelID, ModelID: modelID, Metadata: make(map[string]string)}))
-
-			// Not through route: preload is internal and carries no
-			// auth.Identity, so the grant check would refuse it.
-			dw := &discardResponseWriter{status: http.StatusOK}
-			s.local.ServeHTTP(dw, req)
+			status := s.warm(modelID, false)
 
 			if s.shutdownCtx.Err() != nil {
 				return
@@ -575,7 +585,7 @@ func (s *Server) StartPreload() {
 
 			success := s.local.RunningModels()[modelID] == process.StateReady
 			if !success {
-				s.logs.ProxyLogs.Errorf("failed to preload model %s: not ready (status %d)", modelID, dw.status)
+				s.logs.ProxyLogs.Errorf("failed to preload model %s: not ready (status %d)", modelID, status)
 			}
 			event.Emit(swaputil.ModelPreloadedEvent{ModelName: modelID, Success: success})
 		}
