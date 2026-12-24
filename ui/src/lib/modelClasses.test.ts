@@ -39,7 +39,7 @@ describe("classifyModel", () => {
     ).toBe("chat");
   });
 
-  it("keeps audio-input chat models in chat - only audio output makes Audio", () => {
+  it("keeps chat models that also accept audio in chat", () => {
     // live: LFM3-Omni-2B (audio_transcriptions, but outputs text only)
     expect(
       classifyModel(
@@ -86,6 +86,11 @@ describe("classifyModel", () => {
         ),
       ),
     ).toBe("audio");
+  });
+
+  it("classifies transcription models (audio only -> text) as audio", () => {
+    // live: whisper-large-v3-turbo
+    expect(classifyModel(fixture({ audio_transcriptions: true }, ["text"], ["audio"]))).toBe("audio");
   });
 
   it("classifies audio output without the flag by output modality", () => {

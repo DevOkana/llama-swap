@@ -43,8 +43,9 @@ type Classifiable = Pick<Model, "capabilities" | "modalities">;
  * classes overlap in their modality lists:
  * - a speech model also outputs text, so output checks precede the chat fallback;
  * - a chat model may accept audio input (audio_transcriptions) without
- *   producing audio - only audio OUTPUT makes a model Audio, so LFM3-Omni-style
- *   omni chat models stay in Chat;
+ *   producing audio, so LFM3-Omni-style omni chat models stay in Chat;
+ * - a transcription model (Whisper) outputs text too, but audio is its only
+ *   input, so nobody can chat with it: it belongs in Audio;
  * - an embedding model can surface as text->text from capability discovery, so
  *   the explicit embeddings flag must win when set;
  * - a decision model answers /v1/systemone and produces neither text nor
@@ -63,6 +64,8 @@ export function classifyModel(model: Classifiable): ModelClass {
   if (model.modalities?.out?.includes("image")) return "image";
   if (model.modalities?.out?.includes("video")) return "video";
   if (caps.audio_speech || model.modalities?.out?.includes("audio")) return "audio";
+  const input = model.modalities?.in ?? [];
+  if (input.length > 0 && input.every((m) => m === "audio")) return "audio";
   if (caps.embeddings) return "embed";
   return "chat";
 }
