@@ -196,8 +196,10 @@ Two cards under **Settings**, signed in with the same key, each with its own
 
 - **Models and groups** sets each model's group and idle unload time
   (`ttl`; empty uses `globalTTL`, 0 never unloads) and adds or removes
-  groups with their `swap`, `exclusive` and `persistent` flags. It refuses a
-  model in two groups and removing a group a template registers into.
+  groups with their `swap`, `exclusive` and `persistent` flags. Pick the models
+  of a group with its buttons. **When one loads, load them all** sets
+  `loadTogether` and works with both routers. It refuses a model in two groups
+  and removing a group a template registers into.
 - **Router** switches between the `group` and `capacity` routers (see
   `guides/routing/groups-and-matrix`). With **Capacity** each local
   llama-server model gets the VRAM its estimate gives for its own command,
@@ -301,7 +303,7 @@ routing:
   router:
     use: capacity
     settings:
-      groups: { ... }          # kept for switching back
+      groups: { ... }          # used here only for loadTogether
       capacity:
         pools: {vram: 24576}
 models:

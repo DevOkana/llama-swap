@@ -29,8 +29,6 @@ export const sourceFields = { repo: "source.repo", tags: "source.tags" } as cons
 export const capabilityField = (name: CapabilityName) => `capabilities.${name}`;
 
 export const labels: Record<string, MessageKey> = {
-  loadWith: "modeleditor.section_load_with",
-  loadWithBoth: "modeleditor.load_with_both",
   name: "modeleditor.field_display_name",
   description: "modeleditor.field_description",
   aliases: "modeleditor.field_aliases_comma_separated",
@@ -84,13 +82,6 @@ export const placementChoices: Record<string, string[]> = {
   [placement.policyMode]: ["auto", "prefer", "force", "split"],
 };
 
-export const splitList = (value: string) => value.split(",").map((item) => item.trim()).filter(Boolean);
-
-export function toggleInList(value: string, item: string) {
-  const list = splitList(value);
-  return (list.includes(item) ? list.filter((other) => other !== item) : [...list, item]).join(", ");
-}
-
 export function hasPlacement(values: Record<string, string>) {
   return Object.keys(values).some((key) => key.startsWith("placement."));
 }
@@ -119,7 +110,7 @@ function mib(value: string) {
 
 export function displayValue(key: string, value: string, gpus?: readonly { uuid: string }[]) {
   if (key === "unlisted") return value === "true" ? t("modeleditor.unlisted") : t("modeleditor.listed");
-  if (key === "loadWithBoth" || key.startsWith("capabilities.")) return value === "true" ? t("modeleditor.yes") : t("modeleditor.no");
+  if (key.startsWith("capabilities.")) return value === "true" ? t("modeleditor.yes") : t("modeleditor.no");
   if (key === sourceFields.repo || key === sourceFields.tags) return value || t("modeleditor.none");
   if (key === "ttl" && value === "-1") return t("modeleditor.global_timeout");
   if (key === "ttl" && value === "0") return t("modeleditor.never_unload");
@@ -130,7 +121,7 @@ export function displayValue(key: string, value: string, gpus?: readonly { uuid:
   if (key === placement.policyMode) return { auto: t("modeleditor.policy_auto"), prefer: t("modeleditor.policy_prefer"), force: t("modeleditor.policy_force"), split: t("modeleditor.policy_split") }[value || "auto"] ?? value;
   if (key === placement.policyGpus) return value ? value.split(",").map((id) => gpuName(id.trim(), gpus)).join(", ") : t("modeleditor.none");
   if (key.startsWith(placement.split)) return value === "0" ? t("modeleditor.not_used") : mib(value);
-  return value || (key === "projector" || key === "group" || key === "loadWith" ? t("modeleditor.none") : t("modeleditor.default_2"));
+  return value || (key === "projector" || key === "group" ? t("modeleditor.none") : t("modeleditor.default_2"));
 }
 
 export const replicaFields = [placement.queue, placement.replicaTTL, placement.savings] as readonly string[];

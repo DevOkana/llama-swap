@@ -424,6 +424,8 @@ type groupSpec struct {
 	Exclusive  bool     `json:"exclusive"`
 	Persistent bool     `json:"persistent"`
 	Members    []string `json:"members"`
+
+	LoadTogether bool `json:"loadTogether"`
 }
 
 var groupNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
@@ -443,7 +445,7 @@ func fileGroupSpecs(raw []byte) map[string]groupSpec {
 	for i := 0; i+1 < len(gs.Content); i += 2 {
 		var g config.GroupConfig
 		if gs.Content[i+1].Decode(&g) == nil {
-			out[gs.Content[i].Value] = groupSpec{g.Swap, g.Exclusive, g.Persistent, g.Members}
+			out[gs.Content[i].Value] = groupSpec{g.Swap, g.Exclusive, g.Persistent, g.Members, g.LoadTogether}
 		}
 	}
 	return out
@@ -455,6 +457,9 @@ func groupsError(groups map[string]groupSpec, cfg config.Config) error {
 	for name, g := range groups {
 		if !groupNameRe.MatchString(name) {
 			return fmt.Errorf("group name %q: letters, digits, '.', '_' or '-', up to 64", name)
+		}
+		if g.LoadTogether && g.Swap {
+			return fmt.Errorf("group %s: load together and swap cannot both be on", name)
 		}
 		for _, id := range g.Members {
 			if _, ok := cfg.Models[id]; !ok {
@@ -695,7 +700,7 @@ func groupsMatch(a, b map[string]groupSpec) bool {
 	}
 	for k, g := range a {
 		h, ok := b[k]
-		if !ok || g.Swap != h.Swap || g.Exclusive != h.Exclusive || g.Persistent != h.Persistent || !slices.Equal(g.Members, h.Members) {
+		if !ok || g.Swap != h.Swap || g.Exclusive != h.Exclusive || g.Persistent != h.Persistent || g.LoadTogether != h.LoadTogether || !slices.Equal(g.Members, h.Members) {
 			return false
 		}
 	}
@@ -798,7 +803,7 @@ func setRouting(raw []byte, req routingRequest) ([]byte, error) {
 			end--
 		}
 		ind := strings.Repeat(" ", v.Content[0].Column-1)
-		for _, name := range []string{"capacities", "evict_cost", "ttl", "name", "description", "aliases", "filters", "env", "cmd", "capabilities", "unlisted", "concurrencyLimit", "loadWith", "placement", "metadata"} {
+		for _, name := range []string{"capacities", "evict_cost", "ttl", "name", "description", "aliases", "filters", "env", "cmd", "capabilities", "unlisted", "concurrencyLimit", "placement", "metadata"} {
 			if val := keys[name]; val != "" {
 				inserts[end] += ind + name + ": " + val + "\n"
 			}
@@ -1004,6 +1009,9 @@ func setGroups(gs *yaml.Node, groups map[string]groupSpec) {
 		setKey(n, "exclusive", boolNode(g.Exclusive))
 		if g.Persistent || child(n, "persistent") != nil {
 			setKey(n, "persistent", boolNode(g.Persistent))
+		}
+		if g.LoadTogether || child(n, "loadTogether") != nil {
+			setKey(n, "loadTogether", boolNode(g.LoadTogether))
 		}
 		members := &yaml.Node{Kind: yaml.SequenceNode}
 		for _, id := range g.Members {

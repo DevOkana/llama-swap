@@ -327,6 +327,11 @@
                         "default": false,
                         "description": "Prevents other groups from unloading the models in this group. Does not affect individual model behaviour."
                     },
+                    "loadTogether": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Once any member becomes ready, load the others too. Each loads only if it fits in free memory: it never unloads another model and never waits for memory. Requires swap: false. Applies with every router."
+                    },
                     "members": {
                         "type": "array",
                         "items": {
@@ -1286,14 +1291,6 @@
                         "maximum": 9223372036854775807,
                         "default": 0,
                         "description": "Manual cost of evicting this model in the capacity router. Higher costs favor retention. Minimize summed cost, then eviction count, then sorted model IDs; a bounded search may return a feasible nonoptimal plan."
-                    },
-                    "loadWith": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        },
-                        "default": [],
-                        "description": "Model IDs or aliases to load after this model becomes ready. Each loads only if it fits in free memory: it never unloads another model and never waits for memory. Works one way; list this model on the others for the reverse."
                     },
                     "placement": {
                         "$ref": "#/definitions/modelPlacement"

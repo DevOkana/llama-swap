@@ -1,6 +1,6 @@
 import { t } from "$lib/i18n/index.svelte.js";
 import type { ReplicaSetting } from "./modelEditor";
-// Routing as llama-swap reads it: groups (who unloads whom), per-model ttl,
+// Routing as llama-swap reads it: groups (who unloads or loads whom), per-model ttl,
 // and the router. The capacity router needs each model's memory in MiB; the
 // manager fills it from the same estimate it shows before a download.
 
@@ -28,7 +28,7 @@ export type ModelCapacity = {
   assetBytes?: number;
   placementSplitMiB?: Record<string, number>;
 };
-export type GroupFlags = { swap: boolean; exclusive: boolean; persistent: boolean };
+export type GroupFlags = { swap: boolean; exclusive: boolean; persistent: boolean; loadTogether: boolean };
 export type GroupSpec = GroupFlags & { members: string[] | null };
 export type GroupRow = GroupFlags & { name: string; members: string[] };
 export type RoutingResponse = {
@@ -84,6 +84,7 @@ export function routingDraft(r: RoutingResponse) {
       swap: g.swap,
       exclusive: g.exclusive,
       persistent: g.persistent,
+      loadTogether: g.loadTogether,
       members: g.members ?? [],
     })),
     rows: models.map((m): ModelRow => ({
@@ -138,7 +139,7 @@ export function groupSpecs(d: RoutingDraft): Record<string, GroupSpec> {
       const current = assigned.get(g.name);
       const members = current ? g.members.filter((id) => current.delete(id)) : [];
       if (current) members.push(...current);
-      return [g.name, { swap: g.swap, exclusive: g.exclusive, persistent: g.persistent, members }];
+      return [g.name, { swap: g.swap, exclusive: g.exclusive, persistent: g.persistent, loadTogether: g.loadTogether, members }];
     }),
   );
 }
@@ -167,7 +168,7 @@ export function modelsDirty(d: RoutingDraft, saved: RoutingDraft) {
   return d.groups.length !== saved.groups.length || d.rows.length !== saved.rows.length ||
     d.groups.some((g, i) => {
       const old = saved.groups[i];
-      return g.name !== old.name || g.swap !== old.swap || g.exclusive !== old.exclusive || g.persistent !== old.persistent;
+      return g.name !== old.name || g.swap !== old.swap || g.exclusive !== old.exclusive || g.persistent !== old.persistent || g.loadTogether !== old.loadTogether;
     }) ||
     d.rows.some((r, i) => {
       const old = saved.rows[i];
@@ -203,7 +204,18 @@ export function routerPayload(d: RoutingDraft, configSha: string) {
 }
 
 export function addGroup(d: RoutingDraft, name: string) {
-  d.groups.push({ name, swap: true, exclusive: true, persistent: false, members: [] });
+  d.groups.push({ name, swap: true, exclusive: true, persistent: false, loadTogether: false, members: [] });
+}
+
+// Swap runs one member at a time, so it excludes loading them together.
+export function setGroupFlag(g: GroupRow, flag: keyof GroupFlags, on: boolean) {
+  g[flag] = on;
+  if (on && flag === "swap") g.loadTogether = false;
+  if (on && flag === "loadTogether") g.swap = false;
+}
+
+export function toggleMember(row: ModelRow, group: string) {
+  row.group = row.group === group ? "" : group;
 }
 
 export function removeGroup(d: RoutingDraft, name: string) {

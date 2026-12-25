@@ -2179,7 +2179,7 @@ func TestModelManager_GGUFKeepsLayerArrays(t *testing.T) {
 func TestModelManager_SetRoutingEditsGroups(t *testing.T) {
 	groups := map[string]groupSpec{
 		"g":     {Swap: true, Exclusive: true, Members: []string{"a"}},
-		"small": {Swap: false, Exclusive: false, Members: []string{"b"}},
+		"small": {Swap: false, Exclusive: false, Members: []string{"b"}, LoadTogether: true},
 	}
 	out, err := setRouting([]byte(routingConfig), routingRequest{Use: "group", Groups: groups})
 	if err != nil {
@@ -2190,6 +2190,10 @@ func TestModelManager_SetRoutingEditsGroups(t *testing.T) {
 	}
 	c, err := config.LoadConfigFromReader(bytes.NewReader(out))
 	if err != nil || c.Routing.Router.Settings.Groups["small"].Swap || c.Routing.Router.Settings.Groups["small"].Members[0] != "b" {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	off := map[string]groupSpec{"g": groups["g"], "small": {Members: []string{"b"}}}
+	if out, err = setRouting(out, routingRequest{Groups: off}); err != nil || !groupsMatch(fileGroupSpecs(out), off) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	// Dropping a group and leaving a model out of every group.
@@ -2206,6 +2210,7 @@ func TestModelManager_SetRoutingEditsGroups(t *testing.T) {
 		{"g": {Members: []string{"a"}}, "x": {Members: []string{"a"}}},
 		{"g": {Members: []string{"zz"}}},
 		{"g y": {}},
+		{"g": {Swap: true, LoadTogether: true}},
 		{"other": {Members: []string{"a"}}},
 	} {
 		if groupsError(bad, cfg) == nil {

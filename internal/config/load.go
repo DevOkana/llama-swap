@@ -333,6 +333,14 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 		}
 	}
 
+	groups := config.Groups
+	if groups == nil {
+		groups = rtr.Settings.Groups
+	}
+	if err := config.resolveLoadTogether(groups); err != nil {
+		return Config{}, err
+	}
+
 	// Build the canonical Config.Routing from the effective result. Both legacy
 	// and new-style configs converge here. The Matrix pointer is shared so the
 	// compiled matrix program stays in one place.
@@ -382,10 +390,6 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 			toPreload = append(toPreload, real)
 		}
 		config.Hooks.OnStartup.Preload = toPreload
-	}
-
-	if err := config.resolveLoadWith(); err != nil {
-		return Config{}, err
 	}
 
 	// Validate API keys (env macros already substituted at string level)

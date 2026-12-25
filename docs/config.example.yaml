@@ -558,12 +558,6 @@ models:
     # - optional, default: 0; nonnegative integer; higher favors keeping resident
     # evict_cost: 10
 
-    # loadWith: models to load after this one becomes ready
-    # - optional, default: empty array; model IDs or aliases
-    # - each loads only if it fits in free memory, without unloading anything
-    # - works one way: list this model on the others for the reverse
-    # loadWith: [whisper, tts]
-
     # name: a display name for the model
     # - optional, default: empty string
     # - if set, it will be used in the v1/models API response
@@ -950,8 +944,8 @@ routing:
       # - lets you keep some models loaded while others swap out
       # - every member must be a model ID defined in the models section
       # - a model can belong to only one group
-      # - behaviour is set per group with the `swap`, `exclusive` and
-      #   `persistent` fields
+      # - behaviour is set per group with the `swap`, `exclusive`,
+      #   `persistent` and `loadTogether` fields
       # - see issue #109 for details
       #
       # NOTE: the model names below are illustrative and are not defined above.
@@ -986,6 +980,14 @@ routing:
           # exclusive: false means requesting a member loads it without
           # unloading any other group
           exclusive: false
+
+          # loadTogether: loading any member also loads the others
+          # - optional, default: false
+          # - needs swap: false
+          # - each loads only if it fits in free memory, without unloading
+          #   anything
+          # - works with every router, also capacity and matrix
+          loadTogether: false
           members:
             - "docker-llama"
             - "modelA"

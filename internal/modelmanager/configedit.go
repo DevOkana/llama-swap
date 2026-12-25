@@ -316,9 +316,6 @@ func removeModels(raw []byte, ids []string) ([]byte, error) {
 			drop[item.Line] = true
 		}
 	}
-	if err := dropFromLoadWith(models, ids, lines, drop); err != nil {
-		return nil, err
-	}
 	var out strings.Builder
 	for i, l := range lines {
 		if !drop[i+1] {
@@ -339,8 +336,6 @@ func removeModels(raw []byte, ids []string) ([]byte, error) {
 		for _, id := range ids {
 			delete(ms, id)
 		}
-		after, _ := got["models"].(map[string]any)
-		forgetLoadWith(ms, after, ids)
 		if len(ms) == 0 { // an emptied block parses as null
 			want["models"] = nil
 		}

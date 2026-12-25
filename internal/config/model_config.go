@@ -300,10 +300,6 @@ type ModelConfig struct {
 	Capacities map[string]int64 `yaml:"capacities"`
 	EvictCost  int64            `yaml:"evict_cost"`
 
-	// LoadWith names models to load after this one becomes ready, each only
-	// while it fits without unloading anything.
-	LoadWith []string `yaml:"loadWith,omitempty"`
-
 	// Placement declares per-GPU MiB budgets for the placement capacity router.
 	Placement *ModelPlacement `yaml:"placement,omitempty"`
 
