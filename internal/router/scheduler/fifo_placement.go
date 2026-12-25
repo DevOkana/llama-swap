@@ -464,6 +464,16 @@ func (s *FIFO) sparePlacementError(req HandlerReq, canonical string) error {
 	return nil
 }
 
+// refuseWaiter answers an admitted request with err and gives back everything
+// it held.
+func (s *FIFO) refuseWaiter(req HandlerReq, canonical string, err error) {
+	s.forgetPlacementDeadline(req)
+	s.releaseContextTransition(req)
+	s.release(canonical)
+	s.updateManualRequest(req, "error", "", err.Error())
+	s.effects.GrantError(req, err)
+}
+
 // tryPlacement resolves identity, reserves one serving slot, then plans. When
 // alreadyAdmitted is true the slot was reserved by an earlier queue insertion
 // and must not be reserved again.
@@ -575,11 +585,7 @@ func (s *FIFO) resolvePlacement(req HandlerReq, canonical string, decision Decis
 	}
 	// Reached with another plan only when the first load failed and is retried.
 	if req.SpareOnly && !s.directLoad(decision, canonical) {
-		err := fmt.Errorf("%w: %s", swaputil.ErrNoSpareMemory, canonical)
-		s.forgetPlacementDeadline(req)
-		s.release(canonical)
-		s.updateManualRequest(req, "error", "", err.Error())
-		s.effects.GrantError(req, err)
+		s.refuseWaiter(req, canonical, fmt.Errorf("%w: %s", swaputil.ErrNoSpareMemory, canonical))
 		return false
 	}
 	if decision.Action != ActionReuse {
@@ -671,11 +677,8 @@ func (s *FIFO) applyPlacementDecision(req HandlerReq, canonical string, decision
 		s.logger.Debugf("%s: queuing %s (%s)", s.name, canonical, decision.Reason)
 		return true
 	case ActionReject:
-		s.forgetPlacementDeadline(req)
-		s.release(canonical)
 		err := PlacementDecisionError{Model: canonical, Reason: decision.Reason, Detail: decision.Detail}
-		s.updateManualRequest(req, "error", "", err.Error())
-		s.effects.GrantError(req, err)
+		s.refuseWaiter(req, canonical, err)
 		return false
 	default:
 		return true
@@ -835,12 +838,8 @@ func (s *FIFO) OnPlacementInventoryChanged() {
 		delete(s.active, id)
 		logical := s.logicalForKey(id)
 		for _, waiter := range swap.waiters {
-			s.forgetPlacementDeadline(waiter)
-			s.releaseContextTransition(waiter)
-			s.release(logical)
 			err := PlacementDecisionError{Model: logical, Reason: ReasonGPUOffline, Detail: "assigned GPU went offline while the model was loading"}
-			s.updateManualRequest(waiter, "error", "", err.Error())
-			s.effects.GrantError(waiter, err)
+			s.refuseWaiter(waiter, logical, err)
 		}
 		s.effects.StopProcesses(s.placement.stopTimeout(), []string{id})
 		state, ok := s.effects.ModelState(id)
@@ -1393,10 +1392,7 @@ func (s *FIFO) onSwapDonePlacement(ev SwapDone) {
 				}
 			}
 			s.logger.Debugf("%s: swap done %s did not become ready (state %v), failing waiter", s.name, ev.ModelID, state)
-			s.forgetPlacementDeadline(waiter)
-			s.release(logical)
-			s.updateManualRequest(waiter, "error", "", err.Error())
-			s.effects.GrantError(waiter, err)
+			s.refuseWaiter(waiter, logical, err)
 		}
 	} else if decision, fanout := s.fanoutReplicaPlanForWaiters(ev.ModelID, logical, live, now); fanout {
 		// The queued excess must wait for a real slot, so the queue is not
@@ -1660,11 +1656,7 @@ func (s *FIFO) onUnloadPlacement(targets []string, timeout time.Duration) {
 		logical := s.logicalForKey(id)
 		sw.cancel()
 		for _, waiter := range sw.waiters {
-			s.forgetPlacementDeadline(waiter)
-			s.releaseContextTransition(waiter)
-			s.release(logical)
-			s.updateManualRequest(waiter, "error", "", unloadErr.Error())
-			s.effects.GrantError(waiter, unloadErr)
+			s.refuseWaiter(waiter, logical, unloadErr)
 		}
 		delete(s.active, id)
 	}
@@ -1674,11 +1666,7 @@ func (s *FIFO) onUnloadPlacement(targets []string, timeout time.Duration) {
 		for _, waiter := range s.queued {
 			canonical := s.placement.canonical(waiter.Model)
 			if targetsSet[canonical] {
-				s.forgetPlacementDeadline(waiter)
-				s.releaseContextTransition(waiter)
-				s.release(canonical)
-				s.updateManualRequest(waiter, "error", "", unloadErr.Error())
-				s.effects.GrantError(waiter, unloadErr)
+				s.refuseWaiter(waiter, canonical, unloadErr)
 				continue
 			}
 			kept = append(kept, waiter)
