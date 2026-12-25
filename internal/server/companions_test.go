@@ -20,9 +20,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestServer_LoadWith uses real processes: main (10) asks for a, big and b in
-// a budget of 20 that already holds other (4), so only a and b fit.
-func TestServer_LoadWith(t *testing.T) {
+// TestServer_LoadTogether uses real processes: main (10) is grouped with a,
+// big and b in a budget of 20 that already holds other (4), so only a and b fit.
+func TestServer_LoadTogether(t *testing.T) {
 	name := fmt.Sprintf("simple-responder_%s_%s", runtime.GOOS, runtime.GOARCH)
 	if runtime.GOOS == "windows" {
 		name = "simple-responder.exe"
@@ -42,10 +42,10 @@ func TestServer_LoadWith(t *testing.T) {
 		ram   int
 		extra string
 	}{
-		{"main", 10, "loadWith: [a, big, alias-b]"},
-		{"a", 3, "loadWith: [main]"},
+		{"main", 10, ""},
+		{"a", 3, ""},
 		{"big", 8, ""},
-		{"b", 3, "aliases: [alias-b]"},
+		{"b", 3, ""},
 		{"other", 4, ""},
 	} {
 		listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -54,7 +54,7 @@ func TestServer_LoadWith(t *testing.T) {
 		require.NoError(t, listener.Close())
 		fmt.Fprintf(&models, "  %s:\n    cmd: '\"%s\" -port %d -silent'\n    proxy: http://127.0.0.1:%d\n    capacities: {ram: %d}\n    %s\n", m.id, filepath.ToSlash(binary), port, port, m.ram, m.extra)
 	}
-	cfg, err := config.LoadConfigFromReader(strings.NewReader("routing:\n  router:\n    use: capacity\n    settings:\n      capacity:\n        pools: {ram: 20}\nmodels:\n" + models.String()))
+	cfg, err := config.LoadConfigFromReader(strings.NewReader("routing:\n  router:\n    use: capacity\n    settings:\n      capacity:\n        pools: {ram: 20}\n      groups:\n        g: {swap: false, loadTogether: true, members: [main, a, big, b]}\nmodels:\n" + models.String()))
 	require.NoError(t, err)
 	s, err := New(cfg, logmon.NewGroup(io.Discard, true, true, true), nil, st, BuildInfo{}, nil, nil, nil)
 	require.NoError(t, err)
@@ -69,7 +69,7 @@ func TestServer_LoadWith(t *testing.T) {
 		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	}
 	request("other")
-	require.Len(t, s.local.RunningModels(), 1, "a model without loadWith loads alone")
+	require.Len(t, s.local.RunningModels(), 1, "a model outside the group loads alone")
 	since := s.local.RunningStatus()["other"].ReadySince
 
 	request("main")
@@ -92,4 +92,14 @@ func TestServer_LoadWith(t *testing.T) {
 	request("main")
 	time.Sleep(200 * time.Millisecond)
 	require.NotContains(t, s.local.RunningModels(), "a", "a model that was already loaded does not bring its companions back")
+
+	// Every member brings the rest, not only the first one.
+	s.local.Unload(time.Second, "main", "b")
+	request("b")
+	require.Eventually(t, func() bool {
+		running := s.local.RunningModels()
+		return running["main"] == process.StateReady && running["a"] == process.StateReady
+	}, 5*time.Second, 10*time.Millisecond)
+	require.Equal(t, []string{"main", "a", "big"}, s.companionsOf("b"))
+	require.Equal(t, since, s.local.RunningStatus()["other"].ReadySince)
 }

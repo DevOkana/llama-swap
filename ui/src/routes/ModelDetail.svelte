@@ -70,7 +70,6 @@
   $effect(() => {
     if (tab === "conversations" && !savesContexts) tab = "activity";
   });
-  let loadedBy = $derived($models.filter((m) => m.loadWith?.includes(resolvedId)).map((m) => m.id));
 </script>
 
 <div class="flex h-full flex-col gap-3 overflow-y-auto p-0 sm:gap-4 sm:p-2">
@@ -147,9 +146,6 @@
             {/each}
           </div>
         {/if}
-        {#if model.loadWith?.length}
-          <p class="text-muted-foreground text-xs break-words">{t("modeldetail.loads_with", { models: model.loadWith.join(", ") })}</p>
-        {/if}
         {#if placed?.contextsInRAM !== undefined}
           <p class="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
             <span>{t("modeldetail.contexts_saved")}</span>
@@ -158,8 +154,8 @@
             <a class="text-foreground underline" href={"#/manager?edit=" + encodeURIComponent(resolvedId) + "&at=contexts"} aria-label={t("modeldetail.contexts_change_label")}>{t("modeldetail.contexts_change")}</a>
           </p>
         {/if}
-        {#if loadedBy.length}
-          <p class="text-muted-foreground text-xs break-words">{t("modeldetail.loaded_by", { models: loadedBy.join(", ") })}</p>
+        {#if model.loadTogether?.length}
+          <p class="text-muted-foreground text-xs break-words">{t("modeldetail.loads_together", { models: model.loadTogether.join(", ") })}</p>
         {/if}
       </Card.Header>
       <!-- Load status bar; the state text in the header carries it for screen readers. -->

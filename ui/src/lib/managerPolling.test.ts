@@ -67,7 +67,7 @@ it("polls a queued settings save until completion and refreshes the cards once",
   await store.connect("test");
   expect(vi.getTimerCount()).toBe(0);
   store.routingDraft!.use = "capacity";
-  store.routingDraft!.groups.push({ name: "pending", swap: true, exclusive: false, persistent: false, members: [] });
+  store.routingDraft!.groups.push({ name: "pending", swap: true, exclusive: false, persistent: false, loadTogether: false, members: [] });
   store.draft!.vramGiB = 24;
   calls.length = 0;
   await store.savePart("router");
@@ -109,7 +109,7 @@ it("polls placement runtime without replacing the routing draft", async () => {
         use: "capacity",
         pools: { vram: 24, ram: 24 },
         proposedPools: { vram: 24, ram: 24 },
-        groups: { g: { swap: true, exclusive: false, persistent: false, members: [] } },
+        groups: { g: { swap: true, exclusive: false, persistent: false, loadTogether: false, members: [] } },
         placement: { gpus: [{ uuid: "GPU-1", capacityMiB: 24000, marginMiB: 0, externalMiB: 0 }] },
         placementRuntime: { gpus: [{ uuid: "GPU-1", memoryFresh }] },
       });
