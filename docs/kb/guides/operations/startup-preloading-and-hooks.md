@@ -4,7 +4,7 @@ summary: Load selected models at startup or together with another model, and run
 category: guides
 tags: [startup, preload, hooks, operations, load together, companions]
 config_keys: [hooks, models.*.ttl, models.*.loadWith]
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Startup preloading and hooks
@@ -55,7 +55,10 @@ if they fit in free memory: they never unload a model, never go ahead of a
 waiting request and never wait for memory. One that does not fit is skipped, the
 log says so, and it loads on its first request as usual.
 
-- It works one way. For `whisper` to bring `assistant` too, list it there.
+- It works one way. For `whisper` to bring `assistant` too, list it there. To
+  make a group, list the main model on each of the others: loading any of them
+  loads the main model, which then loads the rest. If the main model does not
+  fit, the rest do not load either.
 - It happens when the model loads. A companion that unloads later, by `ttl` or
   by hand, comes back on its next request or the next time the model loads.
 - Each router decides what fits. The `capacity` router counts memory. With the
@@ -64,4 +67,6 @@ log says so, and it loads on its first request as usual.
 - A companion uses memory that a second copy of a model could need. Leave
   `loadWith` empty on models that use `maxReplicas: 2` if the copy matters more.
 
-In the web interface, edit the model and use **Load together**.
+In the web interface, edit the model and use **Load together**. **Work as a
+group** also adds this model to the lists of the ones you pick. The model list
+says when a companion did not fit.

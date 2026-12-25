@@ -78,9 +78,17 @@ func TestServer_LoadWith(t *testing.T) {
 	require.Eventually(t, func() bool { return s.local.RunningModels()["b"] == process.StateReady }, 5*time.Second, 10*time.Millisecond)
 	time.Sleep(200 * time.Millisecond)
 	require.Equal(t, want, s.local.RunningModels())
+	noRoom := map[string]string{}
+	for _, model := range s.modelStatus() {
+		if model.NoRoomWith != "" {
+			noRoom[model.Id] = model.NoRoomWith
+		}
+	}
+	require.Equal(t, map[string]string{"big": "main"}, noRoom)
 	require.Equal(t, since, s.local.RunningStatus()["other"].ReadySince, "nothing may be unloaded for a companion")
 
 	s.local.Unload(time.Second, "a")
+	require.Empty(t, s.companions.noRoomWith("a", s.local.RunningStatus()))
 	request("main")
 	time.Sleep(200 * time.Millisecond)
 	require.NotContains(t, s.local.RunningModels(), "a", "a model that was already loaded does not bring its companions back")

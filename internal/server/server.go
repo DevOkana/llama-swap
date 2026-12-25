@@ -116,6 +116,7 @@ type Server struct {
 	preloadMu      sync.Mutex
 	preloadStarted bool
 	preloadWg      sync.WaitGroup
+	companions     companionLoads
 	tailcatAddress atomic.Pointer[string]
 }
 

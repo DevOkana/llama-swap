@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "$lib/i18n/index.svelte.js";
   import { Button } from "$lib/components/ui/button";
+  import { Switch } from "$lib/components/ui/switch";
   import { splitList, toggleInList } from "$lib/modelEditor";
   import { models } from "../../stores/api";
 
@@ -19,7 +20,13 @@
         <Button type="button" size="sm" class="h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere" variant={picked.includes(option) ? "default" : "outline"} aria-pressed={picked.includes(option)} onclick={() => (draft.loadWith = toggleInList(draft.loadWith, option))}>{option}</Button>
       {/each}
     </div>
-    <p class="text-xs text-muted-foreground">{t("modeleditor.load_with_one_way")}</p>
+    <div class="flex items-start justify-between gap-4">
+      <div class="space-y-1">
+        <label for="load-with-both-switch" class="text-sm">{t("modeleditor.load_with_both")}</label>
+        <p class="text-xs text-muted-foreground">{t("modeleditor.load_with_both_hint")}</p>
+      </div>
+      <Switch id="load-with-both-switch" class="mt-0.5" disabled={disabled || !picked.length} checked={draft.loadWithBoth === "true"} onCheckedChange={(on) => (draft.loadWithBoth = String(on))} />
+    </div>
   {:else}
     <p class="text-xs text-muted-foreground">{t("modeleditor.load_with_no_others")}</p>
   {/if}

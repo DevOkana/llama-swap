@@ -88,4 +88,5 @@ it("adds and removes models from the load-together list", () => {
   expect(toggleInList("a", "a")).toBe("");
   expect(fieldLabel("loadWith")).toBe("Load together");
   expect(displayValue("loadWith", "")).toBe("None");
+  expect(displayValue("loadWithBoth", "true")).toBe("Yes");
 });

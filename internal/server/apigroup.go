@@ -55,6 +55,11 @@ type apiModel struct {
 	// the UI's Model.modalities so the SSE feed and the OpenAI listing agree.
 	// Nil for peers and models without declared or discovered modalities.
 	Modalities *apiModalities `json:"modalities,omitempty"`
+	// LoadWith lists the models that load after this one.
+	LoadWith []string `json:"loadWith,omitempty"`
+	// NoRoomWith is the loaded model this one should have loaded with, when
+	// it did not fit in free memory.
+	NoRoomWith string `json:"noRoomWith,omitempty"`
 }
 
 type apiModalities struct {
@@ -189,6 +194,8 @@ func (s *Server) modelStatus() []apiModel {
 			UptimeMs:        uptimeMs,
 			LoadingProgress: loading.Progress,
 			LoadingMessage:  loading.Message,
+			LoadWith:        mc.LoadWith,
+			NoRoomWith:      s.companions.noRoomWith(id, running),
 		})
 	}
 
@@ -778,6 +785,7 @@ func (s *Server) handleAPIEvents(w http.ResponseWriter, r *http.Request) {
 			event.On(func(e swaputil.ModelCapabilitiesChangedEvent) { sendModels() }),
 			event.On(func(e swaputil.ConfigFileChangedEvent) { sendModels() }),
 			event.On(func(e swaputil.PeerCatalogChangedEvent) { sendModels() }),
+			event.On(func(e swaputil.ModelPreloadedEvent) { sendModels() }),
 			event.On(func(e swaputil.ProfileChangedEvent) {
 				sendProfile()
 				sendModels()

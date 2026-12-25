@@ -238,6 +238,9 @@
         <div class="text-muted-foreground truncate text-xs italic" title={queued.label}>
           {queued.waitingFor ? t("modeldetail.waiting_for", { model: queued.waitingFor }) : t("modeldetail.waiting_to_load")}
         </div>
+      {:else if model.noRoomWith}
+        {@const noRoom = t("modeldetail.no_room_with", { model: model.noRoomWith })}
+        <div class="text-muted-foreground truncate text-xs italic" title={noRoom}>{noRoom}</div>
       {/if}
     </a>
     {#if locked}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -163,8 +164,13 @@ func commandWithContext(cmd string, ctx int) string {
 
 var errStaleEdit = errors.New("configuration changed since the edit was opened")
 var errUnsafeEdit = errors.New("edit contains an unsupported or unsafe change")
+var errNotEditable = errors.New("only models written as blocks in the main configuration can be edited")
 var staleEdit = errStaleEdit
 var unsafeEdit = errUnsafeEdit
+
+func editableModel(n *yaml.Node) bool {
+	return n != nil && n.Kind == yaml.MappingNode && n.Style&yaml.FlowStyle == 0 && n.Anchor == "" && child(n, "<<") == nil
+}
 
 func (m *Manager) handleEdit(w http.ResponseWriter, r *http.Request, actor string, cfg config.Config, path string) {
 	if path == "/edit/context" {
@@ -198,14 +204,14 @@ func (m *Manager) handleEdit(w http.ResponseWriter, r *http.Request, actor strin
 		writeErr(w, 400, unsafeEdit)
 		return
 	}
-	n := child(child(doc.Content[0], "models"), modelIDs[0])
-	if n == nil || n.Kind != yaml.MappingNode || n.Style&yaml.FlowStyle != 0 || n.Anchor != "" || child(n, "<<") != nil {
-		writeErr(w, 400, errors.New("only models written as blocks in the main configuration can be edited"))
+	n := child(child(doc.Content[0], "models"), req.ID)
+	if !editableModel(n) {
+		writeErr(w, 400, errNotEditable)
 		return
 	}
 	groups := fileGroupSpecs(raw)
 	templates := editTemplates(doc.Content[0], cfg.ModelManager)
-	form := newEditForm(modelIDs[0], raw, n, cfg, groups, templates, path == "/edit" || req.Changes["projector"] != "")
+	form := newEditForm(req.ID, raw, n, cfg, groups, templates, path == "/edit" || req.Changes["projector"] != "")
 	form.ID = req.ID
 	if path == "/edit" {
 		m.mu.RLock()
@@ -232,6 +238,20 @@ func (m *Manager) handleEdit(w http.ResponseWriter, r *http.Request, actor strin
 		writeErr(w, 400, err)
 		return
 	}
+	// Making loadWith work both ways also edits the models it names.
+	lists, err := form.loadWithEdits(cfg, req.Changes)
+	if err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	delete(lists, req.ID)
+	for _, id := range slices.Sorted(maps.Keys(lists)) {
+		if !editableModel(child(child(doc.Content[0], "models"), id)) {
+			writeErr(w, 400, fmt.Errorf("%s: %w", id, errNotEditable))
+			return
+		}
+		modelIDs = append(modelIDs, id)
+	}
 	wanted, err := m.loadCandidate(m.configPath, next)
 	if err != nil {
 		writeErr(w, 400, errors.New("edited configuration failed validation"))
@@ -255,8 +275,21 @@ func (m *Manager) handleEdit(w http.ResponseWriter, r *http.Request, actor strin
 		if !reflect.DeepEqual(cfg.Models[id], targets[i]) {
 			changed = true
 		}
-		if !validLaunchEdit(cfg.Models[id], targets[i], req.Changes) {
-			writeErr(w, 400, unsafeEdit)
+		if id == req.ID {
+			if !validLaunchEdit(cfg.Models[id], targets[i], req.Changes) {
+				writeErr(w, 400, unsafeEdit)
+				return
+			}
+			continue
+		}
+		expected := cfg.Models[id]
+		if !slices.Equal(targets[i].LoadWith, lists[id]) {
+			writeErr(w, 409, staleEdit)
+			return
+		}
+		expected.LoadWith = targets[i].LoadWith
+		if !reflect.DeepEqual(expected, targets[i]) {
+			writeErr(w, 409, staleEdit)
 			return
 		}
 	}

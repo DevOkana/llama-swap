@@ -50,6 +50,10 @@ export interface Model {
   loadingProgress?: number;
   // the loading step the upstream last reported; only set while starting
   loadingMessage?: string;
+  // models that load after this one
+  loadWith?: string[];
+  // the loaded model this one should have loaded with, when it did not fit
+  noRoomWith?: string;
   // selector-only fields from the v1/models llamaswap metadata
   strategy?: string;
   targets?: string[];

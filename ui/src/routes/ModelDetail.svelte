@@ -55,8 +55,11 @@
   let message = $derived(
     queued
       ? (queued.waitingFor ? t("modeldetail.waiting_for", { model: queued.waitingFor }) : t("modeldetail.waiting_to_load"))
-      : loadingMessage(model),
+      : model?.noRoomWith
+        ? t("modeldetail.no_room_with", { model: model.noRoomWith })
+        : loadingMessage(model),
   );
+  let loadedBy = $derived($models.filter((m) => m.loadWith?.includes(resolvedId)).map((m) => m.id));
 </script>
 
 <div class="flex h-full flex-col gap-3 overflow-y-auto p-0 sm:gap-4 sm:p-2">
@@ -132,6 +135,12 @@
               <CopyableId value={alias} class="font-mono" />
             {/each}
           </div>
+        {/if}
+        {#if model.loadWith?.length}
+          <p class="text-muted-foreground text-xs break-words">{t("modeldetail.loads_with", { models: model.loadWith.join(", ") })}</p>
+        {/if}
+        {#if loadedBy.length}
+          <p class="text-muted-foreground text-xs break-words">{t("modeldetail.loaded_by", { models: loadedBy.join(", ") })}</p>
         {/if}
       </Card.Header>
       <!-- Load status bar; the state text in the header carries it for screen readers. -->

@@ -30,6 +30,7 @@ export const capabilityField = (name: CapabilityName) => `capabilities.${name}`;
 
 export const labels: Record<string, MessageKey> = {
   loadWith: "modeleditor.section_load_with",
+  loadWithBoth: "modeleditor.load_with_both",
   name: "modeleditor.field_display_name",
   description: "modeleditor.field_description",
   aliases: "modeleditor.field_aliases_comma_separated",
@@ -118,7 +119,7 @@ function mib(value: string) {
 
 export function displayValue(key: string, value: string, gpus?: readonly { uuid: string }[]) {
   if (key === "unlisted") return value === "true" ? t("modeleditor.unlisted") : t("modeleditor.listed");
-  if (key.startsWith("capabilities.")) return value === "true" ? t("modeleditor.yes") : t("modeleditor.no");
+  if (key === "loadWithBoth" || key.startsWith("capabilities.")) return value === "true" ? t("modeleditor.yes") : t("modeleditor.no");
   if (key === sourceFields.repo || key === sourceFields.tags) return value || t("modeleditor.none");
   if (key === "ttl" && value === "-1") return t("modeleditor.global_timeout");
   if (key === "ttl" && value === "0") return t("modeleditor.never_unload");
