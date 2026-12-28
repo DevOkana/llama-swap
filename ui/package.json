@@ -52,7 +52,7 @@
     "remark-math": "^6.0.0",
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
-    "svelte-spa-router": "^4.0.1",
+    "svelte-spa-router": "^5.1.1",
     "three": "^0.187.0",
     "unified": "^11.0.5",
     "unist-util-visit": "^5.1.0"
