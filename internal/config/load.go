@@ -169,6 +169,9 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 	for _, modelId := range modelIds {
 		modelConfig := config.Models[modelId]
 		modelConfig.HealthCheckTimeout = config.HealthCheckTimeout
+		if modelConfig.ConcurrencyLimit < 0 {
+			return Config{}, fmt.Errorf("model %s: invalid concurrencyLimit value %d", modelId, modelConfig.ConcurrencyLimit)
+		}
 		if modelId == ComfyUIModelID {
 			if modelConfig.ConcurrencyLimit < comfyUIConcurrencyLimit {
 				modelConfig.ConcurrencyLimit = comfyUIConcurrencyLimit
