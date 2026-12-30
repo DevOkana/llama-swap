@@ -244,7 +244,7 @@
                         { "const": "auto" }
                     ],
                     "default": "auto",
-                    "description": "Replica idle timeout. Automatic uses measured model load time, falling back to model TTL until measured. 0 inherits model TTL."
+                    "description": "Replica idle timeout. Omitted, auto and 0 inherit the model TTL. Positive seconds override it."
                 },
                 "maxContextTokens": {
                     "type": "integer",
@@ -252,6 +252,11 @@
                     "maximum": 2147483647,
                     "default": 0,
                     "description": "Maximum context tokens an authorized request may select with X-Llama-Swap-Context-Tokens. 0 (the default) disables overrides. The operator's GPU capacityMiB budgets must cover the KV cache for this maximum; llama-swap cannot verify that assumption. Overrides require a real credential and allowHeaderFlag: context-tokens."
+                },
+                "contextsInRAM": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Use llama-server defaults for context RAM. When false, disable the RAM prompt cache and keep one checkpoint unless overridden by model env or command flags."
                 },
                 "savedContextsMiB": {
                     "type": "integer",

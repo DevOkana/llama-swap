@@ -1029,3 +1029,25 @@ func TestConfig_ReplicaSettingsInactiveZeroAndAuto(t *testing.T) {
 		require.Equal(t, 1, cfg.Models["alpha"].Placement.MaxReplicas)
 	}
 }
+
+func TestPlacement_ContextsInRAM(t *testing.T) {
+	model := ModelConfig{Cmd: "llama-server --port 8000", Proxy: "http://127.0.0.1:8000", Placement: &ModelPlacement{MaxReplicas: 2}}
+	models := map[string]ModelConfig{
+		"m":       model,
+		"custom":  {Cmd: model.Cmd, Placement: &ModelPlacement{}, Env: []string{"LLAMA_ARG_CACHE_RAM=512"}},
+		"enabled": {Cmd: model.Cmd, Placement: &ModelPlacement{ContextsInRAM: true}},
+		"plain":   {Cmd: model.Cmd},
+		"other":   {Cmd: "other", Placement: &ModelPlacement{}},
+	}
+	out, err := WithContextDefaults(models, nil)
+	require.NoError(t, err)
+	require.Equal(t, []string{"LLAMA_ARG_CACHE_RAM=0", "LLAMA_ARG_CTX_CHECKPOINTS=1"}, out["m"].Env)
+	require.Equal(t, []string{"LLAMA_ARG_CACHE_RAM=512", "LLAMA_ARG_CTX_CHECKPOINTS=1"}, out["custom"].Env)
+	require.Nil(t, models["m"].Env)
+	for _, id := range []string{"enabled", "plain", "other"} {
+		require.Equal(t, models[id], out[id])
+	}
+	replicas, err := PlacementReplicaCommands(map[string]ModelConfig{"m": out["m"]}, 9000)
+	require.NoError(t, err)
+	require.Equal(t, out["m"].Env, replicas["m"].Env)
+}

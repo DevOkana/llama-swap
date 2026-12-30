@@ -27,6 +27,7 @@ type editRequest struct {
 	ConfirmDivergent bool              `json:"confirmDivergent,omitempty"`
 }
 type editForm struct {
+	ContextRAMFlags bool                                      `json:"contextRAMFlags,omitempty"`
 	ID              string                                    `json:"id"`
 	Base            string                                    `json:"base"`
 	Values          map[string]string                         `json:"values"`

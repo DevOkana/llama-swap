@@ -277,7 +277,7 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 				return Config{}, fmt.Errorf("routing.router.settings.capacity: %w", err)
 			}
 			if rs.Capacity != nil && rs.Capacity.Placement != nil {
-				if _, err := WithSlotSavePaths(config.Models, config.Store); err != nil {
+				if _, err := WithContextDefaults(config.Models, config.Store); err != nil {
 					return Config{}, err
 				}
 			}

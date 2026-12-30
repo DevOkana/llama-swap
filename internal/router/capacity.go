@@ -51,7 +51,7 @@ func NewCapacityWithMetrics(conf config.Config, logs *logmon.Group, metrics Metr
 
 	placementEnabled := capacity.Placement != nil
 	if placementEnabled {
-		models, err := config.WithSlotSavePaths(conf.Models, conf.Store)
+		models, err := config.WithContextDefaults(conf.Models, conf.Store)
 		if err != nil {
 			return nil, err
 		}

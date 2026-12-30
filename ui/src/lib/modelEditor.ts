@@ -6,6 +6,7 @@ import { t, intlLocale } from "$lib/i18n/index.svelte.js";
 export type ReplicaSetting = { value?: number; source: "manual" | "measured" | "detected" | "pending" | "automatic" };
 
 export type EditForm = {
+  contextRAMFlags?: boolean;
   replicaSettings?: Record<string, ReplicaSetting>;
   id: string;
   base: string;
@@ -59,6 +60,7 @@ export const placement = {
   queue: "placement.replicaQueueThreshold",
   replicaTTL: "placement.replicaTTLSeconds",
   savings: "placement.replicaMinSavingsSeconds",
+  ram: "placement.contextsInRAM",
   saved: "placement.savedContextsMiB",
   protected: "placement.protected",
   policyMode: "placement.policy.mode",
@@ -72,6 +74,7 @@ export const placementLabels: Record<string, MessageKey> = {
   [placement.queue]: "modeleditor.field_waiting_requests_before_a_second_copy",
   [placement.replicaTTL]: "modeleditor.field_unload_the_copy_after_idle_seconds",
   [placement.savings]: "modeleditor.field_minimum_saving_seconds",
+  [placement.ram]: "modeleditor.contexts_in_ram",
   [placement.saved]: "modeleditor.field_saved_contexts",
   [placement.protected]: "modeleditor.field_eviction_protection",
   [placement.policyMode]: "modeleditor.field_default_gpu_policy",
@@ -126,6 +129,7 @@ export function displayValue(key: string, value: string, gpus?: readonly { uuid:
   if (replicaFields.includes(key) && value === "auto") return t("modeleditor.automatic_2");
   if (key === placement.single || key === placement.saved) return value === "0" ? t("modeleditor.disabled") : mib(value);
   if (key === placement.replicas) return { "0": t("modeleditor.default_one_copy"), "1": t("modeleditor.one_copy"), "2": t("modeleditor.up_to_two_copies") }[value] ?? value;
+  if (key === placement.ram) return value === "true" ? t("modeleditor.yes") : t("modeleditor.no");
   if (key === placement.protected) return value === "true" ? t("modeleditor.protected") : t("modeleditor.not_protected");
   if (key === placement.policyMode) return { auto: t("modeleditor.policy_auto"), prefer: t("modeleditor.policy_prefer"), force: t("modeleditor.policy_force"), split: t("modeleditor.policy_split") }[value || "auto"] ?? value;
   if (key === placement.policyGpus) return value ? value.split(",").map((id) => gpuName(id.trim(), gpus)).join(", ") : t("modeleditor.none");

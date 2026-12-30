@@ -37,7 +37,7 @@ func samePlacement(a, b *config.ModelPlacement) bool {
 		a.ReplicaQueueThreshold == b.ReplicaQueueThreshold && a.ReplicaTTLSeconds == b.ReplicaTTLSeconds &&
 		a.ReplicaMinSavingsSeconds == b.ReplicaMinSavingsSeconds && a.ReplicaQueueExplicitZero == b.ReplicaQueueExplicitZero &&
 		a.ReplicaTTLExplicitZero == b.ReplicaTTLExplicitZero && a.ReplicaSavingsExplicitZero == b.ReplicaSavingsExplicitZero &&
-		a.MaxContextTokens == b.MaxContextTokens && a.SavedContextsMiB == b.SavedContextsMiB && a.Protected == b.Protected && maps.Equal(a.SplitMiB, b.SplitMiB) && sameManualPolicy(a.Policy, b.Policy)
+		a.MaxContextTokens == b.MaxContextTokens && a.ContextsInRAM == b.ContextsInRAM && a.SavedContextsMiB == b.SavedContextsMiB && a.Protected == b.Protected && maps.Equal(a.SplitMiB, b.SplitMiB) && sameManualPolicy(a.Policy, b.Policy)
 }
 
 func sameManualPolicy(a, b *config.ManualPlacementPolicy) bool {
@@ -103,8 +103,18 @@ func addPlacementFields(f *editForm, id string, n *yaml.Node, cfg config.Config)
 		}
 		f.Values[placementPrefix+setting.name] = value
 	}
-	if config.CanSaveContexts(cfg.Models[id]) && (config.SlotSavePath(cfg.Models[id]) != "" || cfg.Store.ContextsPath() != "") {
-		f.Values[placementPrefix+"savedContextsMiB"] = strconv.FormatInt(p.SavedContextsMiB, 10)
+	if model := cfg.Models[id]; config.CanSaveContexts(model) {
+		f.Values[placementPrefix+"contextsInRAM"] = strconv.FormatBool(p.ContextsInRAM)
+		args, _ := model.SanitizedCommand()
+		for _, arg := range args[1:] {
+			switch name, _, _ := strings.Cut(arg, "="); name {
+			case "--cache-ram", "-cram", "--ctx-checkpoints", "-ctxcp", "--swa-checkpoints":
+				f.ContextRAMFlags = true
+			}
+		}
+		if config.SlotSavePath(model) != "" || cfg.Store.ContextsPath() != "" {
+			f.Values[placementPrefix+"savedContextsMiB"] = strconv.FormatInt(p.SavedContextsMiB, 10)
+		}
 	}
 	f.Values[placementPrefix+"protected"] = strconv.FormatBool(p.Protected)
 	policyMode := "auto"
@@ -181,9 +191,9 @@ func placementChange(cfg config.Config, key, value string) error {
 				return fmt.Errorf("%s exceeds the maximum representable duration", key)
 			}
 		}
-	case rest == "protected":
+	case rest == "protected" || rest == "contextsInRAM":
 		if value != "false" && value != "true" {
-			return errors.New("placement.protected must be false or true")
+			return fmt.Errorf("%s must be false or true", key)
 		}
 	case rest == "policy.mode":
 		if !slices.Contains([]string{"auto", "prefer", "force", "split"}, value) {
@@ -275,7 +285,7 @@ func editPlacement(raw []byte, id string, cfg config.Config, changes map[string]
 	}
 
 	for _, field := range []struct{ key, tag string }{
-		{"singleMiB", "!!int"}, {"savedContextsMiB", "!!int"}, {"maxReplicas", "!!int"}, {"protected", "!!bool"},
+		{"singleMiB", "!!int"}, {"savedContextsMiB", "!!int"}, {"maxReplicas", "!!int"}, {"protected", "!!bool"}, {"contextsInRAM", "!!bool"},
 	} {
 		value, ok := changes[placementPrefix+field.key]
 		if !ok {

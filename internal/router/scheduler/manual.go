@@ -228,11 +228,8 @@ func (s *FIFO) PlacementStatus() (ManualPlacementStatus, error) {
 				queue = s.automaticReplicaThreshold(modelID)
 			}
 			ttl := setting(model.ReplicaTTL.Seconds(), "manual")
-			if model.ReplicaTTLAuto {
-				ttl = setting(model.TTL.Seconds(), "pending")
-				if timing := s.placement.timings[modelID]; timing.loads > 0 && timing.load > 0 {
-					ttl = setting(timing.load.Seconds(), "measured")
-				}
+			if model.ReplicaTTL == 0 {
+				ttl = setting(model.TTL.Seconds(), "automatic")
 			}
 			savings := setting(model.ReplicaMinSavings.Seconds(), "manual")
 			if model.ReplicaMinSavings == 0 && !model.ReplicaSavingsExplicitZero {

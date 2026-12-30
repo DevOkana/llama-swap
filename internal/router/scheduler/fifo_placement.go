@@ -38,7 +38,6 @@ type PlacementModel struct {
 	ReplicaSavingsExplicitZero bool
 	ReplicaMinSavings          time.Duration
 	ReplicaQueueAuto           bool
-	ReplicaTTLAuto             bool
 	ReplicaQueueThreshold      int
 	ReplicaTTL                 time.Duration
 	// TTL is the idle time after the last completed request before this

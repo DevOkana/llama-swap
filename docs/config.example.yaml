@@ -552,7 +552,8 @@ models:
     #   maxReplicas: 2
     #   replicaMinSavingsSeconds: auto # any positive measured saving
     #   replicaQueueThreshold: auto # ETA savings; detected slots while timings are pending
-    #   replicaTTLSeconds: auto  # measured load time before unloading the idle copy
+    #   replicaTTLSeconds: auto  # auto and 0 inherit the model idle timeout
+    #   contextsInRAM: false  # limit llama-server to one checkpoint and no RAM prompt cache
 
     # evict_cost: manual eviction preference for the capacity router
     # - optional, default: 0; nonnegative integer; higher favors keeping resident

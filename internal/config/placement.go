@@ -6,6 +6,7 @@ import (
 	"math"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -65,6 +66,10 @@ type ModelPlacement struct {
 	// MaxContextTokens caps authorized per-request context overrides; 0
 	// disables them. The operator's GPU budgets must cover this context.
 	MaxContextTokens int `yaml:"maxContextTokens,omitempty"`
+	// ContextsInRAM leaves llama-server's prompt cache and context checkpoints
+	// at their defaults, which can use several GB of host RAM. False, the
+	// default, keeps only what a hybrid model needs to roll back.
+	ContextsInRAM bool `yaml:"contextsInRAM,omitempty"`
 	// SavedContextsMiB is how much disk the contexts of conversations that
 	// lose their slot may use in the directory the command gives to
 	// --slot-save-path. Zero, the default, saves nothing.
@@ -271,9 +276,9 @@ func (m *ModelPlacement) UnmarshalYAML(node *yaml.Node) error {
 					return err
 				}
 			}
-		case "protected":
+		case "protected", "contextsInRAM":
 			if value.Kind != yaml.ScalarNode || value.Tag != "!!bool" {
-				return fmt.Errorf("model placement protected must be a boolean")
+				return fmt.Errorf("model placement %s must be a boolean", key.Value)
 			}
 		default:
 			return fmt.Errorf("unknown model placement setting %q", key.Value)
@@ -409,12 +414,28 @@ func CanSaveContexts(model ModelConfig) bool {
 	return err == nil && len(args) > 0 && isLlamaServerCommand(args[0])
 }
 
-// WithSlotSavePaths returns models with --slot-save-path added to the commands
-// that save contexts without naming a directory. They use Store.ContextsPath.
-func WithSlotSavePaths(models map[string]ModelConfig, store *Store) (map[string]ModelConfig, error) {
+// WithContextDefaults returns models as their processes are started: without
+// contexts in RAM unless ContextsInRAM is set, and with --slot-save-path added
+// to the commands that save contexts without naming a directory, which use
+// Store.ContextsPath. The RAM limits are environment variables because command
+// flags win over them and older llama-server builds ignore them.
+func WithContextDefaults(models map[string]ModelConfig, store *Store) (map[string]ModelConfig, error) {
 	out := maps.Clone(models)
 	for id, model := range models {
-		if model.Placement == nil || model.Placement.SavedContextsMiB <= 0 || SlotSavePath(model) != "" {
+		if model.Placement == nil {
+			continue
+		}
+		if !model.Placement.ContextsInRAM && CanSaveContexts(model) {
+			model.Env = slices.Clip(model.Env)
+			for _, entry := range []string{"LLAMA_ARG_CACHE_RAM=0", "LLAMA_ARG_CTX_CHECKPOINTS=1"} {
+				name, _, _ := strings.Cut(entry, "=")
+				if !slices.ContainsFunc(model.Env, func(v string) bool { return strings.HasPrefix(v, name+"=") }) {
+					model.Env = append(model.Env, entry)
+				}
+			}
+			out[id] = model
+		}
+		if model.Placement.SavedContextsMiB <= 0 || SlotSavePath(model) != "" {
 			continue
 		}
 		dir := store.ContextsPath()
