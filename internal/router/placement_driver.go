@@ -22,10 +22,14 @@ type placementDriverSource struct {
 	lastWarning    time.Time
 	observed       map[string]hw.NvidiaPlacementGPU
 	ownedMiB       map[string]int64
-	sampleErr      string
-	sampled        bool
-	instances      map[string]map[string]int64
-	started        atomic.Bool
+	// expectedMiB is what our instances were expected to use when the last
+	// sample was requested. An instance stopped since then still shows in the
+	// sample and must not pass for another program's memory.
+	expectedMiB map[string]int64
+	sampleErr   string
+	sampled     bool
+	instances   map[string]map[string]int64
+	started     atomic.Bool
 }
 
 const (
@@ -100,6 +104,7 @@ func (s *placementDriverSource) refresh(ctx context.Context) error {
 	for i, gpu := range gpus {
 		uuidList[i] = gpu.UUID
 	}
+	expectedMiB := s.expectedByGPU()
 	observed, err := s.query(ctx, uuidList)
 	if err != nil {
 		s.mu.Lock()
@@ -133,6 +138,7 @@ func (s *placementDriverSource) refresh(ctx context.Context) error {
 	s.mu.Lock()
 	s.observed = byUUID
 	s.ownedMiB = ownedMiB
+	s.expectedMiB = expectedMiB
 	s.sampleErr = ""
 	s.sampled = true
 	s.instances = instanceMemory
@@ -167,16 +173,11 @@ func (s *placementDriverSource) GPUs() []scheduler.GPU {
 	for uuid, used := range s.ownedMiB {
 		ownedMiB[uuid] = used
 	}
+	sampledExpectedMiB := s.expectedMiB
 	s.mu.RUnlock()
-	expectedMiB := make(map[string]int64)
-	if s.expectedMemory != nil {
-		for _, byGPU := range s.expectedMemory() {
-			for uuid, bytes := range byGPU {
-				if bytes > 0 {
-					expectedMiB[uuid] += bytes / placementBytesPerMiB
-				}
-			}
-		}
+	expectedMiB := s.expectedByGPU()
+	for uuid, expected := range sampledExpectedMiB {
+		expectedMiB[uuid] = max(expectedMiB[uuid], expected)
 	}
 
 	for i := range gpus {
@@ -225,6 +226,21 @@ func (s *placementDriverSource) GPUs() []scheduler.GPU {
 		gpus[i].MemoryFresh = true
 	}
 	return gpus
+}
+
+func (s *placementDriverSource) expectedByGPU() map[string]int64 {
+	expectedMiB := make(map[string]int64)
+	if s.expectedMemory == nil {
+		return expectedMiB
+	}
+	for _, byGPU := range s.expectedMemory() {
+		for uuid, bytes := range byGPU {
+			if bytes > 0 {
+				expectedMiB[uuid] += bytes / placementBytesPerMiB
+			}
+		}
+	}
+	return expectedMiB
 }
 
 func unmatchedDriverMemoryMiB(used, mappedOwned, expectedOwned int64) int64 {

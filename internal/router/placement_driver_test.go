@@ -282,3 +282,28 @@ func TestPlacementDriver_KeepsRecentSampleOnTimeout(t *testing.T) {
 	require.True(t, source.GPUs()[0].Suspect)
 	require.Empty(t, source.InstanceMemory())
 }
+
+func TestPlacementDriver_StoppedInstanceIsNotExternalUntilNextSample(t *testing.T) {
+	used := int64(21000)
+	expected := map[string]map[string]int64{"m": {driverTestGPU: 20000 * placementBytesPerMiB}}
+	source := &placementDriverSource{
+		base: func() []scheduler.GPU { return []scheduler.GPU{{UUID: driverTestGPU}} },
+		query: func(context.Context, []string) ([]hw.NvidiaPlacementGPU, error) {
+			return []hw.NvidiaPlacementGPU{{UUID: driverTestGPU, UsedMiB: used, SampledAt: time.Now()}}, nil
+		},
+		expectedMemory: func() map[string]map[string]int64 { return expected },
+	}
+	require.NoError(t, source.refresh(context.Background()))
+	require.Equal(t, 1000*placementBytesPerMiB, source.GPUs()[0].External)
+
+	expected = nil
+	require.Equal(t, 1000*placementBytesPerMiB, source.GPUs()[0].External, "the reading is older than the stop")
+
+	used = 1000
+	require.NoError(t, source.refresh(context.Background()))
+	require.Equal(t, 1000*placementBytesPerMiB, source.GPUs()[0].External)
+
+	used = 21000
+	require.NoError(t, source.refresh(context.Background()))
+	require.Equal(t, 21000*placementBytesPerMiB, source.GPUs()[0].External, "memory still used after a new reading is external")
+}
