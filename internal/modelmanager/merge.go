@@ -229,8 +229,7 @@ func normalizeMergeProcess(model config.ModelConfig) (config.ModelConfig, error)
 		u.Host = net.JoinHostPort(u.Hostname(), "PORT")
 		proxy = u.String()
 	}
-	model.Cmd = strings.Join(kept, " ")
-	model.Proxy = proxy
+	model = model.WithCommand(strings.Join(kept, " "), proxy)
 	model.Name, model.Description, model.UnloadAfter = "", "", 0
 	if model.Placement != nil {
 		placement := *model.Placement
