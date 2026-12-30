@@ -3,7 +3,7 @@
   import { params } from "svelte-spa-router";
   import { models, pausedModels } from "../stores/api";
   import { modelStateLabel, loadingMessage, loadingPercent, queuedModelStatus, statusDotColor } from "../stores/modelLoad";
-  import { placementStatus } from "../stores/manualPlacement";
+  import { fetchManualPlacement, placementRevision, placementStatus } from "../stores/manualPlacement";
   import type { Model } from "../lib/types";
   import ModelLoadButton from "../components/ModelLoadButton.svelte";
   import ModelLockButton from "../components/ModelLockButton.svelte";
@@ -14,6 +14,7 @@
   import { ExternalLink, Lock } from "@lucide/svelte";
   import ActivityView from "../components/ActivityView.svelte";
   import ModelLogsTab from "../components/model/ModelLogsTab.svelte";
+  import ModelConversationsTab from "../components/model/ModelConversationsTab.svelte";
   import ModelDetailsTab from "../components/model/ModelDetailsTab.svelte";
   import { modelServerPath } from "../lib/modelUtils";
   import { formatAbsoluteTime, formatUptime } from "../lib/format";
@@ -59,6 +60,15 @@
         ? t("modeldetail.no_room_with", { model: model.noRoomWith })
         : loadingMessage(model),
   );
+  let savesContexts = $derived($placementStatus?.models.some((m) => m.model === resolvedId && m.savesContexts) ?? false);
+  $effect(() => {
+    void $placementRevision;
+    void fetchManualPlacement().catch(() => {});
+  });
+  let tab = $state("activity");
+  $effect(() => {
+    if (tab === "conversations" && !savesContexts) tab = "activity";
+  });
   let loadedBy = $derived($models.filter((m) => m.loadWith?.includes(resolvedId)).map((m) => m.id));
 </script>
 
@@ -158,10 +168,13 @@
       {/if}
     </Card.Root>
 
-    <Tabs value="activity" class="min-h-[min(20rem,70vh)] flex-1">
+    <Tabs bind:value={tab} class="min-h-[min(20rem,70vh)] flex-1">
       <TabsList variant="line">
         <TabsTrigger value="activity">{t("modeldetail.activity")}</TabsTrigger>
         <TabsTrigger value="logs">{t("modeldetail.logs")}</TabsTrigger>
+        {#if savesContexts}
+          <TabsTrigger value="conversations">{t("modeldetail.conversations")}</TabsTrigger>
+        {/if}
         <TabsTrigger value="details">{t("modeldetail.details")}</TabsTrigger>
       </TabsList>
 
@@ -176,6 +189,14 @@
       <TabsContent value="logs" class="min-h-0 flex-1">
         <ModelLogsTab modelId={resolvedId} />
       </TabsContent>
+
+      {#if savesContexts}
+        <TabsContent value="conversations">
+          {#key resolvedId}
+            <ModelConversationsTab modelId={resolvedId} />
+          {/key}
+        </TabsContent>
+      {/if}
 
       <!-- Details -->
       <TabsContent value="details">

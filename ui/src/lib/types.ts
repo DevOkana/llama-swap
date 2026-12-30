@@ -245,6 +245,17 @@ export interface ManualModelPlacement {
   gpus: string[];
   splitGPUs: string[];
   replicaSettings?: Record<string, { value?: number; source: string }>;
+  savesContexts?: boolean;
+}
+
+export interface SavedContexts {
+  model: string;
+  limitBytes: number;
+  usedBytes: number;
+  restores: number;
+  gainedMs: number;
+  slots: { instance: string; slot: number; conversation?: string; client?: string; tokens: number; busy: boolean }[];
+  saved: { conversation: string; client?: string; tokens: number; bytes: number; savedAt: string }[];
 }
 
 export interface ManualPlacementGPU {

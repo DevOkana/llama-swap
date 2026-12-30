@@ -13,6 +13,7 @@ const NoSlot = -1
 type conversationSlot struct {
 	conversation uint64
 	family       uint64
+	client       string
 	tokens       int
 	// borrowed marks a slot taken over from another conversation of the same
 	// family, until the backend reports how much of it was reused.
@@ -242,7 +243,7 @@ func (s *FIFO) takeSlot(req HandlerReq, physical, canonical string) (int, *Conte
 		}
 	}
 	previous := slots[best]
-	slot := conversationSlot{conversation: req.Conversation, family: req.PromptFamily, requestID: req.RequestID}
+	slot := conversationSlot{conversation: req.Conversation, family: req.PromptFamily, client: req.Client, requestID: req.RequestID}
 	if slots[best].conversation == req.Conversation {
 		slot.tokens = slots[best].tokens
 	} else {

@@ -4,7 +4,7 @@ summary: Place models within per-GPU memory budgets and configure measured, oppo
 category: guides
 tags: [gpu, capacity, placement, replicas, vram, scheduling]
 config_keys: [models.*.placement.contextsInRAM, models.*.placement.savedContextsMiB, routing.router.settings.capacity.placement, routing.router.settings.capacity.placement.checkHostMemory, globalTTL, unloadTimeout, models.*.ttl, models.*.unloadTimeout, models.*.placement.maxReplicas, models.*.placement.replicaMinSavingsSeconds, models.*.placement.replicaQueueThreshold, models.*.placement.replicaTTLSeconds]
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # GPU capacity placement and elastic replicas
@@ -179,6 +179,14 @@ use another disk, put `--slot-save-path` with an existing directory in `cmd`.
 Only conversations that came back at least once are saved, and only when saving
 and restoring takes less time than reading again. Both are measured on your
 hardware. When the limit is reached, the oldest file is deleted.
+
+With this setting on, the model's page has a **Conversations** tab. It shows
+which conversation each slot holds, which ones are on disk and how large they
+are, and how much reading they saved. You can delete one or all of them from
+disk. A conversation still in a slot stays there and can be saved again; any
+other is read from the start when it continues. Conversations are identified by a code, the
+client's User-Agent and their size, never by their text. Clients behind a proxy
+such as LiteLLM share its User-Agent.
 
 What goes wrong:
 
