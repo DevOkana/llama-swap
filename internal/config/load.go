@@ -75,7 +75,10 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 	}
 	config.Macros = macroConfig.Macros
 	for modelID, modelConfig := range config.Models {
-		modelConfig.Macros = macroConfig.Models[modelID].Macros
+		declared := macroConfig.Models[modelID]
+		modelConfig.Macros = declared.Macros
+		modelConfig.portlessCmd = declared.portlessCmd
+		modelConfig.portlessProxy = declared.portlessProxy
 		config.Models[modelID] = modelConfig
 	}
 
