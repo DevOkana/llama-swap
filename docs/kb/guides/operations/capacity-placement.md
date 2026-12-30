@@ -126,6 +126,36 @@ Per-request context changes use `X-Llama-Swap-Context-Tokens` and a positive
 `placement.maxContextTokens`; they require a credential with a matching
 `allowHeaderFlag: context-tokens` grant.
 
+## Host RAM of a model on the GPU
+
+A small model can use more host RAM than a large one. With flash attention,
+llama-server reserves a buffer to pass the attention mask to the GPU, and its
+size does not depend on the model:
+
+```
+context of one slot x --ubatch-size x 2 bytes
+```
+
+A 4B model with 262,144 tokens of context measured:
+
+| `--ubatch-size` | Context | Buffer | Prompt speed |
+| --- | --- | --- | --- |
+| 1024 | 262,144 | 544 MB | 1173 tokens/s |
+| 512 | 262,144 | 278 MB | 1133 tokens/s |
+| 256 | 262,144 | 145 MB | 1098 tokens/s |
+| 512 | 131,072 | 150 MB | 1136 tokens/s |
+
+Lower `--ubatch-size` first, then a context larger than your conversations need,
+which also frees GPU memory. `--batch-size` made no difference. Embedding models
+need an ubatch as large as their longest input.
+
+Tensors left on the CPU add to this. To move the token table to the GPU, add
+`-ot ^token_embd[.]weight$=CUDA0` and check that the model still fits.
+
+`contextsInRAM` only reaches commands that start llama-server directly. When a
+wrapper script starts it, set `LLAMA_ARG_CACHE_RAM=0` and
+`LLAMA_ARG_CTX_CHECKPOINTS=1` in the model's `env`.
+
 ## Saving contexts to disk
 
 A copy remembers as many conversations as it has slots. When more take turns,
