@@ -790,7 +790,7 @@ func TestEditPlacement_SavedContexts(t *testing.T) {
 
 func TestEditPlacement_ContextsInRAM(t *testing.T) {
 	_, _, raw, _ := newPlacementEditManager(t)
-	raw = strings.Replace(raw, "--model /m/a.gguf", "--model /m/a.gguf -ctxcp=2", 1)
+	raw = strings.Replace(raw, "--model /m/a.gguf", "--model /m/a.gguf -cdisk=64", 1)
 	const key = "placement.contextsInRAM"
 	for _, change := range []struct{ before, after string }{{"false", "true"}, {"true", "false"}} {
 		cfg, err := config.LoadConfigFromReader(strings.NewReader(raw))
@@ -811,6 +811,9 @@ func TestEditPlacement_ContextsInRAM(t *testing.T) {
 			t.Fatal(err)
 		}
 		raw = string(out)
+	}
+	if !strings.Contains(raw, "--model /m/a.gguf -cdisk=64") {
+		t.Fatal("switch changed the saved command")
 	}
 	if strings.Contains(raw, "contextsInRAM") {
 		t.Fatal("default should be omitted")

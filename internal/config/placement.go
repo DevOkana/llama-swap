@@ -66,8 +66,8 @@ type ModelPlacement struct {
 	// MaxContextTokens caps authorized per-request context overrides; 0
 	// disables them. The operator's GPU budgets must cover this context.
 	MaxContextTokens int `yaml:"maxContextTokens,omitempty"`
-	// ContextsInRAM leaves llama-server's prompt cache and context checkpoints
-	// at their defaults, which can use several GB of host RAM. False, the
+	// ContextsInRAM allows llama-server's prompt cache and context checkpoints,
+	// which can use several GB of host RAM. False, the
 	// default, keeps only what a hybrid model needs to roll back.
 	ContextsInRAM bool `yaml:"contextsInRAM,omitempty"`
 	// SavedContextsMiB is how much disk the contexts of conversations that
@@ -414,24 +414,135 @@ func CanSaveContexts(model ModelConfig) bool {
 	return err == nil && len(args) > 0 && isLlamaServerCommand(args[0])
 }
 
+func contextRAMKey(name string) string {
+	switch name {
+	case "--cache-ram", "-cram":
+		return "LLAMA_ARG_CACHE_RAM"
+	case "--ctx-checkpoints", "-ctxcp", "--swa-checkpoints":
+		return "LLAMA_ARG_CTX_CHECKPOINTS"
+	case "--cache-idle-slots", "--no-cache-idle-slots":
+		return "LLAMA_ARG_CACHE_IDLE_SLOTS"
+	case "--cache-disk", "-cdisk":
+		return "LLAMA_ARG_CACHE_DISK"
+	}
+	return ""
+}
+
+func IsContextRAMFlag(arg string) bool {
+	name, _, _ := strings.Cut(arg, "=")
+	return contextRAMKey(name) != ""
+}
+
+func removeContextRAM(key, value string, enabled bool) bool {
+	n, err := strconv.Atoi(value)
+	switch key {
+	case "LLAMA_ARG_CACHE_RAM":
+		return !enabled || err == nil && n == 0
+	case "LLAMA_ARG_CTX_CHECKPOINTS":
+		return !enabled || err == nil && (n == 0 || n == 1)
+	case "LLAMA_ARG_CACHE_IDLE_SLOTS":
+		switch strings.ToLower(value) {
+		case "0", "false", "off", "no":
+			return true
+		}
+		return !enabled
+	case "LLAMA_ARG_CACHE_DISK":
+		return !enabled
+	}
+	return false
+}
+
+// FilterContextEnv applies the same RAM policy to inherited and model variables.
+func FilterContextEnv(env []string, enabled bool) []string {
+	return slices.DeleteFunc(slices.Clone(env), func(entry string) bool {
+		key, value, _ := strings.Cut(entry, "=")
+		return removeContextRAM(key, value, enabled)
+	})
+}
+
+var commandFields = regexp.MustCompile(`\S+`)
+
+// Locate the original spelling by round-tripping the deletion through the
+// command splitter. Rejoining argv would lose quoting and line breaks.
+func removeCommandArg(cmd string, args []string, index int) (string, error) {
+	want := slices.Delete(slices.Clone(args), index, index+1)
+	for _, span := range commandFields.FindAllStringIndex(cmd, -1) {
+		start, end := span[0], span[1]
+		if field, _ := SanitizeCommand(cmd[start:end]); len(field) != 1 || field[0] != args[index] {
+			continue
+		}
+		if start > 0 && cmd[start-1] == ' ' {
+			start--
+		}
+		candidate := cmd[:start] + cmd[end:]
+		if got, err := SanitizeCommand(candidate); err == nil && slices.Equal(got, want) {
+			return candidate, nil
+		}
+	}
+	return "", fmt.Errorf("cannot remove context RAM argument %d without changing other arguments", index)
+}
+
+func contextRAMCommand(cmd string, args []string, enabled bool) (string, error) {
+	for i := 1; i < len(args); {
+		name, value, inline := strings.Cut(args[i], "=")
+		key := contextRAMKey(name)
+		if key == "" {
+			i++
+			continue
+		}
+		end := i + 1
+		if !inline && end < len(args) {
+			next := args[end]
+			if key == "LLAMA_ARG_CACHE_IDLE_SLOTS" {
+				switch strings.ToLower(next) {
+				case "0", "1", "true", "false", "on", "off", "yes", "no":
+					value = next
+					end++
+				}
+			} else if _, err := strconv.Atoi(next); err == nil || !strings.HasPrefix(next, "-") {
+				value = next
+				end++
+			}
+		}
+		if name == "--no-cache-idle-slots" {
+			value = "false"
+		}
+		if !removeContextRAM(key, value, enabled) {
+			i = end
+			continue
+		}
+		for end > i {
+			end--
+			var err error
+			cmd, err = removeCommandArg(cmd, args, end)
+			if err != nil {
+				return "", err
+			}
+			args = slices.Delete(args, end, end+1)
+		}
+	}
+	return cmd, nil
+}
+
 // WithContextDefaults returns models as their processes are started: without
 // contexts in RAM unless ContextsInRAM is set, and with --slot-save-path added
 // to the commands that save contexts without naming a directory, which use
-// Store.ContextsPath. The RAM limits are environment variables because command
-// flags win over them and older llama-server builds ignore them.
+// Store.ContextsPath.
 func WithContextDefaults(models map[string]ModelConfig, store *Store) (map[string]ModelConfig, error) {
 	out := maps.Clone(models)
 	for id, model := range models {
 		if model.Placement == nil {
 			continue
 		}
-		if !model.Placement.ContextsInRAM && CanSaveContexts(model) {
-			model.Env = slices.Clip(model.Env)
-			for _, entry := range []string{"LLAMA_ARG_CACHE_RAM=0", "LLAMA_ARG_CTX_CHECKPOINTS=1"} {
-				name, _, _ := strings.Cut(entry, "=")
-				if !slices.ContainsFunc(model.Env, func(v string) bool { return strings.HasPrefix(v, name+"=") }) {
-					model.Env = append(model.Env, entry)
-				}
+		if args, err := model.SanitizedCommand(); err == nil && isLlamaServerCommand(args[0]) {
+			enabled := model.Placement.ContextsInRAM
+			model.Cmd, err = contextRAMCommand(model.Cmd, args, enabled)
+			if err != nil {
+				return nil, fmt.Errorf("model %q: %w", id, err)
+			}
+			model.Env = FilterContextEnv(model.Env, enabled)
+			if !enabled {
+				model.Env = append(model.Env, "LLAMA_ARG_CACHE_RAM=0", "LLAMA_ARG_CTX_CHECKPOINTS=1")
 			}
 			out[id] = model
 		}

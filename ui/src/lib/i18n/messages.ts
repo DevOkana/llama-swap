@@ -2335,7 +2335,7 @@ export const messages = {
   "modeleditor.auto_close": { en: "Uses the model idle timeout.", es: "Usa el tiempo de inactividad del modelo." },
   "modeleditor.contexts_in_ram": { en: "Save contexts in RAM", es: "Guardar contextos en la RAM" },
   "modeleditor.contexts_in_ram_hint": { en: "When off, only the minimum is kept in RAM. When on, returning to a conversation may be faster, but each model can use several GB.", es: "Apagado, solo se guarda en RAM lo mínimo. Encendido, volver a una conversación puede ser más rápido, pero cada modelo puede ocupar varios GB." },
-  "modeleditor.contexts_in_ram_flags": { en: "Prompt cache or checkpoint flags in the command take precedence over this switch.", es: "Las opciones de caché o de puntos de control del comando tienen prioridad sobre este interruptor." },
+  "modeleditor.contexts_in_ram_flags": { en: "This switch overrides the RAM options in the command.", es: "Este interruptor manda sobre las opciones de RAM del comando." },
   "modeleditor.field_saved_contexts": { en: "Save contexts to disk", es: "Guardar contextos en disco" },
   "modeleditor.saved_contexts_hint": { en: "A conversation that loses its place is restored from disk instead of read again. The other conversations pause while it saves.", es: "Una conversación que pierde su sitio se recupera del disco en vez de volver a leerse. Las demás se detienen mientras se guarda." },
   "modeleditor.saved_contexts_limit": { en: "Disk space (MiB)", es: "Espacio en disco (MiB)" },

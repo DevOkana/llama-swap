@@ -256,7 +256,7 @@
                 "contextsInRAM": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Use llama-server defaults for context RAM. When false, disable the RAM prompt cache and keep one checkpoint unless overridden by model env or command flags."
+                    "description": "Overrides llama-server command flags and environment at launch. False disables RAM and disk prompt caching and keeps one checkpoint. True removes settings that disable RAM or idle-slot caching or limit checkpoints to zero or one, preserving other sizes."
                 },
                 "savedContextsMiB": {
                     "type": "integer",

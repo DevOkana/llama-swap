@@ -130,12 +130,17 @@ Per-request context changes use `X-Llama-Swap-Context-Tokens` and a positive
 
 A copy remembers as many conversations as it has slots. When more take turns,
 each overwrites another's context, which is then read again from the start.
-By default, placed llama-server processes get `LLAMA_ARG_CACHE_RAM=0` and
-`LLAMA_ARG_CTX_CHECKPOINTS=1`. One checkpoint lets hybrid models roll back
-without rereading the entire prompt. Model `env` entries override each default
-independently, and command flags take precedence. Builds that ignore these
-variables may still use several GB of host RAM, even with full GPU offload.
-Set `placement.contextsInRAM: true` to leave both settings to llama-server.
+For placed llama-server processes, `placement.contextsInRAM` overrides command
+flags and environment variables at launch. The saved command stays unchanged.
+
+| Switch | What llama-swap starts |
+| --- | --- |
+| Off (default) | Removes RAM cache, checkpoint, idle-slot and disk cache options. Sets `LLAMA_ARG_CACHE_RAM=0` and `LLAMA_ARG_CTX_CHECKPOINTS=1`. |
+| On | Removes RAM cache size 0, checkpoint counts 0 or 1 and disabled idle-slot caching. Keeps other sizes and sets no defaults. |
+
+Disk prompt caching requires the RAM cache. One checkpoint lets hybrid models
+continue a conversation without rereading the whole prompt. Builds that ignore
+these variables may still use several GB of RAM even with full GPU offload.
 Continuing a conversation costs the same either way. Going back to a point
 before the last checkpoint reads the whole prompt again when this is off. On one
 4B hybrid model each checkpoint took 50 MB, so the 32 llama-server allows per

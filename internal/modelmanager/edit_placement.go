@@ -107,8 +107,7 @@ func addPlacementFields(f *editForm, id string, n *yaml.Node, cfg config.Config)
 		f.Values[placementPrefix+"contextsInRAM"] = strconv.FormatBool(p.ContextsInRAM)
 		args, _ := model.SanitizedCommand()
 		for _, arg := range args[1:] {
-			switch name, _, _ := strings.Cut(arg, "="); name {
-			case "--cache-ram", "-cram", "--ctx-checkpoints", "-ctxcp", "--swa-checkpoints":
+			if config.IsContextRAMFlag(arg) {
 				f.ContextRAMFlags = true
 			}
 		}

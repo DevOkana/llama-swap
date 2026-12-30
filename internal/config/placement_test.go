@@ -1031,18 +1031,23 @@ func TestConfig_ReplicaSettingsInactiveZeroAndAuto(t *testing.T) {
 }
 
 func TestPlacement_ContextsInRAM(t *testing.T) {
-	model := ModelConfig{Cmd: "llama-server --port 8000", Proxy: "http://127.0.0.1:8000", Placement: &ModelPlacement{MaxReplicas: 2}}
+	const base = "llama-server --port 8000"
+	const flags = " --cache-ram 8192 --ctx-checkpoints=32 --cache-idle-slots -cdisk 64 --cache-disk=128"
+	model := ModelConfig{Cmd: base + flags, Proxy: "http://127.0.0.1:8000", Placement: &ModelPlacement{MaxReplicas: 2}}
 	models := map[string]ModelConfig{
 		"m":       model,
-		"custom":  {Cmd: model.Cmd, Placement: &ModelPlacement{}, Env: []string{"LLAMA_ARG_CACHE_RAM=512"}},
+		"custom":  {Cmd: model.Cmd, Placement: &ModelPlacement{}, Env: []string{"LLAMA_ARG_CACHE_RAM=512", "LLAMA_ARG_CTX_CHECKPOINTS=32", "LLAMA_ARG_CACHE_IDLE_SLOTS=true", "LLAMA_ARG_CACHE_DISK=128", "A=B"}},
 		"enabled": {Cmd: model.Cmd, Placement: &ModelPlacement{ContextsInRAM: true}},
 		"plain":   {Cmd: model.Cmd},
-		"other":   {Cmd: "other", Placement: &ModelPlacement{}},
+		"other":   {Cmd: "other" + flags, Placement: &ModelPlacement{}},
 	}
 	out, err := WithContextDefaults(models, nil)
 	require.NoError(t, err)
 	require.Equal(t, []string{"LLAMA_ARG_CACHE_RAM=0", "LLAMA_ARG_CTX_CHECKPOINTS=1"}, out["m"].Env)
-	require.Equal(t, []string{"LLAMA_ARG_CACHE_RAM=512", "LLAMA_ARG_CTX_CHECKPOINTS=1"}, out["custom"].Env)
+	require.Equal(t, []string{"A=B", "LLAMA_ARG_CACHE_RAM=0", "LLAMA_ARG_CTX_CHECKPOINTS=1"}, out["custom"].Env)
+	require.Equal(t, base, out["m"].Cmd)
+	require.Equal(t, base+flags, models["m"].Cmd)
+	require.Equal(t, "LLAMA_ARG_CACHE_RAM=512", models["custom"].Env[0])
 	require.Nil(t, models["m"].Env)
 	for _, id := range []string{"enabled", "plain", "other"} {
 		require.Equal(t, models[id], out[id])
@@ -1050,4 +1055,38 @@ func TestPlacement_ContextsInRAM(t *testing.T) {
 	replicas, err := PlacementReplicaCommands(map[string]ModelConfig{"m": out["m"]}, 9000)
 	require.NoError(t, err)
 	require.Equal(t, out["m"].Env, replicas["m"].Env)
+	require.Equal(t, "llama-server --port 9000", replicas["m"].Cmd)
+}
+
+func TestPlacement_ContextsInRAMEnabled(t *testing.T) {
+	const keep = `llama-server -m "C:\models folder\a.gguf"
+  --prompt "keep -cram 0" --cache-ram=512 --ctx-checkpoints 32 --cache-disk 128 --cache-idle-slots`
+	model := ModelConfig{
+		Cmd:       keep + " --cache-ram 0 -cram=0 -ctxcp 1 --swa-checkpoints=0 --no-cache-idle-slots",
+		Placement: &ModelPlacement{ContextsInRAM: true},
+		Env:       []string{"LLAMA_ARG_CACHE_RAM=0", "LLAMA_ARG_CTX_CHECKPOINTS=1", "LLAMA_ARG_CACHE_IDLE_SLOTS=false", "LLAMA_ARG_CACHE_DISK=128", "LLAMA_ARG_CACHE_RAM=512"},
+	}
+	out, err := WithContextDefaults(map[string]ModelConfig{"m": model}, nil)
+	require.NoError(t, err)
+	require.Equal(t, keep, out["m"].Cmd)
+	require.Equal(t, model.Env[3:], out["m"].Env)
+	require.Equal(t, "LLAMA_ARG_CACHE_RAM=0", model.Env[0])
+}
+
+func TestPlacement_ContextsInRAMMacro(t *testing.T) {
+	cfg, err := LoadConfigFromReader(strings.NewReader(`
+macros:
+  CACHE: "--cache-ram 8192"
+models:
+  m:
+    cmd: llama-server ${CACHE}
+    proxy: http://localhost:8000
+`))
+	require.NoError(t, err)
+	model := cfg.Models["m"]
+	require.Equal(t, "llama-server --cache-ram 8192", model.Cmd)
+	model.Placement = &ModelPlacement{}
+	out, err := WithContextDefaults(map[string]ModelConfig{"m": model}, nil)
+	require.NoError(t, err)
+	require.Equal(t, "llama-server", out["m"].Cmd)
 }
