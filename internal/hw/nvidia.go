@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -180,6 +181,10 @@ func QueryNvidiaPlacementFor(ctx context.Context, uuids []string) ([]NvidiaPlace
 		}()
 	}
 	wg.Wait()
+	// No card answering in time is a slow host, not a fault of every card.
+	if ctx.Err() != nil && !slices.ContainsFunc(result, func(gpu NvidiaPlacementGPU) bool { return gpu.Err == "" }) {
+		return nil, fmt.Errorf("nvidia-smi did not answer in time: %w", ctx.Err())
+	}
 	return result, nil
 }
 

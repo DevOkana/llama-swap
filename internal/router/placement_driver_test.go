@@ -256,3 +256,29 @@ func TestPlacementDriver_UnmatchedMemoryNeverHidesOrDoubleCountsPressure(t *test
 		}
 	}
 }
+
+func TestPlacementDriver_KeepsRecentSampleOnTimeout(t *testing.T) {
+	device := hw.NvidiaPlacementGPU{UUID: driverTestGPU, UsedMiB: 500, SampledAt: time.Now(),
+		Processes: []hw.NvidiaPlacementProcess{{PID: 71, UsedMiB: 300}}}
+	var err error
+	source := &placementDriverSource{
+		base: func() []scheduler.GPU { return []scheduler.GPU{{UUID: driverTestGPU}} },
+		query: func(context.Context, []string) ([]hw.NvidiaPlacementGPU, error) {
+			return []hw.NvidiaPlacementGPU{device}, err
+		},
+		instanceIDs: func() map[int]string { return map[int]string{71: "m"} },
+	}
+	ctx := context.Background()
+	require.NoError(t, source.refresh(ctx))
+	before := source.GPUs()
+	memory := source.InstanceMemory()
+	err = context.DeadlineExceeded
+	require.ErrorIs(t, source.refresh(ctx), err)
+	require.Equal(t, before, source.GPUs())
+	require.Equal(t, memory, source.InstanceMemory())
+	require.Equal(t, device.SampledAt, source.observed[driverTestGPU].SampledAt)
+	device.SampledAt = time.Now().Add(-placementDriverMaxAge)
+	source.observed[driverTestGPU] = device
+	require.True(t, source.GPUs()[0].Suspect)
+	require.Empty(t, source.InstanceMemory())
+}

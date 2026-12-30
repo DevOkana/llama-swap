@@ -30,7 +30,10 @@ type placementDriverSource struct {
 
 const (
 	placementDriverPollInterval = time.Second
-	placementDriverMaxAge       = 10 * time.Second
+	placementDriverQueryTimeout = 8 * time.Second
+	// A reading outlives three queries that time out, so a slow nvidia-smi on
+	// a busy host does not block loads; a longer failure does.
+	placementDriverMaxAge = 3 * (placementDriverQueryTimeout + placementDriverPollInterval)
 )
 
 // placementGPUsWithDriver is a synchronous helper for unit tests. Production
@@ -74,7 +77,7 @@ func (s *placementDriverSource) Start(ctx context.Context, onChange func()) {
 }
 
 func (s *placementDriverSource) refreshCtx(parent context.Context) error {
-	ctx, cancel := context.WithTimeout(parent, 8*time.Second)
+	ctx, cancel := context.WithTimeout(parent, placementDriverQueryTimeout)
 	defer cancel()
 	return s.refresh(ctx)
 }
@@ -100,11 +103,8 @@ func (s *placementDriverSource) refresh(ctx context.Context) error {
 	observed, err := s.query(ctx, uuidList)
 	if err != nil {
 		s.mu.Lock()
-		s.observed = nil
-		s.ownedMiB = nil
 		s.sampleErr = err.Error()
 		s.sampled = true
-		s.instances = nil
 		s.mu.Unlock()
 		return err
 	}
@@ -144,9 +144,14 @@ func (s *placementDriverSource) warn(reason string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.warnf != nil && (s.lastWarning.IsZero() || time.Since(s.lastWarning) >= 30*time.Second) {
-		s.warnf("GPU placement blocked: %s", reason)
+		s.warnf("GPU placement: %s", reason)
 		s.lastWarning = time.Now()
 	}
+}
+
+func placementSampleFresh(at time.Time) bool {
+	age := time.Since(at)
+	return age >= 0 && age <= placementDriverMaxAge
 }
 
 func (s *placementDriverSource) GPUs() []scheduler.GPU {
@@ -182,7 +187,7 @@ func (s *placementDriverSource) GPUs() []scheduler.GPU {
 		device, ok := observed[gpus[i].UUID]
 		reason := ""
 		switch {
-		case sampleErr != "":
+		case !ok && sampleErr != "":
 			reason = "driver sample failed: " + sampleErr
 		case !ok:
 			reason = "GPU UUID is absent from the current driver inventory"
@@ -190,8 +195,11 @@ func (s *placementDriverSource) GPUs() []scheduler.GPU {
 			reason = "driver sample failed: " + device.Err
 		case device.MemoryUnavailable && gpus[i].AutoCapacity:
 			reason = "driver does not report memory required for automatic capacity"
-		case device.SampledAt.IsZero() || time.Since(device.SampledAt) < 0 || time.Since(device.SampledAt) > placementDriverMaxAge:
+		case !placementSampleFresh(device.SampledAt):
 			reason = "driver memory sample is stale"
+			if sampleErr != "" {
+				reason = "driver sample failed: " + sampleErr
+			}
 		}
 		if reason != "" {
 			gpus[i].Suspect = true
@@ -241,9 +249,13 @@ func (s *placementDriverSource) InstanceMemory() map[string]map[string]int64 {
 	for instance, byGPU := range s.instances {
 		copyByGPU := make(map[string]int64, len(byGPU))
 		for uuid, used := range byGPU {
-			copyByGPU[uuid] = used
+			if placementSampleFresh(s.observed[uuid].SampledAt) {
+				copyByGPU[uuid] = used
+			}
 		}
-		out[instance] = copyByGPU
+		if len(copyByGPU) > 0 {
+			out[instance] = copyByGPU
+		}
 	}
 	return out
 }
