@@ -25,6 +25,6 @@ policies:
   code_reviewers:
     - "coderabbit"
     - "security"
-  policy_profile: "standard"
+  policy_profile: "custom"
   required_checks: []
   vulnerability_threshold: "high"
