@@ -113,6 +113,9 @@
       {/if}
     </form>
   {/if}
+  {#if !m.response && !m.loading && !m.disabled}
+    <p class="text-muted-foreground">{t("settingscard.sign_in_to_see")}</p>
+  {/if}
   {#if !m.login && (m.scope === "settings" || !m.routing)}<Message />{/if}
 </section>
 </div>
