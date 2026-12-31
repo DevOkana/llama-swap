@@ -3,7 +3,7 @@ title: GPU capacity placement and elastic replicas
 summary: Place models within per-GPU memory budgets and configure measured, opportunistic replicas with graceful recovery.
 category: guides
 tags: [gpu, capacity, placement, replicas, vram, scheduling]
-config_keys: [models.*.placement.contextsInRAM, models.*.placement.savedContextsMiB, routing.router.settings.capacity.placement, globalTTL, unloadTimeout, models.*.ttl, models.*.unloadTimeout, models.*.placement.maxReplicas, models.*.placement.replicaMinSavingsSeconds, models.*.placement.replicaQueueThreshold, models.*.placement.replicaTTLSeconds]
+config_keys: [models.*.placement.contextsInRAM, models.*.placement.savedContextsMiB, routing.router.settings.capacity.placement, routing.router.settings.capacity.placement.checkHostMemory, globalTTL, unloadTimeout, models.*.ttl, models.*.unloadTimeout, models.*.placement.maxReplicas, models.*.placement.replicaMinSavingsSeconds, models.*.placement.replicaQueueThreshold, models.*.placement.replicaTTLSeconds]
 updated: 2026-12-30
 ---
 
@@ -27,6 +27,17 @@ does not count toward taking any one card offline, because it cannot tell a
 lost card from a broken monitor; a backend that really lost its GPU fails on
 its own. A probe that only runs out of time changes nothing. An offline GPU
 needs three good probes in a row to come back.
+
+On Linux, `checkHostMemory` (off by default, also a switch in the router card)
+checks that a model fits in RAM before it is loaded, so a busy machine does not
+start to thrash. Free memory is what the system or a visible cgroup v2 limit
+leaves; swap never counts. What a model needs is measured while it runs: the
+memory it holds plus the code it executes. The first load of each command and
+context runs alone, and makes room as for the largest model measured so far. When a model does not fit,
+idle and unprotected models are unloaded, oldest first, only as many as needed.
+Otherwise it waits up to the queue timeout, and is rejected with `host-memory`
+only when it needs more than the machine has. Loaded models keep answering.
+A container usually sees its own limit, not what is left on its host.
 
 Each model declares `singleMiB` or a `splitMiB` vector. Driver process memory
 can raise a learned demand for the same GPU and effective process signature.
@@ -84,7 +95,8 @@ routing:
     use: capacity
     settings:
       capacity:
-        placement: {}
+        placement:
+          checkHostMemory: true
 models:
   large:
     cmd: llama-server --model /models/large.gguf --port ${PORT}

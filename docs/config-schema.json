@@ -146,6 +146,11 @@
                     },
                     "description": "Optional ordered GPU budgets. When omitted, GPUs and capacities are detected from the NVIDIA driver. Each UUID may appear only once."
                 },
+                "checkHostMemory": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Check learned host RAM peaks against available Linux memory and cgroup v2 limits before loading."
+                },
 				"evictionPolicy": {
 					"type": "string",
 					"enum": ["lru", "demand"],

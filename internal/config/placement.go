@@ -33,6 +33,7 @@ var (
 // PlacementConfig describes ordered GPU budgets for the placement capacity
 // router. GPU identities are stable UUIDs rather than positional indices.
 type PlacementConfig struct {
+	CheckHostMemory           bool           `yaml:"checkHostMemory,omitempty"`
 	GPUs                      []PlacementGPU `yaml:"gpus"`
 	EvictionPolicy            string         `yaml:"evictionPolicy"`
 	QueueTimeoutSeconds       int            `yaml:"queueTimeoutSeconds"`
@@ -112,6 +113,10 @@ func (p *PlacementConfig) UnmarshalYAML(node *yaml.Node) error {
 		case "queueTimeoutSeconds", "loadMaxAgeSeconds", "maxQueuedRequestsPerModel":
 			if err := requirePlacementInteger(value, "capacity.placement."+key.Value); err != nil {
 				return err
+			}
+		case "checkHostMemory":
+			if value.Kind != yaml.ScalarNode || value.Tag != "!!bool" {
+				return fmt.Errorf("capacity.placement.checkHostMemory must be a boolean")
 			}
 		case "evictionPolicy":
 			if value.Kind != yaml.ScalarNode || value.Tag != "!!str" || (value.Value != "lru" && value.Value != "demand") {

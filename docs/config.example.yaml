@@ -944,6 +944,7 @@ routing:
       #   avoids evicting a popular free model for 60 s when a lower-demand
       #   busy/loading model is resident on the same candidate GPU.
       # placement:
+      #   checkHostMemory: false  # Check learned RAM peaks against Linux and cgroup v2 limits.
       #   evictionPolicy: demand
       #   gpus:
       #     - uuid: GPU-11111111-1111-1111-1111-111111111111

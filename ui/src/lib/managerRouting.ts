@@ -39,7 +39,7 @@ export type RoutingResponse = {
   models: ModelCapacity[] | null;
   groups: Record<string, GroupSpec> | null;
   globalTTL: number;
-  placement?: { gpus: { uuid: string; capacityMiB: number; capacityAuto?: boolean; marginMiB: number; externalMiB: number }[] } | null;
+  placement?: { checkHostMemory?: boolean; gpus: { uuid: string; capacityMiB: number; capacityAuto?: boolean; marginMiB: number; externalMiB: number }[] } | null;
   detectedGPUs?: { index: number; uuid: string; name: string; vramMiB: number }[];
   running?: string[];
   placementRuntime?: {
@@ -74,7 +74,7 @@ export function routingDraft(r: RoutingResponse) {
   const pools = { vram: r.pools?.vram ?? r.proposedPools.vram, ram: r.pools?.ram ?? r.proposedPools.ram };
   return {
     use: r.use === "capacity" ? "capacity" : "group",
-    placement: r.placement ?? null,
+    placement: r.placement ? { ...r.placement } : null,
     detectedGPUs: r.detectedGPUs ?? [],
     running: r.running ?? [],
     placementRuntime: r.placementRuntime ?? null,
@@ -146,7 +146,10 @@ export function groupSpecs(d: RoutingDraft): Record<string, GroupSpec> {
 export function restoreRoutingPart(d: RoutingDraft, saved: RoutingDraft, part: "models" | "router") {
   const rows = new Map(saved.rows.map((r) => [r.id, r]));
   if (part === "models") d.groups = saved.groups.map((g) => ({ ...g, members: [...g.members] }));
-  else d.use = saved.use;
+  else {
+    d.use = saved.use;
+    if (d.placement) d.placement.checkHostMemory = saved.placement?.checkHostMemory;
+  }
   for (const row of d.rows) {
     const original = rows.get(row.id);
     if (!original) continue;
@@ -176,7 +179,7 @@ export function modelsDirty(d: RoutingDraft, saved: RoutingDraft) {
 }
 
 export function routerDirty(d: RoutingDraft, saved: RoutingDraft) {
-  return d.use !== saved.use || d.rows.length !== saved.rows.length ||
+  return d.use !== saved.use || !!d.placement?.checkHostMemory !== !!saved.placement?.checkHostMemory || d.rows.length !== saved.rows.length ||
     d.rows.some((r, i) => !r.estimated && r.vram !== saved.rows[i].vram);
 }
 
@@ -192,7 +195,7 @@ export function modelsPayload(d: RoutingDraft, configSha: string, saved: Routing
 // The router; pools and capacities only with the capacity router.
 export function routerPayload(d: RoutingDraft, configSha: string) {
   if (d.use !== "capacity") return { configSha, use: d.use, pools: {}, models: {}, ...(d.placement ? { confirmPlacementExit: true } : {}) };
-  if (d.placement) return { configSha, use: d.use };
+  if (d.placement) return { configSha, use: d.use, checkHostMemory: d.placement.checkHostMemory };
   const pool = (vram: number, ram: number) => (d.usesRam ? { vram, ram } : { vram });
   return {
     configSha,
@@ -223,7 +226,7 @@ export function modelsError(d: RoutingDraft) {
 }
 
 export function routerError(d: RoutingDraft) {
-  if (d.use !== "capacity") return "";
+  if (d.use !== "capacity" || d.placement) return "";
   for (const r of d.rows) {
     if (!Number.isInteger(r.vram) || r.vram < 0) return t("managerrouting.whole_mib", { model: r.id });
     if (r.vram > d.pools.vram) return t("managerrouting.vram_exceeded", { model: r.id });

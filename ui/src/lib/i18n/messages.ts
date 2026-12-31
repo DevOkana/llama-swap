@@ -958,6 +958,7 @@ export const messages = {
   // Zona: routercard
   "routercard.router": { en: "Router", es: "Enrutador" },
   "routercard.automatic_fulcro_gpu_placement": { en: "Automatic Fulcro GPU placement", es: "Distribución automática de GPU de Fulcro" },
+  "routercard.check_host_memory": { en: "Check available host RAM before loading models", es: "Comprobar la RAM disponible del sistema antes de cargar modelos" },
   "routercard.automatic_fulcro": { en: "Automatic (Fulcro)", es: "Automático (Fulcro)" },
   "routercard.capacity_is_per_gpu_a_complete_model_must_fit_on_one_card_the_combined": { en: "Capacity is per GPU: a complete model must fit on one card. The combined total is not available to one model.", es: "La capacidad es por GPU: un modelo completo debe caber en una tarjeta. La capacidad total combinada no está disponible para un solo modelo." },
   "routercard.capacity": { en: "Capacity", es: "Capacidad" },
@@ -1692,6 +1693,7 @@ export const messages = {
   "manualplacementpanel.the_queue_threshold_permits_a_second_copy": { en: "The queue threshold permits a second copy.", es: "El umbral de cola permite una segunda copia." },
   "manualplacementpanel.estimated_time_savings_permit_a_second_copy": { en: "Estimated time savings permit a second copy.", es: "El ahorro de tiempo estimado permite una segunda copia." },
   "manualplacementpanel.waiting_for_the_selected_model_to_finish_loading": { en: "Waiting for the selected model to finish loading.", es: "Esperando a que termine de cargar el modelo seleccionado." },
+  "manualplacementpanel.waiting_for_host_memory": { en: "Waiting for host RAM.", es: "Esperando RAM disponible en el sistema." },
   "manualplacementpanel.waiting_for_gpu_memory_held_by_other_processes": { en: "Waiting for GPU memory held by other processes.", es: "Esperando memoria de GPU ocupada por otros procesos." },
   "manualplacementpanel.waiting_for_gpu_memory_reserved_by_another_load": { en: "Waiting for GPU memory reserved by another load.", es: "Esperando memoria de GPU reservada por otra carga." },
   "manualplacementpanel.waiting_for_gpu_capacity_a_gpu_may_be_busy_or_being_checked": { en: "Waiting for GPU capacity; a GPU may be busy or being checked.", es: "Esperando capacidad de GPU; una GPU puede estar ocupada o en comprobación." },

@@ -146,6 +146,9 @@ it("keeps placement separate from shared pools and flags the group switch", () =
   expect(d.rows[0].placementSingleMiB).toBe(12000);
   expect(d.placement?.gpus[0].capacityAuto).toBe(true);
   expect(routerPayload(d, "s")).toEqual({ configSha: "s", use: "capacity" });
+  d.placement!.checkHostMemory = true;
+  expect(routerDirty(d, routingDraft({ ...response, use: "capacity", placement, models: [model("m", "", { placementSingleMiB: 12000 })] }))).toBe(true);
+  expect(routerPayload(d, "s")).toEqual({ configSha: "s", use: "capacity", checkHostMemory: true });
   d.use = "group";
   expect(routerPayload(d, "s")).toEqual({ configSha: "s", use: "group", pools: {}, models: {}, confirmPlacementExit: true });
 });

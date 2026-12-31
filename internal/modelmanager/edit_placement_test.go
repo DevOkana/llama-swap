@@ -819,3 +819,24 @@ func TestEditPlacement_ContextsInRAM(t *testing.T) {
 		t.Fatal("default should be omitted")
 	}
 }
+
+func TestRouting_HostMemory(t *testing.T) {
+	_, path, raw, _ := newPlacementEditManager(t)
+	for _, enabled := range []bool{true, false} {
+		next, err := setRouting([]byte(raw), routingRequest{Use: "capacity", CheckHostMemory: &enabled})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, next, 0600); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := config.LoadConfig(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Routing.Router.Settings.Capacity.Placement.CheckHostMemory != enabled {
+			t.Fatal(string(next))
+		}
+		raw = string(next)
+	}
+}

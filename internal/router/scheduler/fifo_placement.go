@@ -94,6 +94,7 @@ type PlacementConfig struct {
 // after it sees the committed capacity. It stays recorded until OnSwapDone (or
 // unload/shutdown) even when all its waiters cancel.
 type placementResident struct {
+	unknownHost         bool
 	key                 string
 	logicalID           string
 	signature           ProcessSignature
@@ -157,6 +158,7 @@ type placementServiceStart struct {
 // placementState is immutable config plus the mutable resident accounting. It
 // is owned by FIFO and touched only on the serialized event loop.
 type placementState struct {
+	host        hostMemory
 	cfg         PlacementConfig
 	planner     PhysicalPlanner
 	effects     PlacementEffects
@@ -672,6 +674,10 @@ func (s *FIFO) applyPlacementDecision(req HandlerReq, canonical string, decision
 		s.logger.Debugf("%s: queuing %s (%s)", s.name, canonical, decision.Reason)
 		return true
 	case ActionWait:
+		if decision.Reason == ReasonHostMemory {
+			s.armPlacementRetry(now)
+			return true
+		}
 		s.maybeDrainReplicaFor(canonical, req.ContextTokens, now)
 		s.logger.Debugf("%s: queuing %s (%s)", s.name, canonical, decision.Reason)
 		return true
@@ -715,6 +721,7 @@ func (s *FIFO) startPlacementLoadWaiters(waiters []HandlerReq, canonical, physic
 	signature := model.Request.Signature
 	signature.Context = decision.Context
 	p.residents[physical] = &placementResident{
+		unknownHost:         p.host.peaks[canonical][signature.Context] == 0,
 		key:                 physical,
 		logicalID:           canonical,
 		signature:           signature,

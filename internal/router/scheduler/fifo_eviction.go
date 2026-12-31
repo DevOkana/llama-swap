@@ -179,6 +179,9 @@ func (s *FIFO) finishPlacementEvictionStop(req HandlerReq, canonical string, key
 		s.armPlacementRetry(p.cfg.Clock())
 		return true
 	}
+	if fresh.Reason == ReasonHostMemory {
+		s.armPlacementRetry(p.cfg.Clock())
+	}
 	return s.startAfterPlacementEviction(req, canonical, fresh, now)
 }
 

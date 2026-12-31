@@ -3,6 +3,7 @@ package router
 import (
 	"fmt"
 	"maps"
+	"runtime"
 	"slices"
 
 	"github.com/mostlygeek/llama-swap/internal/capcompat"
@@ -188,6 +189,9 @@ func NewCapacityWithMetrics(conf config.Config, logs *logmon.Group, metrics Metr
 		}
 	}
 	if placementEnabled {
+		if capacity.Placement.CheckHostMemory && runtime.GOOS == "linux" {
+			base.startHostMemory(base.schedule.(*scheduler.FIFO), driverSource.instanceIDs)
+		}
 		base.capacityUnsubscribe = event.On(func(ev capcompat.DetectedEvent) {
 			if ev.Generation == 0 {
 				return
