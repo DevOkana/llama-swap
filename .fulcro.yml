@@ -1,0 +1,30 @@
+schema_version: 2
+project: "llama-swap"
+repository: "DevOkana/llama-swap"
+default_branch: "main"
+integrations:
+  trivy:
+    enabled: false
+  harbor:
+    enabled: false
+  cisa_kev:
+    enabled: false
+  pr_agent:
+    enabled: false
+  renovate:
+    enabled: false
+  dependabot:
+    enabled: false
+  codehost_ci:
+    enabled: false
+  documentation:
+    enabled: false
+  forgejo_actions:
+    enabled: false
+policies:
+  code_reviewers:
+    - "coderabbit"
+    - "security"
+  policy_profile: "standard"
+  required_checks: []
+  vulnerability_threshold: "high"
