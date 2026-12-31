@@ -546,7 +546,6 @@ func (b *baseRouter) doPlacement(ctx context.Context, modelID string, generation
 		}
 		return nil
 	}
-	b.clearPlacementMemory(modelID)
 	// A failed start can still own a live child: cancellation may have
 	// returned to us while the process loop was starting it, and a ready
 	// process with a different placement is not settled either. Stop joins
@@ -554,6 +553,7 @@ func (b *baseRouter) doPlacement(ctx context.Context, modelID string, generation
 	if state := target.State(); state != process.StateStopped && state != process.StateShutdown {
 		b.stopPlacement(target, modelID)
 	}
+	b.clearPlacementMemory(modelID)
 	if ctx.Err() != nil {
 		b.reportSwapDone(ctx, modelID, generation, ctx.Err())
 		return ctx.Err()
