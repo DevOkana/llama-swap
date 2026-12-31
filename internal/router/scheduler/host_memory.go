@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"fmt"
+	"maps"
 	"sort"
 	"time"
 )
@@ -23,6 +24,9 @@ type hostMemory struct {
 	most  int64
 	rss   map[string]HostUse
 	peaks map[string]map[int]int64
+	// loaded holds when each load finished, until a reading taken later shows
+	// its memory.
+	loaded map[string]time.Time
 }
 
 func (h *hostMemory) learn(id string, context int, n int64) {
@@ -48,9 +52,20 @@ func (s *FIFO) OnHostMemory(at time.Time, free, most int64, rss map[string]HostU
 			h.learn(r.logicalID, r.signature.Context, n.Held+n.Code)
 		}
 	}
+	maps.DeleteFunc(h.loaded, func(_ string, done time.Time) bool { return at.After(done) })
 	if len(s.queued) > 0 && !p.placementRetryAt.IsZero() {
 		s.drainQueuePlacement()
 	}
+}
+
+func (h *hostMemory) onLoaded(key string) {
+	if h.at.IsZero() {
+		return
+	}
+	if h.loaded == nil {
+		h.loaded = make(map[string]time.Time)
+	}
+	h.loaded[key] = time.Now()
 }
 
 func (s *FIFO) hostPlan(req HandlerReq, id string, d Decision, snap Snapshot) Decision {
@@ -63,12 +78,19 @@ func (s *FIFO) hostPlan(req HandlerReq, id string, d Decision, snap Snapshot) De
 	unknown := need == 0
 	free := h.free
 	exclusive := false
-	for key := range s.active {
-		if r := p.residents[key]; r != nil {
-			n := h.peaks[r.logicalID][r.signature.Context]
-			free -= n
-			exclusive = exclusive || r.unknownHost || n == 0 || unknown
+	for key, r := range p.residents {
+		_, loading := s.active[key]
+		_, unread := h.loaded[key]
+		if !loading && !unread {
+			continue
 		}
+		n := h.peaks[r.logicalID][r.signature.Context]
+		exclusive = exclusive || n == 0 || loading && (r.unknownHost || unknown)
+		// The reading already lacks what this load held by then.
+		if !h.at.Before(r.loadStarted) {
+			n -= h.rss[key].Held
+		}
+		free -= max(0, n)
 	}
 	if unknown {
 		// Make room as for the largest model measured so far.
@@ -96,7 +118,7 @@ func (s *FIFO) hostPlan(req HandlerReq, id string, d Decision, snap Snapshot) De
 		wait.Detail = fmt.Sprintf("need %d MiB, there are only %d MiB", 1+((need-1)>>20), h.most>>20)
 		return wait
 	}
-	if exclusive || req.SpareOnly || s.residentCount(id) > 0 || len(p.pendingEvictions) > 0 {
+	if exclusive || len(h.loaded) > 0 || req.SpareOnly || s.residentCount(id) > 0 || len(p.pendingEvictions) > 0 {
 		return wait
 	}
 	// A stopped process still in this sample has not yet returned its memory

@@ -21,7 +21,7 @@ func memoryFields(root fs.FS, name string) map[string]int64 {
 		}
 		key := strings.TrimSuffix(parts[0], ":")
 		switch key {
-		case "MemAvailable", "MemTotal", "anon", "kernel", "shmem", "RssAnon", "RssFile", "RssShmem", "VmExe", "VmLib", "PPid":
+		case "MemAvailable", "MemTotal", "anon", "kernel", "shmem", "RssAnon", "RssFile", "RssShmem", "Pss_Anon", "Pss_Shmem", "VmExe", "VmLib", "PPid":
 			if n, err := strconv.ParseInt(parts[1], 10, 64); err == nil && n >= 0 {
 				fields[key] = n
 			}
@@ -88,17 +88,33 @@ func hostRSS(root fs.FS, owners map[int]string) map[string]scheduler.HostUse {
 			Code: min(m["RssFile"], m["VmExe"]+m["VmLib"]) * 1024,
 		}
 	}
-	for pid, n := range rss {
+	members := map[string][]int{}
+	for pid := range rss {
+		member := pid
 		for depth := 0; pid > 0 && depth <= len(parents); depth++ {
 			if id := owners[pid]; id != "" {
-				use := out[id]
-				use.Held += n.Held
-				use.Code = max(use.Code, n.Code)
-				out[id] = use
+				members[id] = append(members[id], member)
 				break
 			}
 			pid = parents[pid]
 		}
+	}
+	for id, pids := range members {
+		var use scheduler.HostUse
+		for _, pid := range pids {
+			held := rss[pid].Held
+			if len(pids) > 1 {
+				// A forked worker shares pages with its parent; the
+				// proportional size counts them once.
+				m := memoryFields(root, "proc/"+strconv.Itoa(pid)+"/smaps_rollup")
+				if anon, ok := m["Pss_Anon"]; ok {
+					held = (anon + m["Pss_Shmem"]) * 1024
+				}
+			}
+			use.Held += held
+			use.Code = max(use.Code, rss[pid].Code)
+		}
+		out[id] = use
 	}
 	return out
 }
@@ -119,9 +135,10 @@ func (b *baseRouter) startHostMemory(fifo *scheduler.FIFO, ids func() map[int]st
 			case <-ticker.C:
 			}
 			at := time.Now()
+			// Read in this order, so memory taken in between is not missed.
+			rss := hostRSS(root, ids())
 			free, most, ok := hostFree(root)
 			if ok {
-				rss := hostRSS(root, ids())
 				if b.runControl(b.shutdownCtx, func() { fifo.OnHostMemory(at, free, most, rss) }) != nil {
 					return
 				}

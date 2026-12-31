@@ -1338,6 +1338,7 @@ func (s *FIFO) onSwapDonePlacement(ev SwapDone) {
 			}
 		case processReady:
 			resident.state = InstanceReady
+			s.placement.host.onLoaded(ev.ModelID)
 			slots := ev.Slots
 			if slots == 0 {
 				slots = resident.pendingSlots

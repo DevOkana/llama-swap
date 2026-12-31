@@ -34,6 +34,10 @@ func TestCapacity_HostMemory(t *testing.T) {
 	put("proc/1/status", "PPid: 0\nRssAnon: 10 kB\nRssShmem: 2 kB\nRssFile: 900 kB\nVmExe: 1 kB\nVmLib: 6 kB")
 	put("proc/2/status", "PPid:\t1\nRssAnon:\t5 kB\nRssShmem: 1 kB\nRssFile: 3 kB\nVmLib: 6 kB")
 	require.Equal(t, scheduler.HostUse{Held: 18 << 10, Code: 7 << 10}, hostRSS(fs, map[int]string{1: "m"})["m"])
+	// A forked worker reports the pages it shares with its parent again.
+	put("proc/1/smaps_rollup", "Pss_Anon: 6 kB\nPss_Shmem: 1 kB")
+	put("proc/2/smaps_rollup", "Pss_Anon: 4 kB\nPss_Shmem: 1 kB")
+	require.Equal(t, int64(12<<10), hostRSS(fs, map[int]string{1: "m"})["m"].Held)
 }
 
 func TestCapacity_HostMissingReading(t *testing.T) {

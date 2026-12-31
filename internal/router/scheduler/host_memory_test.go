@@ -113,13 +113,33 @@ func TestFIFO_HostReservations(t *testing.T) {
 	h := &s.placement.host
 	h.learn("m", 4096, 6)
 	h.learn("small", 4096, 5)
-	s.OnHostMemory(time.Now(), 10, 1<<30, nil)
+	s.OnHostMemory(time.Now(), 10, 10, nil)
 	s.OnRequest(reqCh("m"))
-	s.OnHostMemory(time.Now(), 10, 1<<30, map[string]HostUse{"m": {Held: 3}})
 	s.OnRequest(reqCh("small"))
 	require.Len(t, f.starts, 1)
+	// A finished load stays reserved until a reading shows its memory.
+	before := time.Now()
 	completeReplicaLoad(t, s, f, "m")
+	require.Len(t, f.starts, 1)
+	s.OnHostMemory(before, 10, 10, nil)
+	require.Len(t, f.starts, 1)
+	s.OnHostMemory(time.Now(), 5, 10, map[string]HostUse{"m": {Held: 5}})
 	require.Len(t, f.starts, 2)
+}
+
+func TestFIFO_HostLoadPartlyRead(t *testing.T) {
+	s, f, _ := elasticFixture(t, 3, 1, 1)
+	s.OnRequest(reqCh("other"))
+	completeReplicaLoad(t, s, f, "other")
+	s.OnServeDone(ServeDoneEvent{ModelID: "other"})
+	s.placement.host.learn("m", 4096, 6)
+	s.placement.host.learn("small", 4096, 5)
+	s.OnHostMemory(time.Now(), 12, 20, map[string]HostUse{"other": {Held: 4}})
+	s.OnRequest(reqCh("m"))
+	s.OnHostMemory(time.Now(), 7, 20, map[string]HostUse{"other": {Held: 4}, "m": {Held: 5}})
+	s.OnRequest(reqCh("small"))
+	require.Empty(t, f.stops, "only what m still lacks is reserved")
+	require.Len(t, f.starts, 3)
 }
 
 func TestFIFO_HostDisabledOrStale(t *testing.T) {
