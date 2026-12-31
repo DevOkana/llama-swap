@@ -532,9 +532,9 @@ func (b *baseRouter) doPlacement(ctx context.Context, modelID string, generation
 	}
 
 	placement.Generation = generation
+	b.recordPlacementMemory(modelID, plan.Vector)
 	err = starter.EnsureReadyPlaced(ctx, b.healthCheckTimeout(), placement)
 	if err == nil {
-		b.recordPlacementMemory(modelID, plan.Vector)
 		status := target.Status()
 		slots := 0
 		if status.SlotsGeneration == generation {
