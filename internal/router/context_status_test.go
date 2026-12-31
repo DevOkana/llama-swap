@@ -63,11 +63,14 @@ func TestSavedContexts_OnlyForModelsThatSave(t *testing.T) {
 
 	status, err := r.PlacementStatus(t.Context())
 	require.NoError(t, err)
-	saves := map[string]bool{}
+	saves, ram := map[string]bool{}, map[string]*bool{}
 	for _, model := range status.Models {
 		saves[model.Model] = model.SavesContexts
+		ram[model.Model] = model.ContextsInRAM
 	}
 	assert.Equal(t, map[string]bool{"m": true, "off": false}, saves)
+	require.NotNil(t, ram["m"], "a llama-server model has the setting")
+	assert.False(t, *ram["m"])
 }
 
 func TestSavedContexts_DeleteDuringSave(t *testing.T) {

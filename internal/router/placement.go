@@ -313,6 +313,10 @@ func newPlacementConfig(conf config.Config, gpus []scheduler.GPU) (scheduler.Pla
 		if err != nil {
 			return scheduler.PlacementConfig{}, fmt.Errorf("model %q: %w", id, err)
 		}
+		var contextsInRAM *bool
+		if config.CanSaveContexts(model) {
+			contextsInRAM = &model.Placement.ContextsInRAM
+		}
 		models[id] = scheduler.PlacementModel{
 			Request: scheduler.Request{
 				LogicalID: id,
@@ -324,6 +328,7 @@ func newPlacementConfig(conf config.Config, gpus []scheduler.GPU) (scheduler.Pla
 			Slots:                      placementSlots(model),
 			LlamaServer:                placementIsLlamaServer(model),
 			SavesContexts:              model.Placement.SavedContextsMiB > 0,
+			ContextsInRAM:              contextsInRAM,
 			AwaitBackend:               placementIsLlamaServer(model) && strings.TrimSpace(model.CheckEndpoint) == "none",
 			Policy:                     schedulerPolicy(model.Placement.Policy),
 			MaxReplicas:                model.Placement.MaxReplicas,

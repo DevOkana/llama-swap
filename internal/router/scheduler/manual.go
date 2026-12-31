@@ -110,6 +110,7 @@ type ManualModelStatus struct {
 	GPUs            []string                        `json:"gpus"`
 	SplitGPUs       []string                        `json:"splitGPUs"`
 	SavesContexts   bool                            `json:"savesContexts,omitempty"`
+	ContextsInRAM   *bool                           `json:"contextsInRAM,omitempty"`
 }
 
 type ManualMoveStatus struct {
@@ -238,7 +239,7 @@ func (s *FIFO) PlacementStatus() (ManualPlacementStatus, error) {
 			}
 			settings = map[string]ReplicaSettingStatus{"placement.replicaQueueThreshold": queue, "placement.replicaTTLSeconds": ttl, "placement.replicaMinSavingsSeconds": savings}
 		}
-		out.Models = append(out.Models, ManualModelStatus{ReplicaSettings: settings, Model: modelID, Mode: mode, GPUs: policyGPUs, SplitGPUs: splitGPUs, SavesContexts: model.SavesContexts})
+		out.Models = append(out.Models, ManualModelStatus{ReplicaSettings: settings, Model: modelID, Mode: mode, GPUs: policyGPUs, SplitGPUs: splitGPUs, SavesContexts: model.SavesContexts, ContextsInRAM: model.ContextsInRAM})
 	}
 	for _, req := range s.placement.manualRequests {
 		if req.State == "pending" && req.Destination == "" {

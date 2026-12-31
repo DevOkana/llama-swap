@@ -180,6 +180,10 @@ Only conversations that came back at least once are saved, and only when saving
 and restoring takes less time than reading again. Both are measured on your
 hardware. When the limit is reached, the oldest file is deleted.
 
+The model's page says whether its contexts are kept in RAM and on disk, and
+**Change** there opens both switches. They are also in the Model Manager, under
+Registered, Edit, GPU and memory.
+
 With this setting on, the model's page has a **Conversations** tab. It shows
 which conversation each slot holds, which ones are on disk and how large they
 are, and how much reading they saved. You can delete one or all of them from

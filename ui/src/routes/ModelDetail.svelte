@@ -60,7 +60,8 @@
         ? t("modeldetail.no_room_with", { model: model.noRoomWith })
         : loadingMessage(model),
   );
-  let savesContexts = $derived($placementStatus?.models.some((m) => m.model === resolvedId && m.savesContexts) ?? false);
+  let placed = $derived($placementStatus?.models.find((m) => m.model === resolvedId));
+  let savesContexts = $derived(placed?.savesContexts ?? false);
   $effect(() => {
     void $placementRevision;
     void fetchManualPlacement().catch(() => {});
@@ -148,6 +149,14 @@
         {/if}
         {#if model.loadWith?.length}
           <p class="text-muted-foreground text-xs break-words">{t("modeldetail.loads_with", { models: model.loadWith.join(", ") })}</p>
+        {/if}
+        {#if placed?.contextsInRAM !== undefined}
+          <p class="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <span>{t("modeldetail.contexts_saved")}</span>
+            <span>{t("modeldetail.contexts_ram")} <strong class="text-foreground font-medium">{t(placed.contextsInRAM ? "modeldetail.on" : "modeldetail.off")}</strong></span>
+            <span>{t("modeldetail.contexts_disk")} <strong class="text-foreground font-medium">{t(savesContexts ? "modeldetail.on" : "modeldetail.off")}</strong></span>
+            <a class="text-foreground underline" href={"#/manager?edit=" + encodeURIComponent(resolvedId) + "&at=contexts"} aria-label={t("modeldetail.contexts_change_label")}>{t("modeldetail.contexts_change")}</a>
+          </p>
         {/if}
         {#if loadedBy.length}
           <p class="text-muted-foreground text-xs break-words">{t("modeldetail.loaded_by", { models: loadedBy.join(", ") })}</p>

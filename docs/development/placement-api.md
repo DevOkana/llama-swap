@@ -11,7 +11,8 @@ GPU selectors are stable configured UUIDs, never CUDA indices.
 
 - `models`: each configured model's current desired `mode` and GPU UUID set,
   plus `splitGPUs` when its memory vector supports a split policy and
-  `savesContexts` when it has `placement.savedContextsMiB`.
+  `savesContexts` when it has `placement.savedContextsMiB`. `contextsInRAM`
+  is the value of that setting, absent for a backend that does not have it.
 - `gpus`: UUID, configured capacity, scheduler used bytes, claim/reservation
   bytes, effective remaining bytes, external memory, memory freshness and
   availability; utilization can be `null` when unknown.

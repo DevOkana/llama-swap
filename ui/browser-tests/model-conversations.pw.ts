@@ -23,7 +23,7 @@ async function mock(page: Page) {
   await page.route("**/api/**", (route) => route.fulfill({ status: 404, body: "" }));
   await page.route("**/api/ui/session", (route) => route.fulfill({ status: 204 }));
   await page.route("**/api/placement", (route) => route.fulfill({ json: {
-    models: [{ model: "saves", mode: "auto", gpus: [], splitGPUs: [], ...(state.saves ? { savesContexts: true } : {}) }, { model: "plain", mode: "auto", gpus: [], splitGPUs: [] }],
+    models: [{ model: "saves", mode: "auto", gpus: [], splitGPUs: [], contextsInRAM: false, ...(state.saves ? { savesContexts: true } : {}) }, { model: "plain", mode: "auto", gpus: [], splitGPUs: [] }],
     gpus: [], instances: [], requests: [], moves: [],
   } }));
   await page.route("**/api/placement/contexts**", async (route) => {
@@ -70,6 +70,17 @@ test("conversations are listed and deleted for a model that saves them", async (
   await dialog.getByRole("button", { name: "Delete all" }).click();
   await expect(page.getByText("Nothing saved yet.", { exact: false })).toBeVisible();
   expect(state.deleted[1]).toEqual({ model: "saves", all: true });
+});
+
+test("the model page shows where contexts are saved and links to the switches", async ({ page }) => {
+  await mock(page);
+  await page.goto("/#/models/saves");
+  await expect(page.getByText("RAM off")).toBeVisible();
+  await expect(page.getByText("Disk on")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Change where contexts are saved" })).toHaveAttribute("href", "#/manager?edit=saves&at=contexts");
+  await page.goto("/#/models/plain");
+  await expect(page.getByRole("tab", { name: "Details" })).toBeVisible();
+  await expect(page.getByText("Save contexts:")).toHaveCount(0);
 });
 
 test("the tab only exists while the model saves contexts", async ({ page }) => {

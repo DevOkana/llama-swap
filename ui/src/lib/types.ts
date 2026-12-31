@@ -246,6 +246,7 @@ export interface ManualModelPlacement {
   splitGPUs: string[];
   replicaSettings?: Record<string, { value?: number; source: string }>;
   savesContexts?: boolean;
+  contextsInRAM?: boolean;
 }
 
 export interface SavedContexts {

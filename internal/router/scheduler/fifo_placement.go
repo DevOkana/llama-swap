@@ -27,6 +27,8 @@ type PlacementModel struct {
 	LlamaServer bool
 	// SavesContexts lets contexts that lose their slot be saved and restored.
 	SavesContexts bool
+	// ContextsInRAM is nil for a backend without the setting.
+	ContextsInRAM *bool
 	AwaitBackend  bool
 	// MaxReplicas opts into a second replica of this logical model. Zero (or
 	// one) is the legacy single-copy behavior; values above two are rejected
