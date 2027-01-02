@@ -33,7 +33,7 @@
   </Button>
 </form>
 {#if m.hits?.length}
-  <ListCard label={t("modelmanager.results")} count={m.hits.length} height="60dvh">
+  <ListCard label={t("modelmanager.results")} count={m.hits.length} height="60dvh" fill>
     {#each m.hits as hit (hit.id)}
       <button
         class="flex w-full flex-wrap items-center justify-between gap-2 px-3 py-2 text-left hover:bg-muted/60"

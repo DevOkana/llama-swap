@@ -50,7 +50,7 @@
   {#if repo.tags?.length}<SourceTags tags={repo.tags} />{/if}
   <DiskUsage picker />
   <EstimateSettings />
-  <ListCard label={t("modelmanager.quants")} count={visible.length} height="40dvh">
+  <ListCard label={t("modelmanager.quants")} count={visible.length} height="40dvh" fill>
     {#snippet controls()}
       <Input
         class="min-w-44 flex-1"

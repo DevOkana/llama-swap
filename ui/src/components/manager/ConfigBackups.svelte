@@ -28,7 +28,7 @@
 <section class="min-w-0 space-y-3 text-sm" aria-label={t("backups.title")}>
   <p class="text-xs text-muted-foreground">{t("backups.description")}</p>
   {#if m.backupsError}<p role="alert" class="text-destructive">{m.backupsError}</p>{/if}
-  <ListCard label={t("backups.files")} count={m.backups.length}>
+  <ListCard label={t("backups.files")} count={m.backups.length} fill>
     {#snippet controls()}
       <Button size="sm" variant="outline" disabled={!selectedBackups.length || m.backupsLoading} onclick={() => (m.backupsConfirming = true)}>{t("backups.delete")}</Button>
     {/snippet}

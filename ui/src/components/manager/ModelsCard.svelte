@@ -18,7 +18,7 @@
 <RoutingPartCard {m} part="models" title={t("modelscard.models_and_groups")} confirm={t("modelscard.groups_and_idle_unload_times_are_written_to_the_config")}>
   {#if m.routingDraft}
     <SettingsGroups bind:name={m.newGroupName} bind:draft={m.routingDraft} active={m.routingDraft.use === "group"} />
-    <ListCard label={t("modelscard.models")} count={rows.length} height="42dvh" rowsClass="scroll-pt-12">
+    <ListCard label={t("modelscard.models")} count={rows.length} height="42dvh" fill rowsClass="scroll-pt-12">
       {#snippet controls()}
         <HelpTip text={t("modelscard.empty_uses") + " globalTTL (" + globalText + t("modelscard.label_0_keeps_the_model_loaded")} />
         {#if m.routingDraft && m.routingDraft.rows.length > 8}<SettingsSearch bind:query />{/if}

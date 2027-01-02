@@ -2,13 +2,14 @@
   import ScrollRegion from "./ScrollRegion.svelte";
   import type { Snippet } from "svelte";
   let {
-    label, count, children, controls, height = "52dvh", rowsClass = "divide-y",
+    label, count, children, controls, height = "52dvh", fill = false, rowsClass = "divide-y",
   }: {
     label: string;
     count: number;
     children: Snippet;
     controls?: Snippet;
     height?: string;
+    fill?: boolean;
     rowsClass?: string;
   } = $props();
 </script>
@@ -18,5 +19,5 @@
     <h5 class="pb-0 text-sm font-medium">{label} <span class="text-muted-foreground">({count})</span></h5>
     {@render controls?.()}
   </div>
-  <ScrollRegion {label} {height} {rowsClass} {children} />
+  <ScrollRegion {label} {height} {fill} {rowsClass} {children} />
 </div>

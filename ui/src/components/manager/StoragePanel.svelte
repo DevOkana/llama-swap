@@ -197,7 +197,7 @@
 
       <div class="grid min-w-0 items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr))]">
         {#if leftoverRows.length}
-          <ListCard label={t("storagepanel.leftovers_2")} count={leftoverRows.length} height="38dvh" rowsClass="px-3">
+          <ListCard label={t("storagepanel.leftovers_2")} count={leftoverRows.length} height="38dvh" fill={!unusedRows.length} rowsClass="px-3">
             {#each leftoverKinds as kind (kind)}
               <section class="space-y-1" aria-label={kindLabels[kind] ?? kind}>
                 <h6 class="sticky top-0 z-1 bg-background py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{kindLabels[kind] ?? kind}</h6>
@@ -225,7 +225,7 @@
         {/if}
 
         {#if !filter || unusedRows.length}
-          <ListCard label={t("storagepanel.unused_models_2")} count={unusedRows.length} height="38dvh" rowsClass="px-3 py-2">
+          <ListCard label={t("storagepanel.unused_models_2")} count={unusedRows.length} height="38dvh" fill={!leftoverRows.length} rowsClass="px-3 py-2">
             {#if unusedRows.length}
               <p class="text-xs text-muted-foreground">{t("storagepanel.these_models_are_not_selected_by_default_select_them_individually_or_b")}</p>
               {#each unusedRows as row (row.key)}

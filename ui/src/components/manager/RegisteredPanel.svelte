@@ -32,7 +32,7 @@
 </script>
 
 <div class="space-y-3">
-  <ListCard label={t("modelscard.models")} count={filtered.length} height="62dvh" rowsClass="wrap-anywhere scroll-pt-9">
+  <ListCard label={t("modelscard.models")} count={filtered.length} height="62dvh" fill rowsClass="wrap-anywhere scroll-pt-9">
     {#snippet controls()}
       <Input type="search" class="sm:max-w-xs" aria-label={t("registeredpanel.filter_registered_models")} placeholder={t("registeredpanel.filter_by_model_id")} bind:value={query} />
       {#if mergeIDs.length >= 2}

@@ -347,6 +347,34 @@ test("leaving or locking asks before dropping unsaved edits", async ({ page }) =
   expect(asked).toHaveLength(4);
 });
 
+test("the model list follows the window height and stays clear of the help button", async ({ page }) => {
+  await mockSettings(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/settings?section=models");
+  const list = page.getByRole("region", { name: "Models", exact: true }).last();
+  const gap = async () => {
+    const box = await list.boundingBox();
+    return page.viewportSize()!.height - box!.y - box!.height;
+  };
+  const height = async () => (await list.boundingBox())!.height;
+  for (const size of [{ width: 1280, height: 900 }, { width: 1920, height: 1080 }, { width: 820, height: 1180 }]) {
+    await page.setViewportSize(size);
+    await expect.poll(gap).toBeGreaterThanOrEqual(78);
+    await expect.poll(gap).toBeLessThanOrEqual(100);
+  }
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await expect.poll(height).toBeGreaterThanOrEqual(250);
+});
+
+test("disk paths stay readable on a tablet", async ({ page }) => {
+  await mockSettings(page);
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto("/#/settings?section=memory");
+  const path = page.getByRole("textbox", { name: "Directory path" }).first();
+  await expect(path).toBeVisible();
+  expect((await path.boundingBox())!.width).toBeGreaterThan(150);
+});
+
 for (const width of [375, 768, 1280, 1920]) {
   test(`all sections fit at ${width}px`, async ({ page }) => {
     await mockSettings(page);

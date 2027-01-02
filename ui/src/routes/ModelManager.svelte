@@ -41,7 +41,7 @@
   });
 </script>
 
-<div class="min-w-0 space-y-3 text-sm tabular-nums wrap-anywhere">
+<div data-fill-page class="min-w-0 space-y-3 text-sm tabular-nums wrap-anywhere">
   <header class="flex flex-wrap items-center justify-between gap-3">
     <div class="min-w-0 flex-1">
       {#if m.status}

@@ -39,13 +39,13 @@
       <SettingsSearch bind:query files />
     </div>
     {#key registered}
-      <ScrollRegion label={registered ? t("localpanel.registered") : t("localpanel.not_registered")} height="46dvh">
+      <ScrollRegion label={registered ? t("localpanel.registered") : t("localpanel.not_registered")} height="46dvh" fill>
         {@render files(registered ? linked : pending)}
       </ScrollRegion>
     {/key}
   </div>
   {#if projectors.length}
-    <details class="rounded-lg border open:mb-20">
+    <details class="rounded-lg border">
       <summary class="cursor-pointer px-3 py-2 font-medium">{t("localpanel.projectors")} ({projectors.length})</summary>
       <p class="px-3 pb-2 text-xs text-muted-foreground">{t("manager.vision_projectors_are_chosen_when_registering_a_model")}</p>
       <ScrollRegion label={t("localpanel.projectors")} height="28dvh" rowsClass="divide-y border-t">

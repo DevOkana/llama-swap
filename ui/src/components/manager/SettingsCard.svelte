@@ -24,7 +24,7 @@
   } = $props();
 </script>
 
-<div class={["min-w-0 space-y-3 text-sm", !m.response && "max-w-xl rounded-lg border p-4"]}>
+<div data-fill-page class={["min-w-0 space-y-3 text-sm", !m.response && "max-w-xl rounded-lg border p-4"]}>
   <header class="flex items-center justify-between gap-3">
     <h4 id="manager-settings-title" class="pb-0 text-sm font-semibold text-muted-foreground">{t("settingscard.model_manager")}</h4>
     {#if m.response}
