@@ -1210,3 +1210,29 @@ func TestPlacement_RetainedDemandWaitIsClaimable(t *testing.T) {
 		t.Fatal("retained wait did not reserve a feasible GPU for the queue head")
 	}
 }
+
+func TestPlacement_ExternalGrowthEvictsIdleResidents(t *testing.T) {
+	gpus := []GPU{{UUID: "gpu-0", Capacity: 8 * placementGiB, External: 2 * placementGiB}}
+	resident := func(key string, active int) Instance {
+		return placementInstance(key, key, []int64{7 * placementGiB / 2}, InstanceReady, active, false, false, placementAgo(5))
+	}
+	request := Request{LogicalID: "m", Signature: placementSignature(), Single: 4 * placementGiB}
+
+	idle := Snapshot{GPUs: gpus, Instances: []Instance{resident("a", 0), resident("b", 0)}}
+	decision := (PhysicalPlanner{}).Plan(placementNow, idle, request)
+	if decision.Action != ActionLoad || decision.Reason != ReasonEvictSingle || len(decision.Victims) != 2 {
+		t.Fatalf("got %s/%s with victims %v, want both idle residents stopped", decision.Action, decision.Reason, decision.Victims)
+	}
+
+	// Serving residents stay, so the request waits.
+	busy := Snapshot{GPUs: gpus, Instances: []Instance{resident("a", 1), resident("b", 0)}}
+	if decision := (PhysicalPlanner{}).Plan(placementNow, busy, request); decision.Action != ActionWait || decision.Reason != ReasonExternalPressure {
+		t.Fatalf("got %s/%s, want wait/%s", decision.Action, decision.Reason, ReasonExternalPressure)
+	}
+
+	// Stopping everything would not make room either: nothing is stopped.
+	gpus[0].External = 5 * placementGiB
+	if decision := (PhysicalPlanner{}).Plan(placementNow, idle, request); decision.Action != ActionWait {
+		t.Fatalf("got %s/%s, want wait", decision.Action, decision.Reason)
+	}
+}
