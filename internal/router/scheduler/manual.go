@@ -105,12 +105,14 @@ type ReplicaSettingStatus struct {
 
 type ManualModelStatus struct {
 	ReplicaSettings map[string]ReplicaSettingStatus `json:"replicaSettings,omitempty"`
-	Model           string                          `json:"model"`
-	Mode            string                          `json:"mode"`
-	GPUs            []string                        `json:"gpus"`
-	SplitGPUs       []string                        `json:"splitGPUs"`
-	SavesContexts   bool                            `json:"savesContexts,omitempty"`
-	ContextsInRAM   *bool                           `json:"contextsInRAM,omitempty"`
+	// ReplicaProactive is nil unless the model opens its copy ahead of demand.
+	ReplicaProactive *ReplicaProactiveStatus `json:"replicaProactive,omitempty"`
+	Model            string                  `json:"model"`
+	Mode             string                  `json:"mode"`
+	GPUs             []string                `json:"gpus"`
+	SplitGPUs        []string                `json:"splitGPUs"`
+	SavesContexts    bool                    `json:"savesContexts,omitempty"`
+	ContextsInRAM    *bool                   `json:"contextsInRAM,omitempty"`
 }
 
 type ManualMoveStatus struct {
@@ -239,7 +241,7 @@ func (s *FIFO) PlacementStatus() (ManualPlacementStatus, error) {
 			}
 			settings = map[string]ReplicaSettingStatus{"placement.replicaQueueThreshold": queue, "placement.replicaTTLSeconds": ttl, "placement.replicaMinSavingsSeconds": savings}
 		}
-		out.Models = append(out.Models, ManualModelStatus{ReplicaSettings: settings, Model: modelID, Mode: mode, GPUs: policyGPUs, SplitGPUs: splitGPUs, SavesContexts: model.SavesContexts, ContextsInRAM: model.ContextsInRAM})
+		out.Models = append(out.Models, ManualModelStatus{ReplicaSettings: settings, ReplicaProactive: s.proactiveStatus(modelID, now), Model: modelID, Mode: mode, GPUs: policyGPUs, SplitGPUs: splitGPUs, SavesContexts: model.SavesContexts, ContextsInRAM: model.ContextsInRAM})
 	}
 	for _, req := range s.placement.manualRequests {
 		if req.State == "pending" && req.Destination == "" {

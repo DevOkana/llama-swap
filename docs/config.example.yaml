@@ -566,6 +566,10 @@ models:
     #   replicaMinSavingsSeconds: auto # any positive measured saving
     #   replicaQueueThreshold: auto # ETA savings; detected slots while timings are pending
     #   replicaTTLSeconds: auto  # auto and 0 inherit the model idle timeout
+    #   # Open the copy before anyone waits: the first copy is full and the model
+    #   # got 5 requests within 120 seconds. Omitted or 0 disables it.
+    #   replicaProactiveRequests: 5
+    #   replicaProactiveWindowSeconds: 120
     #   # Overrides llama-server flags and env at launch. False disables RAM and disk
     #   # prompt caching and keeps one checkpoint. True drops disabling settings
     #   # and checkpoint limits of 0 or 1, keeping other sizes.

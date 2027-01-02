@@ -108,6 +108,14 @@ func (s *FIFO) nextPlacementDelay(now time.Time) (time.Duration, bool) {
 	if len(s.placement.moves) > 0 {
 		consider(now.Add(time.Second))
 	}
+	for canonical, d := range s.placement.proactive {
+		model := s.placement.cfg.Models[canonical]
+		// Enough requests during the cooldown open the copy when it ends.
+		if now.Before(d.notBefore) && model.ProactiveRequests > 0 && len(d.grants) >= model.ProactiveRequests &&
+			d.notBefore.Sub(d.grants[0]) <= model.ProactiveWindow {
+			consider(d.notBefore)
+		}
+	}
 	for _, resident := range s.placement.residents {
 		if resident.draining && !resident.drainRetry.IsZero() {
 			consider(resident.drainRetry)
@@ -140,6 +148,7 @@ func (s *FIFO) OnPlacementTimer() {
 	s.expirePlacementTTL(now)
 	s.reconcileResidents(now)
 	s.drainQueuePlacement()
+	s.startProactiveReplicas()
 }
 
 // recordPlacementDeadline starts the one deadline an admitted request ever

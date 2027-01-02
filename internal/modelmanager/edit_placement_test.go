@@ -432,7 +432,7 @@ func TestEditPlacement_KeepsUneditedKeys(t *testing.T) {
 
 func TestEditPlacement_LoweringReplicaLimitClearsReplicaPolicy(t *testing.T) {
 	_, _, raw, _ := newPlacementEditManager(t)
-	raw = strings.Replace(raw, "      singleMiB: 8000\n", "      maxReplicas: 2\n      replicaTTLSeconds: 300\n      replicaMinSavingsSeconds: 5\n      replicaQueueThreshold: 4\n      singleMiB: 8000\n", 1)
+	raw = strings.Replace(raw, "      singleMiB: 8000\n", "      maxReplicas: 2\n      replicaTTLSeconds: 300\n      replicaMinSavingsSeconds: 5\n      replicaQueueThreshold: 4\n      replicaProactiveRequests: 5\n      replicaProactiveWindowSeconds: 60\n      singleMiB: 8000\n", 1)
 	cfg, err := config.LoadConfigFromReader(strings.NewReader(raw))
 	if err != nil {
 		t.Fatal(err)
@@ -446,7 +446,7 @@ func TestEditPlacement_LoweringReplicaLimitClearsReplicaPolicy(t *testing.T) {
 		t.Fatalf("lowered replica limit left invalid policy fields: %v\n%s", err, out)
 	}
 	p := updated.Models["a"].Placement
-	if p.MaxReplicas != 1 || p.ReplicaTTLSeconds != 0 || p.ReplicaMinSavingsSeconds != 0 || p.ReplicaQueueThreshold != 0 {
+	if p.MaxReplicas != 1 || p.ReplicaTTLSeconds != 0 || p.ReplicaMinSavingsSeconds != 0 || p.ReplicaQueueThreshold != 0 || p.ReplicaProactiveRequests != 0 || p.ReplicaProactiveWindowSeconds != 0 {
 		t.Fatalf("replica policy was not cleared: %+v", p)
 	}
 }
@@ -671,12 +671,12 @@ func TestEditPlacement_ReplicaSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	changes := map[string]string{"placement.maxReplicas": "2", "placement.replicaQueueThreshold": "4", "placement.replicaTTLSeconds": "0", "placement.replicaMinSavingsSeconds": "5"}
+	changes := map[string]string{"placement.maxReplicas": "2", "placement.replicaQueueThreshold": "4", "placement.replicaTTLSeconds": "0", "placement.replicaMinSavingsSeconds": "5", "placement.replicaProactiveRequests": "5", "placement.replicaProactiveWindowSeconds": "60"}
 	out, err := editPlacement([]byte(raw), "a", cfg, changes)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, value := range []string{"replicaQueueThreshold: 4", "replicaTTLSeconds: 0", "replicaMinSavingsSeconds: 5"} {
+	for _, value := range []string{"replicaQueueThreshold: 4", "replicaTTLSeconds: 0", "replicaMinSavingsSeconds: 5", "replicaProactiveRequests: 5", "replicaProactiveWindowSeconds: 60"} {
 		if !strings.Contains(string(out), value) {
 			t.Fatalf("missing %s: %s", value, out)
 		}
@@ -689,7 +689,7 @@ func TestEditPlacement_ReplicaSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, value := range []string{"replicaQueueThreshold: 4", "replicaTTLSeconds: 0", "replicaMinSavingsSeconds: 5"} {
+	for _, value := range []string{"replicaQueueThreshold: 4", "replicaTTLSeconds: 0", "replicaMinSavingsSeconds: 5", "replicaProactiveRequests: 5", "replicaProactiveWindowSeconds: 60"} {
 		if !strings.Contains(string(out), value) {
 			t.Fatalf("lost %s: %s", value, out)
 		}
@@ -698,7 +698,7 @@ func TestEditPlacement_ReplicaSettings(t *testing.T) {
 
 func TestEditPlacement_ReplicaSettingsPreviewApply(t *testing.T) {
 	m, path, raw, _ := newPlacementEditManager(t)
-	for _, field := range []string{"replicaQueueThreshold", "replicaTTLSeconds", "replicaMinSavingsSeconds"} {
+	for _, field := range []string{"replicaQueueThreshold", "replicaTTLSeconds", "replicaMinSavingsSeconds", "replicaProactiveRequests", "replicaProactiveWindowSeconds"} {
 		for _, invalid := range []string{"-1", "1.5", "bad"} {
 			req := editRequest{ID: "a", Base: sha([]byte(raw)), Changes: map[string]string{"placement.maxReplicas": "2", "placement." + field: invalid}}
 			w, _ := previewEdit(t, m, req)
@@ -707,7 +707,7 @@ func TestEditPlacement_ReplicaSettingsPreviewApply(t *testing.T) {
 			}
 		}
 	}
-	req := editRequest{ID: "a", Base: sha([]byte(raw)), Changes: map[string]string{"placement.maxReplicas": "2", "placement.replicaQueueThreshold": "4", "placement.replicaTTLSeconds": "0", "placement.replicaMinSavingsSeconds": "5"}}
+	req := editRequest{ID: "a", Base: sha([]byte(raw)), Changes: map[string]string{"placement.maxReplicas": "2", "placement.replicaQueueThreshold": "4", "placement.replicaTTLSeconds": "0", "placement.replicaMinSavingsSeconds": "5", "placement.replicaProactiveRequests": "5", "placement.replicaProactiveWindowSeconds": "60"}}
 	w, req := previewEdit(t, m, req)
 	if w.Code != http.StatusOK {
 		t.Fatalf("preview: %d %s", w.Code, w.Body)

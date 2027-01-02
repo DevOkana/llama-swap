@@ -34,7 +34,7 @@ test("configuration backups show dates, protect the newest and confirm selected 
   expect(deleted).toBeUndefined();
   await panel.getByRole("button", { name: "Delete selected backups" }).click();
   await dialog.getByRole("button", { name: "Delete backups" }).click();
-  expect(deleted).toEqual({ ids: ["old"] });
+  await expect.poll(() => deleted).toEqual({ ids: ["old"] });
   await expect(panel.getByText(older.name)).toHaveCount(0);
   await expect(panel.getByText(newest.name)).toBeVisible();
 });
