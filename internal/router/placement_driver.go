@@ -63,7 +63,7 @@ func (s *placementDriverSource) Start(ctx context.Context, onChange func()) {
 		for {
 			before := s.GPUs()
 			if err := s.refreshCtx(ctx); err != nil {
-				s.warn("NVIDIA driver sample failed: " + err.Error())
+				s.warn("GPU driver sample failed: " + err.Error())
 			}
 			after := s.GPUs()
 			if onChange != nil && placementDriverStateChanged(before, after) {

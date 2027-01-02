@@ -112,10 +112,8 @@ func TestPerf_GPUUtilizationByUUID_Canonical(t *testing.T) {
 
 func TestPerf_GPUUtilizationByUUID_MalformedUUID(t *testing.T) {
 	tests := map[string]Device{
-		"PCI only":             {Kind: DeviceGPU, ID: "pci:0000:05:00.0", Index: 0},
 		"index only":           {Kind: DeviceGPU, ID: "nvidia-smi:0", Index: 0},
 		"empty ID":             {Kind: DeviceGPU, Index: 0},
-		"empty":                {Kind: DeviceGPU, ID: "pci:0000:05:00.0", VendorUUID: ""},
 		"gpu-foo":              {Kind: DeviceGPU, ID: "pci:0000:05:00.0", VendorUUID: "gpu-foo"},
 		"abbreviated":          {Kind: DeviceGPU, ID: "pci:0000:05:00.0", VendorUUID: "GPU-6f0"},
 		"short group":          {Kind: DeviceGPU, ID: "pci:0000:05:00.0", VendorUUID: "GPU-00000000-0000-0000-0000-00000000000"},
@@ -131,6 +129,11 @@ func TestPerf_GPUUtilizationByUUID_MalformedUUID(t *testing.T) {
 	for name, dev := range tests {
 		assert.Empty(t, GPUUtilizationByUUID([]Metric{utilAt(dev, 50, gpuSampleTime)}), name)
 	}
+}
+
+func TestPerf_GPUUtilizationByUUID_PCIFallback(t *testing.T) {
+	got := GPUUtilizationByUUID([]Metric{utilAt(Device{Kind: DeviceGPU, ID: "pci:0000:05:00.0"}, 42, gpuSampleTime)})
+	assert.Equal(t, map[string]GPUUtilization{"PCI-0000:05:00.0": {Percent: 42, SampledAt: gpuSampleTime}}, got)
 }
 
 func TestPerf_GPUUtilizationByUUID_UUIDFallback(t *testing.T) {

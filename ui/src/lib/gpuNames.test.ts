@@ -16,3 +16,7 @@ it("names requests from the scheduler's cards while performance data is missing"
     title: `${gpus[0].uuid}; ${gpus[1].uuid}`,
   });
 });
+
+it("keeps a PCI address whole", () => {
+  expect(gpuName("PCI-0000:c4:00.0", undefined)).toBe("PCI-0000:c4:00.0");
+});

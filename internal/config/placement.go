@@ -364,8 +364,11 @@ func validatePlacementBudget(p *PlacementConfig) (map[string]int64, error) {
 		if _, duplicate := budgets[gpu.UUID]; duplicate {
 			return nil, fmt.Errorf("duplicate GPU uuid %q in capacity.placement.gpus", gpu.UUID)
 		}
-		if !uuidRegexp.MatchString(gpu.UUID) {
-			return nil, fmt.Errorf("GPU uuid %q must match format GPU-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx (lowercase hex)", gpu.UUID)
+		if !validGPUID(gpu.UUID) {
+			return nil, fmt.Errorf("GPU uuid %q must match format %s", gpu.UUID, gpuIDFormat)
+		}
+		if IsPCIGPU(gpu.UUID) != IsPCIGPU(p.GPUs[0].UUID) {
+			return nil, fmt.Errorf("capacity.placement.gpus cannot mix NVIDIA GPUs with GPUs named by PCI address")
 		}
 		if gpu.CapacityMiB <= 0 {
 			return nil, fmt.Errorf("GPU %q capacityMiB must be a positive integer after driver detection", gpu.UUID)
@@ -712,8 +715,11 @@ func validateModelPlacement(id string, p *ModelPlacement, budgets map[string]int
 			if need > maxPlacementMiB {
 				return fmt.Errorf("model %q: placement.splitMiB.%s overflows byte conversion", id, uuid)
 			}
-			if !uuidRegexp.MatchString(uuid) {
-				return fmt.Errorf("model %q: placement.splitMiB key %q must match format GPU-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx (lowercase hex)", id, uuid)
+			if !validGPUID(uuid) {
+				return fmt.Errorf("model %q: placement.splitMiB key %q must match format %s", id, uuid, gpuIDFormat)
+			}
+			if IsPCIGPU(uuid) {
+				return fmt.Errorf("model %q: placement.splitMiB supports NVIDIA GPUs only", id)
 			}
 			budget, found := budgets[uuid]
 			if !found {

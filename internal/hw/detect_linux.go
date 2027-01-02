@@ -229,11 +229,17 @@ func detectDRMSysfsFrom(sysfsRoot, driRoot string) ([]detectedAccelerator, error
 				}
 			}
 		}
+		// The identity GPU placement uses for AMD GPUs.
+		uuid := ""
+		if address := normalizePCIIdentity(filepath.Base(resolved)); vendor == "AMD" && memoryBytes > 0 && address != "" {
+			uuid = pciGPUPrefix + address
+		}
 		powerLimit := readPowerLimit(devicePath)
 		result = append(result, detectedAccelerator{
 			identity: normalizePCIIdentity(filepath.Base(resolved)),
 			value: Accelerator{
 				Kind:            "gpu",
+				UUID:            uuid,
 				Vendor:          stringPtr(vendor),
 				Model:           nonEmptyStringPtr(model),
 				Architecture:    architecture,

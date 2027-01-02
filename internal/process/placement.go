@@ -141,7 +141,8 @@ func isPlacementLLAMAArg(key string) bool {
 func isUnsafePlacedEnvKey(key string) bool {
 	switch strings.ToUpper(key) {
 	case "CUDA_VISIBLE_DEVICES", "HIP_VISIBLE_DEVICES", "ROCR_VISIBLE_DEVICES",
-		"ZE_AFFINITY_MASK", "ONEAPI_DEVICE_SELECTOR", "CUDA_DEVICE_ORDER":
+		"ZE_AFFINITY_MASK", "ONEAPI_DEVICE_SELECTOR", "CUDA_DEVICE_ORDER",
+		"GGML_VK_VISIBLE_DEVICES", "DRI_PRIME", "MESA_VK_DEVICE_SELECT":
 		return true
 	}
 	return isPlacementLLAMAArg(key)
@@ -208,7 +209,7 @@ func validatePlacedArgs(args []string, splitConfigured bool) error {
 				i++
 				value = args[i]
 			}
-			if err := validateTensorOverrides(value, 0); err != nil {
+			if err := validateTensorOverrides(value, "", 0); err != nil {
 				return err
 			}
 			continue
@@ -220,16 +221,31 @@ func validatePlacedArgs(args []string, splitConfigured bool) error {
 	return nil
 }
 
-func validateTensorOverrides(value string, gpuCount int) error {
+// deviceBackend is how llama.cpp names the devices of these GPUs.
+func deviceBackend(gpus []string) string {
+	if len(gpus) > 0 && config.IsPCIGPU(gpus[0]) {
+		return "Vulkan"
+	}
+	return "CUDA"
+}
+
+// validateTensorOverrides accepts either backend when it is not known yet.
+func validateTensorOverrides(value, backend string, gpuCount int) error {
+	if backend == "" {
+		backend = "CUDA"
+		if strings.Contains(value, "=Vulkan") {
+			backend = "Vulkan"
+		}
+	}
 	if value == "" {
-		return fmt.Errorf("override-tensor requires pattern=CUDA<n> entries")
+		return fmt.Errorf("override-tensor requires pattern=%s<n> entries", backend)
 	}
 	for _, entry := range strings.Split(value, ",") {
 		_, destination, ok := strings.Cut(entry, "=")
-		if !ok || !strings.HasPrefix(destination, "CUDA") {
-			return fmt.Errorf("override-tensor destination %q must be CUDA<n>", destination)
+		if !ok || !strings.HasPrefix(destination, backend) {
+			return fmt.Errorf("override-tensor destination %q must be %s<n>", destination, backend)
 		}
-		index, err := strconv.Atoi(strings.TrimPrefix(destination, "CUDA"))
+		index, err := strconv.Atoi(strings.TrimPrefix(destination, backend))
 		if err != nil || index < 0 || (gpuCount > 0 && index >= gpuCount) {
 			return fmt.Errorf("override-tensor destination %q is outside the selected GPU placement", destination)
 		}
@@ -318,7 +334,7 @@ func ValidateGPUCommand(model config.ModelConfig) error {
 	return validatePlacedCommand(model)
 }
 
-func ValidateGPUCommandForGPUs(model config.ModelConfig, gpuCount int) error {
+func ValidateGPUCommandForGPUs(model config.ModelConfig, gpus []string) error {
 	if err := validatePlacedCommand(model); err != nil {
 		return err
 	}
@@ -336,7 +352,7 @@ func ValidateGPUCommandForGPUs(model config.ModelConfig, gpuCount int) error {
 					i++
 					value = args[i]
 				}
-				if err := validateTensorOverrides(value, gpuCount); err != nil {
+				if err := validateTensorOverrides(value, deviceBackend(gpus), len(gpus)); err != nil {
 					return err
 				}
 			}
@@ -457,7 +473,7 @@ func buildPlacedArgs(args []string, plan *GPUPlacement) []string {
 	if !hasDevice {
 		devices := make([]string, len(plan.UUIDs))
 		for i := range devices {
-			devices[i] = "CUDA" + strconv.Itoa(i)
+			devices[i] = deviceBackend(plan.UUIDs) + strconv.Itoa(i)
 		}
 		out = append(out, "--device", strings.Join(devices, ","))
 	}
@@ -491,7 +507,7 @@ func normalizeManagedLlamaArgs(args []string, plan *GPUPlacement) ([]string, err
 				i++
 				value = args[i]
 			}
-			if err := validateTensorOverrides(value, len(plan.UUIDs)); err != nil {
+			if err := validateTensorOverrides(value, deviceBackend(plan.UUIDs), len(plan.UUIDs)); err != nil {
 				return nil, err
 			}
 			out = append(out, "-ot", value)
@@ -514,7 +530,7 @@ func buildPlacedEnv(inherited, configured []string, plan *GPUPlacement) []string
 			env = append(env, entry)
 		}
 	}
-	return append(env, "CUDA_VISIBLE_DEVICES="+strings.Join(plan.UUIDs, ","))
+	return append(env, config.GPUSelector(plan.UUIDs))
 }
 
 func (p *ProcessCommand) EnsureReadyPlaced(ctx context.Context, timeout time.Duration, plan GPUPlacement) error {
@@ -552,7 +568,7 @@ func (p *ProcessCommand) EnsureReadyPlaced(ctx context.Context, timeout time.Dur
 					i++
 					value = args[i]
 				}
-				if err := validateTensorOverrides(value, len(placed.UUIDs)); err != nil {
+				if err := validateTensorOverrides(value, deviceBackend(placed.UUIDs), len(placed.UUIDs)); err != nil {
 					return err
 				}
 			}

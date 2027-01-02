@@ -81,9 +81,8 @@ func inferPoolForGPU(cfg config.Config, uuid string) string {
 	for _, model := range cfg.Models {
 		assigned := ""
 		for _, entry := range model.Env {
-			key, value, ok := strings.Cut(entry, "=")
-			if ok && key == "CUDA_VISIBLE_DEVICES" {
-				assigned = value
+			if gpus, ok := config.SelectedGPU(entry); ok {
+				assigned = gpus
 			}
 		}
 		if normalizedGPUUUID(assigned) != normalizedGPUUUID(uuid) || len(model.Capacities) != 1 {

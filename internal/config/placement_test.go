@@ -600,13 +600,13 @@ func TestConfig_PlacementValidation(t *testing.T) {
 			"empty GPUs",
 			gpusBlock,
 			"          gpus: []\n",
-			"healthy NVIDIA driver",
+			"healthy NVIDIA or AMD driver",
 		},
 		{
 			"missing GPUs",
 			gpusBlock,
 			"          queueTimeoutSeconds: 10\n",
-			"healthy NVIDIA driver",
+			"healthy NVIDIA or AMD driver",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

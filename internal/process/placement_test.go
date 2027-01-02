@@ -634,3 +634,27 @@ func TestProcessPlacement_TTLDisabledForPlacedStarts(t *testing.T) {
 	}
 	waitForState(t, legacy, StateStopped)
 }
+
+func TestPlacement_PCIGPUUsesVulkan(t *testing.T) {
+	plan := &GPUPlacement{UUIDs: []string{"PCI-0000:c4:00.0"}, Bytes: []int64{1 << 30}}
+	args := strings.Join(buildPlacedArgs([]string{"llama-server", "-m", "a.gguf", "-ot", "x=Vulkan0"}, plan), " ")
+	if !strings.Contains(args, "--device Vulkan0 --split-mode none") || strings.Contains(args, "CUDA") {
+		t.Fatalf("args %q", args)
+	}
+	env := buildPlacedEnv([]string{"PATH=/bin", "DRI_PRIME=1", "GGML_VK_VISIBLE_DEVICES=1", "CUDA_VISIBLE_DEVICES=0"}, nil, plan)
+	if !slices.Equal(env, []string{"PATH=/bin", "DRI_PRIME=pci-0000_c4_00_0!"}) {
+		t.Fatalf("env %q", env)
+	}
+
+	model := config.ModelConfig{Cmd: "llama-server -m a.gguf -ot x=Vulkan0", Placement: &config.ModelPlacement{SingleMiB: 1}}
+	if err := ValidateGPUCommandForGPUs(model, plan.UUIDs); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateGPUCommandForGPUs(model, []string{"GPU-a"}); err == nil {
+		t.Fatal("a Vulkan destination was accepted for an NVIDIA GPU")
+	}
+	model.Cmd = "llama-server -m a.gguf -ot x=CUDA0"
+	if err := ValidateGPUCommandForGPUs(model, plan.UUIDs); err == nil {
+		t.Fatal("a CUDA destination was accepted for a Vulkan GPU")
+	}
+}

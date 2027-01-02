@@ -106,6 +106,9 @@ func validPlacementInstance(value string) bool {
 }
 
 func validPlacementUUID(value string) bool {
+	if config.IsPCIGPU(value) {
+		return true
+	}
 	if len(value) != 40 || !strings.HasPrefix(value, "GPU-") {
 		return false
 	}

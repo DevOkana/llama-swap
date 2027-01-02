@@ -3,7 +3,8 @@
 All endpoints below exist only when `routing.router.use: capacity` and
 `routing.router.settings.capacity.placement` are configured. They use the
 existing `operator` access grant. The API returns no prompt text or credentials.
-GPU selectors are stable configured UUIDs, never CUDA indices.
+GPU selectors are stable configured UUIDs, or `PCI-` addresses for AMD GPUs,
+never device indices.
 
 ## State
 

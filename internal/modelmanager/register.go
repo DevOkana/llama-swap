@@ -712,7 +712,7 @@ func insertModel(raw []byte, p *RegisterPlan, note string) ([]byte, string, erro
 		modelText += mi + "  placement:\n" + mi + "    singleMiB: " + strconv.FormatInt(p.PlacementSingleMiB, 10) + "\n"
 	}
 	if p.GPUUUID != "" {
-		modelText += mi + "  env: [" + quote("CUDA_VISIBLE_DEVICES="+p.GPUUUID) + "]\n"
+		modelText += mi + "  env: [" + quote(config.GPUSelector([]string{p.GPUUUID})) + "]\n"
 	}
 	if len(p.Capacities) > 0 {
 		var vals []string
@@ -797,7 +797,7 @@ func insertModel(raw []byte, p *RegisterPlan, note string) ([]byte, string, erro
 		wantModel["placement"] = map[string]any{"singleMiB": int(p.PlacementSingleMiB)}
 	}
 	if p.GPUUUID != "" {
-		wantModel["env"] = []any{"CUDA_VISIBLE_DEVICES=" + p.GPUUUID}
+		wantModel["env"] = []any{config.GPUSelector([]string{p.GPUUUID})}
 	}
 	if len(p.Capacities) > 0 {
 		caps := map[string]any{}
