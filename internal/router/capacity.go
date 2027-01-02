@@ -1,6 +1,7 @@
 package router
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"runtime"
@@ -19,6 +20,10 @@ import (
 type Capacity struct {
 	*baseRouter
 	driverSource *placementDriverSource
+	// launch and shared are nil unless placement is on. shared has the
+	// processes also owned by the router this one replaces.
+	launch map[string]config.ModelConfig
+	shared map[string]bool
 }
 
 func (c *Capacity) StartGPUInventoryMonitor() {
@@ -40,6 +45,13 @@ func NewCapacity(conf config.Config, logs *logmon.Group) (*Capacity, error) {
 // metrics. In placement mode each GPU snapshot merges the latest sample by GPU
 // UUID; a nil metrics source keeps the legacy behavior.
 func NewCapacityWithMetrics(conf config.Config, logs *logmon.Group, metrics MetricSnapshot) (*Capacity, error) {
+	return NewCapacityReplacing(conf, logs, metrics, nil)
+}
+
+// NewCapacityReplacing is NewCapacityWithMetrics for a configuration reload. It
+// reuses the processes of old whose launch does not change. Call TakeOver once
+// old serves no more requests, and only then shut it down.
+func NewCapacityReplacing(conf config.Config, logs *logmon.Group, metrics MetricSnapshot, old *Capacity) (*Capacity, error) {
 	capacity := conf.Routing.Router.Settings.Capacity
 	if capacity != nil && capacity.Placement != nil {
 		if err := config.ResolveAutomaticPlacementGPUs(capacity.Placement); err != nil {
@@ -62,7 +74,8 @@ func NewCapacityWithMetrics(conf config.Config, logs *logmon.Group, metrics Metr
 	var placementConfig scheduler.PlacementConfig
 	var driverSource *placementDriverSource
 	var replicaIDs []string
-	var replicaModels map[string]config.ModelConfig
+	launch := conf.Models
+	var shared map[string]bool
 	if placementEnabled {
 		for _, id := range slices.Sorted(maps.Keys(conf.Models)) {
 			model := conf.Models[id]
@@ -88,9 +101,12 @@ func NewCapacityWithMetrics(conf config.Config, logs *logmon.Group, metrics Metr
 		if err != nil {
 			return nil, err
 		}
-		replicaModels, err = config.PlacementReplicaCommands(conf.Models, conf.StartPort)
+		launch, err = launchConfigs(conf.Models, conf.StartPort)
 		if err != nil {
 			return nil, err
+		}
+		if old != nil {
+			shared = old.sameProcesses(conf, launch, placementGPUs)
 		}
 		replicaIDs = placementReplicaIDs(conf.Models)
 	}
@@ -101,9 +117,11 @@ func NewCapacityWithMetrics(conf config.Config, logs *logmon.Group, metrics Metr
 	if err != nil {
 		return nil, fmt.Errorf("creating base router: %w", err)
 	}
+	base.procCancels = make(map[string]context.CancelFunc, len(launch))
 	cleanup := func() {
 		base.shutdownFn()
 		base.procCancel()
+		base.cancelProcesses(shared)
 	}
 	base.contexts = make(map[string]*contextFiles)
 	for id, model := range conf.Models {
@@ -116,26 +134,25 @@ func NewCapacityWithMetrics(conf config.Config, logs *logmon.Group, metrics Metr
 			base.contexts[id] = files
 		}
 	}
-	for id, model := range conf.Models {
-		p, err := process.New(base.procCtx, id, model, logmon.NewWriter(logs.UpstreamLogs), logs.ProxyLogs)
+	for id, model := range launch {
+		if shared[id] {
+			processes[id], base.procCancels[id] = old.processes[id], old.procCancels[id]
+			continue
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		p, err := process.New(ctx, id, model, logmon.NewWriter(logs.UpstreamLogs), logs.ProxyLogs)
 		if err != nil {
+			cancel()
 			cleanup()
 			return nil, fmt.Errorf("creating process for %q: %w", id, err)
 		}
-		processes[id] = p
+		processes[id], base.procCancels[id] = p, cancel
 	}
 	if len(replicaIDs) > 0 {
 		base.logicalByProcess = make(map[string]string, len(replicaIDs))
 	}
 	for _, id := range replicaIDs {
-		physical := scheduler.ReplicaKey(id)
-		p, err := process.New(base.procCtx, physical, replicaModels[id], logmon.NewWriter(logs.UpstreamLogs), logs.ProxyLogs)
-		if err != nil {
-			cleanup()
-			return nil, fmt.Errorf("creating replica process for %q: %w", id, err)
-		}
-		processes[physical] = p
-		base.logicalByProcess[physical] = id
+		base.logicalByProcess[scheduler.ReplicaKey(id)] = id
 	}
 	if placementEnabled {
 		fifo, ok := base.schedule.(*scheduler.FIFO)
@@ -183,6 +200,7 @@ func NewCapacityWithMetrics(conf config.Config, logs *logmon.Group, metrics Metr
 			}
 			return gpus
 		}
+		placementConfig.Adopts = len(shared) > 0
 		if err := fifo.EnablePlacement(placementConfig); err != nil {
 			cleanup()
 			return nil, fmt.Errorf("enabling capacity placement: %w", err)
@@ -211,7 +229,11 @@ func NewCapacityWithMetrics(conf config.Config, logs *logmon.Group, metrics Metr
 		})
 	}
 	go base.run()
-	return &Capacity{baseRouter: base, driverSource: driverSource}, nil
+	c := &Capacity{baseRouter: base, driverSource: driverSource, shared: shared}
+	if placementEnabled {
+		c.launch = launch
+	}
+	return c, nil
 }
 
 type capacitySwapper struct {

@@ -840,3 +840,67 @@ func TestRouting_HostMemory(t *testing.T) {
 		raw = string(next)
 	}
 }
+
+// keepingRuntime keeps the loaded models that a reload does not change.
+type keepingRuntime struct {
+	*fakeRuntime
+	stops func(config.Config) []string
+}
+
+func (k keepingRuntime) ReloadStops(c config.Config) []string { return k.stops(c) }
+
+func TestEditPlacement_WaitsOnlyForModelsItStops(t *testing.T) {
+	m, path, raw, rt := newPlacementEditManager(t)
+	rt.running = []string{"other"}
+	attach := func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		m.runtime = keepingRuntime{rt, func(c config.Config) []string {
+			if c.Models["a"].Placement.SingleMiB == 9000 {
+				return []string{"a"}
+			}
+			return nil
+		}}
+	}
+	attach()
+	if m.idle() == "" {
+		t.Fatal("a task that needs every model unloaded must still wait")
+	}
+
+	apply := func(mib string) *httptest.ResponseRecorder {
+		t.Helper()
+		saved, _ := os.ReadFile(path)
+		w, req := previewEdit(t, m, editRequest{ID: "a", Base: sha(saved), Changes: map[string]string{"placement.singleMiB": mib}})
+		if w.Code != http.StatusOK {
+			t.Fatalf("preview: %d %s", w.Code, w.Body)
+		}
+		if w = call(m, "POST", "/api/manager/edit/apply", "secret", req, nil); w.Code != http.StatusAccepted {
+			t.Fatalf("apply: %d %s", w.Code, w.Body)
+		}
+		return w
+	}
+	waitEditTask(t, m, apply("8100"))
+	if saved, _ := os.ReadFile(path); string(saved) == raw {
+		t.Fatal("not saved")
+	}
+
+	attach()
+	w := apply("9000")
+	var task Task
+	if err := json.Unmarshal(w.Body.Bytes(), &task); err != nil {
+		t.Fatal(err)
+	}
+	defer m.queue.cancel(task.ID)
+	for i := 0; m.waitingChange.Load() == nil; i++ {
+		if i == 400 {
+			t.Fatal("the task does not wait for the model it changes")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got := blockingModels(m.runtime, m.waitingChange.Load()); !slices.Equal(got, []string{"a"}) {
+		t.Fatalf("blocking=%v want only a", got)
+	}
+	if saved, _ := os.ReadFile(path); strings.Contains(string(saved), "9000") {
+		t.Fatal("saved while the model it changes is loaded")
+	}
+}
