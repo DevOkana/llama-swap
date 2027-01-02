@@ -107,6 +107,52 @@ func TestSplit_CostsMatchTheEstimate(t *testing.T) {
 	}
 }
 
+// What llama.cpp reported for the first of two GPUs, in MiB.
+func TestSplit_ComputeCoversMeasuredBuffers(t *testing.T) {
+	for _, m := range []struct {
+		name                       string
+		ctx, seqs, ubatch, embd, k int64
+		measured                   float64
+	}{
+		{"hybrid 27B", 262144, 1, 1024, 5120, 1024, 3492.16},
+		{"hybrid 27B", 262144, 1, 256, 5120, 1024, 1641.04},
+		{"hybrid 27B", 32768, 1, 512, 5120, 1024, 466.08},
+		{"hybrid 27B", 262144, 2, 1024, 5120, 1024, 2468.16},
+		{"hybrid 27B", 131072, 4, 512, 5120, 1024, 850.08},
+		{"MoE 30B", 131072, 1, 1024, 2048, 512, 1496.11},
+		{"MoE 30B", 32768, 1, 512, 2048, 512, 300.05},
+		{"sliding window 26B", 131072, 1, 1024, 2816, 1024, 1805.44},
+		{"sliding window 26B", 32768, 1, 1024, 2816, 1024, 690.69},
+		{"dense 14B", 131072, 1, 1024, 5120, 1024, 1876.11},
+		{"dense 7B", 32768, 1, 512, 4096, 1024, 392.05},
+	} {
+		got := splitComputeBytes(m.ctx, m.ctx/m.seqs, m.ubatch, m.embd, m.k) / (1 << 20)
+		if got < m.measured || got > m.measured*1.3 {
+			t.Errorf("%s, context %d, %d sequences, batch %d: %.0f MiB, measured %.0f", m.name, m.ctx, m.seqs, m.ubatch, got, m.measured)
+		}
+	}
+}
+
+func TestSplit_BuffersFollowTheBatch(t *testing.T) {
+	each := func(cmd string) float64 {
+		e, err := estimate([]*ggufHeader{splitModel(even(40, 1)...)}, 0, 262144, "q8_0", 0, 0, cmd)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e.split.each / (1 << 20)
+	}
+	small, large := each("llama-server -ngl all -np 1 -ub 512"), each("llama-server -ngl all -np 1 -ub 1024")
+	if large-small < 1024 {
+		t.Fatalf("batch 512 reserves %.0f MiB, batch 1024 %.0f", small, large)
+	}
+	if two := each("llama-server -ngl all -np 2 -ub 1024"); two >= large {
+		t.Fatalf("two sequences share the context: %.0f MiB, one alone %.0f", two, large)
+	}
+	if shared := each("llama-server -ngl all -np 2 -kvu -ub 1024"); shared != large {
+		t.Fatalf("unified context: %.0f MiB, want %.0f", shared, large)
+	}
+}
+
 func TestSplit_Plan(t *testing.T) {
 	for name, tc := range map[string]struct {
 		model  *ggufHeader

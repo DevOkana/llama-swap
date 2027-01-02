@@ -42,6 +42,23 @@ type splitCosts struct {
 	blocked string    // why the model cannot be divided
 }
 
+// splitRuntimeMiB covers what the driver keeps per GPU for the process. About
+// 190 MiB were measured with CUDA.
+const splitRuntimeMiB = 256
+
+// splitComputeBytes bounds the compute buffer of each GPU. A model divided by
+// layers runs as a pipeline: llama.cpp keeps four copies of its inputs, and the
+// attention mask alone is two bytes per context token and batch token. Each GPU
+// also unpacks the keys of one layer, and its work buffers follow the width of
+// the model. The factor for those bounds what llama.cpp reported for dense, MoE
+// and hybrid models.
+func splitComputeBytes(ctx, seqCtx, ubatch, embd, keySize int64) float64 {
+	const copies, maskBytes, floatBytes, widths = 4, 2, 4, 28
+	return float64(copies*maskBytes)*float64(seqCtx)*float64(ubatch) +
+		float64(floatBytes)*float64(keySize)*float64(ctx) +
+		float64(widths*floatBytes)*float64(embd)*float64(ubatch)
+}
+
 // splitBlocked reports launch options that change where layers go, which the
 // planner does not model.
 func splitBlocked(cmd string, pl placement, layers int) string {

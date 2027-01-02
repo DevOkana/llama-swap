@@ -199,6 +199,7 @@ func estimate(parts []*ggufHeader, mmprojBytes int64, ctx int, kvType string, vr
 		swaTokens = min(int64(ctx), (nSWA*int64(pl.seqs)+int64(pl.ubatch)+255)/256*256)
 	}
 	var kvBytes, kvBytesCPU, fullBytesToken float64
+	var keySize int64 // largest key of one token in one layer
 	for il := range layers {
 		if kvHeads[il] < 0 || kvHeads[il] > 1<<20 {
 			return nil, fmt.Errorf("invalid KV head count")
@@ -207,6 +208,7 @@ func estimate(parts []*ggufHeader, mmprojBytes int64, ctx int, kvType string, vr
 			continue
 		}
 		e.AttnLayers++
+		keySize = max(keySize, kvHeads[il]*max(kLen, kLenSWA))
 		perToken, tokens := float64(kvHeads[il]*(kLen+vLen))*bpe, int64(ctx)
 		if swa[il] != 0 && nSWA > 0 {
 			perToken, tokens = float64(kvHeads[il]*(kLenSWA+vLenSWA))*bpe, swaTokens
@@ -254,7 +256,12 @@ func estimate(parts []*ggufHeader, mmprojBytes int64, ctx int, kvType string, vr
 		e.ComputeGiB = computeOverheadGiB
 	}
 	e.VRAMGiB = e.GPUGiB + (e.KVGiB - e.KVCPUGiB) + mmGPU + e.ComputeGiB
-	e.split.first, e.split.each = mmGPU*gib, e.ComputeGiB*gib
+	seqCtx := int64(ctx)
+	if !pl.unified {
+		seqCtx /= int64(max(1, pl.seqs))
+	}
+	e.split.first = mmGPU * gib
+	e.split.each = max(e.ComputeGiB*gib, splitComputeBytes(int64(ctx), seqCtx, int64(pl.ubatch), embd, keySize)+splitRuntimeMiB*(1<<20))
 	if pl.specMTP {
 		draftTokens := pl.specNMax
 		if draftTokens == 0 {

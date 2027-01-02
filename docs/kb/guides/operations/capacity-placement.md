@@ -182,6 +182,11 @@ KV cache on the CPU, places tensors by hand, uses a split mode other than
 rest can also be refused: the memory reserved for them would bring more layers
 to the same GPU.
 
+Long contexts and large batches (`-ub`) cost more when a model is divided:
+llama.cpp keeps four copies of its inputs on each GPU and in host RAM. With a
+262,144-token context, a batch of 1024 took 3.4 GiB per GPU and 2.2 GiB of RAM.
+Lower `-ub` if it does not fit.
+
 A divided model is one process with one set of slots, and it cannot have a
 second copy. It needs room on both GPUs at the same time. Check the real use in
 **Models** after the first long request: these amounts are an estimate.
