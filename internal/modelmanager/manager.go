@@ -61,9 +61,11 @@ type Manager struct {
 	applyMu         sync.Mutex
 	configTaskSem   chan struct{}
 	configTaskOwner atomic.Pointer[Task]
-	auditMu         sync.Mutex
-	hf              *hfClient
-	queue           *taskQueue
+	// waitingChange is the configuration a task waits to save, if known.
+	waitingChange atomic.Pointer[config.Config]
+	auditMu       sync.Mutex
+	hf            *hfClient
+	queue         *taskQueue
 
 	cacheMu sync.Mutex
 	headers map[string]*ggufHeader
@@ -1441,7 +1443,12 @@ func (m *Manager) runDownload(ctx context.Context, task *Task, dir config.ModelM
 }
 
 // idle reports why the GPU host is not idle, or "" when it is.
-func (m *Manager) idle() string {
+func (m *Manager) idle() string { return m.busy(nil) }
+
+// busy reports why the configuration cannot change to next now, or "" when it
+// can. Loaded models that next does not change stay loaded, so they do not
+// count. A nil next counts every loaded model.
+func (m *Manager) busy(next *config.Config) string {
 	m.mu.RLock()
 	rt, retiring := m.runtime, m.retiring != nil
 	m.mu.RUnlock()
@@ -1451,13 +1458,22 @@ func (m *Manager) idle() string {
 	if rt == nil {
 		return "server not ready"
 	}
-	if running := rt.RunningModels(); len(running) > 0 {
+	if running := blockingModels(rt, next); len(running) > 0 {
 		return "models are loaded: " + strings.Join(running, ", ")
 	}
 	if n := rt.InflightCount(); n > 0 {
 		return fmt.Sprintf("%d requests in flight", n)
 	}
 	return ""
+}
+
+// blockingModels lists the loaded models that a change to next has to wait for.
+func blockingModels(rt Runtime, next *config.Config) []string {
+	running := rt.RunningModels()
+	if keeper, ok := rt.(interface{ ReloadStops(config.Config) []string }); ok && next != nil && len(running) > 0 {
+		return keeper.ReloadStops(*next)
+	}
+	return running
 }
 
 func (m *Manager) handleRegister(w http.ResponseWriter, r *http.Request, actor string, apply bool) {
@@ -1515,7 +1531,7 @@ func (m *Manager) handleRegister(w http.ResponseWriter, r *http.Request, actor s
 		writeErr(w, http.StatusConflict, errors.New("the registration changed since the preview: preview again"))
 		return
 	}
-	if why := m.idle(); why != "" {
+	if why := m.busy(&candidate); why != "" {
 		writeErr(w, http.StatusConflict, fmt.Errorf("reload deferred, %s; retry when idle", why))
 		return
 	}

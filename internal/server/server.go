@@ -292,6 +292,12 @@ type BuildInfo struct {
 // New starts no models. Call StartPreload once this server is the only one
 // running, so a reload never has two servers loading models.
 func New(cfg config.Config, logs *logmon.Group, perfCtl *perf.Controller, st store.Store, build BuildInfo, hardware *hw.HardwareSnapshot, refs *docagent.Docs, code *sourcecode.Provider) (*Server, error) {
+	return NewReplacing(nil, cfg, logs, perfCtl, st, build, hardware, refs, code)
+}
+
+// NewReplacing is New for a configuration reload. After old serves no more
+// requests, call TakeOver and then shut old down.
+func NewReplacing(old *Server, cfg config.Config, logs *logmon.Group, perfCtl *perf.Controller, st store.Store, build BuildInfo, hardware *hw.HardwareSnapshot, refs *docagent.Docs, code *sourcecode.Provider) (*Server, error) {
 	authHooks, err := auth.NewHooks(cfg.EffectiveAuth(), logs.ProxyLogs)
 	if err != nil {
 		return nil, fmt.Errorf("building auth hooks: %w", err)
@@ -310,7 +316,11 @@ func New(cfg config.Config, logs *logmon.Group, perfCtl *perf.Controller, st sto
 		if perfCtl != nil {
 			metrics = perfCtl
 		}
-		local, err = router.NewCapacityWithMetrics(cfg, logs, metrics)
+		var replaced *router.Capacity
+		if old != nil {
+			replaced, _ = old.local.(*router.Capacity)
+		}
+		local, err = router.NewCapacityReplacing(cfg, logs, metrics, replaced)
 		if err != nil {
 			return nil, fmt.Errorf("creating capacity router: %w", err)
 		}
@@ -800,6 +810,24 @@ func tailcatModelAllowed(models []string, id string) bool {
 		}
 	}
 	return false
+}
+
+// TakeOver keeps the loaded models of old that the new configuration does not
+// change. old must be the server this one was created to replace, with no
+// requests left.
+func (s *Server) TakeOver(old *Server) {
+	from, ok := old.local.(*router.Capacity)
+	to, ok2 := s.local.(*router.Capacity)
+	if !ok || !ok2 {
+		return
+	}
+	kept, err := to.TakeOver(from)
+	if err != nil {
+		s.logs.ProxyLogs.Errorf("reload: %v", err)
+	}
+	if len(kept) > 0 {
+		s.logs.ProxyLogs.Infof("reload: still loaded: %s", strings.Join(kept, ", "))
+	}
 }
 
 // CloseStreams cancels long-lived response streams (Server-Sent Events) so a

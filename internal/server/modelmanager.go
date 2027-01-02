@@ -39,6 +39,14 @@ func (s *Server) RunningModels() []string {
 	return out
 }
 
+// ReloadStops returns the loaded models that a reload to cfg would stop.
+func (s *Server) ReloadStops(cfg config.Config) []string {
+	if capacity, ok := s.local.(*router.Capacity); ok {
+		return capacity.ReloadStops(cfg)
+	}
+	return s.RunningModels()
+}
+
 // RunningModelConfigs returns the configs associated with loaded local
 // processes, including models retained by a retiring router.
 func (s *Server) RunningModelConfigs() map[string]config.ModelConfig {

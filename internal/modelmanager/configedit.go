@@ -30,6 +30,12 @@ type configChange struct {
 
 // waitIdle blocks until no model is loaded and no request is in flight.
 func (m *Manager) waitIdle(ctx context.Context, t *Task) (func(), error) {
+	return m.waitToChange(ctx, t, nil)
+}
+
+// waitToChange is waitIdle for a change that only replaces the configuration:
+// it does not wait for the loaded models that next leaves as they are.
+func (m *Manager) waitToChange(ctx context.Context, t *Task, next *config.Config) (func(), error) {
 	if diskTask(t.Kind) {
 		m.queue.yieldDisk(t)
 	}
@@ -53,8 +59,10 @@ func (m *Manager) waitIdle(ctx context.Context, t *Task) (func(), error) {
 		m.configTaskOwner.CompareAndSwap(t, nil)
 		<-m.configTaskSem
 	}
+	m.waitingChange.Store(next)
+	defer m.waitingChange.Store(nil)
 	for {
-		why := m.idle()
+		why := m.busy(next)
 		if why == "" {
 			if err := ctx.Err(); err != nil {
 				release()
@@ -98,7 +106,7 @@ func (m *Manager) changeConfig(actor string, c configChange) (string, error) {
 	if err := c.check(cfg); err != nil {
 		return "", err
 	}
-	if why := m.idle(); why != "" {
+	if why := m.busy(&cfg); why != "" {
 		return "", fmt.Errorf("config not changed, %s", why)
 	}
 	if c.ctx != nil && c.ctx.Err() != nil {
