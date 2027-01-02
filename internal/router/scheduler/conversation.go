@@ -114,12 +114,8 @@ func (s *FIFO) keepConversation(req HandlerReq, canonical string, snapshot Snaps
 		}
 		if inst.State == InstanceReady {
 			decision.Instance = inst.Key
-			slot := s.placement.residents[inst.Key].slots[index]
-			home := inst.Key
-			if slot.requestID != "" {
-				home = ""
-			}
-			if quickest, ok := s.quickestCopy(req, canonical, snapshot, compatible, home, slot.tokens); ok {
+			tokens := s.placement.residents[inst.Key].slots[index].tokens
+			if quickest, ok := s.quickestCopy(req, canonical, snapshot, compatible, inst.Key, tokens); ok {
 				decision.Instance = quickest.Key
 			}
 			return decision
