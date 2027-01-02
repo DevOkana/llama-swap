@@ -57,6 +57,10 @@ type modelCapacity struct {
 	PlacementSingleMiB    int64            `json:"placementSingleMiB,omitempty"`
 	SuggestedSingleMiB    int64            `json:"suggestedSingleMiB,omitempty"`
 	PlacementSplitMiB     map[string]int64 `json:"placementSplitMiB,omitempty"`
+	// SuggestedSplit divides a model that does not fit on any one GPU, and
+	// SplitNote says why it cannot be divided.
+	SuggestedSplit *SplitPlan `json:"suggestedSplit,omitempty"`
+	SplitNote      string     `json:"splitNote,omitempty"`
 }
 
 // launchArgs reads what the estimate needs from a llama-server command.
@@ -199,6 +203,19 @@ func (m *Manager) capacities(cfg config.Config, raw []byte, suggest bool, vram, 
 		c.Estimated, c.ModelFiles = true, files
 		c.VRAMMiB, c.RAMMiB = toMiB(e.VRAMGiB), toMiB(e.RAMGiB)
 		c.SuggestedSingleMiB = placementReservationMiB(e.VRAMGiB*1024, placementMarginMiB(cfg, ""))
+		if gpus := placementGPUs(cfg); len(gpus) > 0 && len(c.PlacementSplitMiB) == 0 {
+			var largest int64
+			for _, gpu := range gpus {
+				largest = max(largest, usableMiB(gpu))
+			}
+			if largest > 0 && c.SuggestedSingleMiB > largest {
+				plan, err := planSplit(e, gpus)
+				if err != nil {
+					c.SplitNote = err.Error()
+				}
+				c.SuggestedSplit = plan
+			}
+		}
 		c.CPUMiB = toMiB(e.CPUGiB + e.KVCPUGiB)
 		c.LazyMiB = toMiB(e.LazyGiB)
 		if suggest && e.CPUGiB > 0 {

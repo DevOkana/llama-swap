@@ -1,9 +1,9 @@
 <script lang="ts">
   import { t, intlLocale } from "$lib/i18n/index.svelte.js";
-  import { memoryParts, type Estimate } from "$lib/manager";
+  import { memoryParts, type Estimate, type SplitPlan } from "$lib/manager";
   import { useManager } from "$lib/managerStore.svelte";
   const m = useManager();
-  let { estimate: e }: { estimate: Estimate } = $props();
+  let { estimate: e, split }: { estimate: Estimate; split?: SplitPlan } = $props();
   let parts = $derived(memoryParts(e));
   const fits = $derived({ ok: t("estimatecard.fits"), tight: t("estimatecard.tight"), no: t("estimatecard.does_not_fit") });
   const gib = (n: number) =>
@@ -48,11 +48,15 @@
       {fits[e.fit]}
     </strong>
     {#if m.status}
-      {@render meter(t("estimatecard.vram_per_gpu"), e.vramGiB, m.status.vramGiB)}
+      {#if split}
+        {@render meter(t("estimatecard.vram_of_both_gpus"), e.vramGiB, split.gpus.reduce((sum, gpu) => sum + gpu.usableMiB, 0) / 1024)}
+      {:else}
+        {@render meter(t("estimatecard.vram_per_gpu"), e.vramGiB, m.status.vramGiB)}
+      {/if}
       {@render meter("RAM", e.ramGiB, m.status.ramGiB)}
     {/if}
   </div>
-  <p class="text-muted-foreground">{t("estimatecard.vram_fit_is_compared_against_one_gpu_not_the_combined_memory_of_all_ca")}</p>
+  {#if !split}<p class="text-muted-foreground">{t("estimatecard.vram_fit_is_compared_against_one_gpu_not_the_combined_memory_of_all_ca")}</p>{/if}
   <div>
     {e.arch} · {gib(e.weightsGiB)} {t("estimatecard.of_weights")} {e.gpuLayers}/{e.layers} {t("estimatecard.layers_on_gpu")} {e.ctx.toLocaleString(intlLocale())} tokens ·
     {e.kvType}
