@@ -499,13 +499,10 @@ func (s *FIFO) grantError(req HandlerReq, err error) {
 // post-admission error.
 func (s *FIFO) admit(req HandlerReq) bool {
 	limit := s.limit(req.Model)
-	if s.reserved[req.Model] >= limit && len(s.queued) > 0 {
-		// A retry can arrive before OnCancel frees its place in the queue.
-		before := len(s.queued)
-		s.queued = slices.DeleteFunc(s.queued, s.releaseCancelled)
-		if len(s.queued) != before {
-			broadcastQueuePositions(s.queued)
-		}
+	if s.reserved[req.Model] >= limit && slices.ContainsFunc(s.queued, reqCancelled) {
+		// A retry can arrive before OnCancel frees its place in the queue. The
+		// caller that left may also have been holding back others.
+		s.drainQueue()
 	}
 	if s.reserved[req.Model] >= limit {
 		s.rejectAdmission(req, swaputil.ConcurrencyLimitError{})
