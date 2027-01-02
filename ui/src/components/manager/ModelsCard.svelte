@@ -9,11 +9,9 @@
   const globalText = $derived(globalTTL > 0 ? `${globalTTL} s` : t("modelscard.never_unload"));
 </script>
 
-<RoutingPartCard {m} part="models" title={m.routingDraft?.use === "capacity" ? t("modelscard.models") : t("modelscard.models_and_groups")} confirm={t("modelscard.groups_and_idle_unload_times_are_written_to_the_config")}>
+<RoutingPartCard {m} part="models" title={t("modelscard.models_and_groups")} confirm={t("modelscard.groups_and_idle_unload_times_are_written_to_the_config")}>
   {#if m.routingDraft}
-    {#if m.routingDraft.use !== "capacity"}
-      <SettingsGroups bind:draft={m.routingDraft} active={m.routingDraft.use === "group"} />
-    {/if}
+    <SettingsGroups bind:draft={m.routingDraft} active={m.routingDraft.use === "group"} />
     <div class="min-w-0 space-y-2">
       <h5 class="font-medium">{t("modelscard.models")}</h5>
       <div class="overflow-x-auto">
@@ -21,7 +19,7 @@
           <thead class="text-muted-foreground">
             <tr>
               <th class="py-1 font-normal">{t("modelscard.model")}</th>
-              {#if m.routingDraft.use !== "capacity"}<th class="px-1 font-normal sm:px-2">{t("modelscard.group")}</th>{/if}
+              <th class="px-1 font-normal sm:px-2">{t("modelscard.group")}</th>
               <th class="px-1 font-normal sm:px-2" title={t("modelscard.seconds_without_requests_before_the_model_is_unloaded_0_never")}
                 >{t("modelscard.idle_s")}</th
               >
@@ -31,7 +29,7 @@
             {#each m.routingDraft.rows as row (row.id)}
               <tr>
                 <td class="py-1 font-mono break-all">{row.id}</td>
-                {#if m.routingDraft.use !== "capacity"}<td class="px-1 sm:px-2">
+                <td class="px-1 sm:px-2">
                   <select
                     class="h-7 max-w-28 rounded-md border border-input bg-background px-1.5 text-xs sm:max-w-none"
                     aria-label={t("modelscard.group_of", { model: row.id })}
@@ -40,7 +38,7 @@
                     <option value="">{t("modelscard.no_group")}</option>
                     {#each m.routingDraft.groups as g (g.name)}<option value={g.name}>{g.name}</option>{/each}
                   </select>
-                </td>{/if}
+                </td>
                 <td class="px-1 sm:px-2">
                   <Input
                     class="h-7 w-20 text-xs sm:w-32"

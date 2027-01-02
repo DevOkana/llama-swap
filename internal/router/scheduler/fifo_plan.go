@@ -192,7 +192,7 @@ func (s *FIFO) placementPlanForContext(canonical string, contextTokens int, now 
 		!s.replicaAdmissionAllowed(canonical, s.placementQueueDemand(canonical, &HandlerReq{Model: canonical})) {
 		return Decision{Action: ActionWait, Reason: ReasonCompatibleSaturated, Instance: canonical, Context: request.Signature.Context}, true
 	}
-	return decision, true
+	return s.hostPlan(HandlerReq{Model: canonical}, canonical, decision, snapshot), true
 }
 
 // placementPlanForRequest preserves the request's retry constraints while
@@ -207,7 +207,8 @@ func (s *FIFO) placementPlanForRequest(req HandlerReq, canonical string, now tim
 }
 
 func (s *FIFO) placementPlanForRequestSnapshot(req HandlerReq, canonical string, now time.Time, snapshot Snapshot) (Decision, bool) {
-	return s.planPlacementRequestSnapshot(req, canonical, now, snapshot, true)
+	d, ok := s.planPlacementRequestSnapshot(req, canonical, now, snapshot, true)
+	return s.hostPlan(req, canonical, d, snapshot), ok
 }
 
 func (s *FIFO) plannerForPolicy(policy PlacementPolicy) PhysicalPlanner {

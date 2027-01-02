@@ -787,3 +787,56 @@ func TestEditPlacement_SavedContexts(t *testing.T) {
 		t.Fatalf("still there after turning it off: %v", err)
 	}
 }
+
+func TestEditPlacement_ContextsInRAM(t *testing.T) {
+	_, _, raw, _ := newPlacementEditManager(t)
+	raw = strings.Replace(raw, "--model /m/a.gguf", "--model /m/a.gguf -cdisk=64", 1)
+	const key = "placement.contextsInRAM"
+	for _, change := range []struct{ before, after string }{{"false", "true"}, {"true", "false"}} {
+		cfg, err := config.LoadConfigFromReader(strings.NewReader(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc yaml.Node
+		if err := yaml.Unmarshal([]byte(raw), &doc); err != nil {
+			t.Fatal(err)
+		}
+		f := editForm{Values: map[string]string{}, Choices: map[string][]string{}}
+		addPlacementFields(&f, "a", child(child(doc.Content[0], "models"), "a"), cfg)
+		if !f.ContextRAMFlags || f.Values[key] != change.before {
+			t.Fatalf("flags=%v, contextsInRAM=%q", f.ContextRAMFlags, f.Values[key])
+		}
+		out, err := editPlacement([]byte(raw), "a", cfg, map[string]string{key: change.after})
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw = string(out)
+	}
+	if !strings.Contains(raw, "--model /m/a.gguf -cdisk=64") {
+		t.Fatal("switch changed the saved command")
+	}
+	if strings.Contains(raw, "contextsInRAM") {
+		t.Fatal("default should be omitted")
+	}
+}
+
+func TestRouting_HostMemory(t *testing.T) {
+	_, path, raw, _ := newPlacementEditManager(t)
+	for _, enabled := range []bool{true, false} {
+		next, err := setRouting([]byte(raw), routingRequest{Use: "capacity", CheckHostMemory: &enabled})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, next, 0600); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := config.LoadConfig(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Routing.Router.Settings.Capacity.Placement.CheckHostMemory != enabled {
+			t.Fatal(string(next))
+		}
+		raw = string(next)
+	}
+}

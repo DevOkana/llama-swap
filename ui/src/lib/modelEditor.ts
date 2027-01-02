@@ -6,6 +6,7 @@ import { t, intlLocale } from "$lib/i18n/index.svelte.js";
 export type ReplicaSetting = { value?: number; source: "manual" | "measured" | "detected" | "pending" | "automatic" };
 
 export type EditForm = {
+  contextRAMFlags?: boolean;
   replicaSettings?: Record<string, ReplicaSetting>;
   id: string;
   base: string;
@@ -29,8 +30,6 @@ export const sourceFields = { repo: "source.repo", tags: "source.tags" } as cons
 export const capabilityField = (name: CapabilityName) => `capabilities.${name}`;
 
 export const labels: Record<string, MessageKey> = {
-  loadWith: "modeleditor.section_load_with",
-  loadWithBoth: "modeleditor.load_with_both",
   name: "modeleditor.field_display_name",
   description: "modeleditor.field_description",
   aliases: "modeleditor.field_aliases_comma_separated",
@@ -59,6 +58,7 @@ export const placement = {
   queue: "placement.replicaQueueThreshold",
   replicaTTL: "placement.replicaTTLSeconds",
   savings: "placement.replicaMinSavingsSeconds",
+  ram: "placement.contextsInRAM",
   saved: "placement.savedContextsMiB",
   protected: "placement.protected",
   policyMode: "placement.policy.mode",
@@ -72,6 +72,7 @@ export const placementLabels: Record<string, MessageKey> = {
   [placement.queue]: "modeleditor.field_waiting_requests_before_a_second_copy",
   [placement.replicaTTL]: "modeleditor.field_unload_the_copy_after_idle_seconds",
   [placement.savings]: "modeleditor.field_minimum_saving_seconds",
+  [placement.ram]: "modeleditor.contexts_in_ram",
   [placement.saved]: "modeleditor.field_saved_contexts",
   [placement.protected]: "modeleditor.field_eviction_protection",
   [placement.policyMode]: "modeleditor.field_default_gpu_policy",
@@ -83,13 +84,6 @@ export const placementChoices: Record<string, string[]> = {
   [placement.protected]: ["false", "true"],
   [placement.policyMode]: ["auto", "prefer", "force", "split"],
 };
-
-export const splitList = (value: string) => value.split(",").map((item) => item.trim()).filter(Boolean);
-
-export function toggleInList(value: string, item: string) {
-  const list = splitList(value);
-  return (list.includes(item) ? list.filter((other) => other !== item) : [...list, item]).join(", ");
-}
 
 export function hasPlacement(values: Record<string, string>) {
   return Object.keys(values).some((key) => key.startsWith("placement."));
@@ -119,18 +113,19 @@ function mib(value: string) {
 
 export function displayValue(key: string, value: string, gpus?: readonly { uuid: string }[]) {
   if (key === "unlisted") return value === "true" ? t("modeleditor.unlisted") : t("modeleditor.listed");
-  if (key === "loadWithBoth" || key.startsWith("capabilities.")) return value === "true" ? t("modeleditor.yes") : t("modeleditor.no");
+  if (key.startsWith("capabilities.")) return value === "true" ? t("modeleditor.yes") : t("modeleditor.no");
   if (key === sourceFields.repo || key === sourceFields.tags) return value || t("modeleditor.none");
   if (key === "ttl" && value === "-1") return t("modeleditor.global_timeout");
   if (key === "ttl" && value === "0") return t("modeleditor.never_unload");
   if (replicaFields.includes(key) && value === "auto") return t("modeleditor.automatic_2");
   if (key === placement.single || key === placement.saved) return value === "0" ? t("modeleditor.disabled") : mib(value);
   if (key === placement.replicas) return { "0": t("modeleditor.default_one_copy"), "1": t("modeleditor.one_copy"), "2": t("modeleditor.up_to_two_copies") }[value] ?? value;
+  if (key === placement.ram) return value === "true" ? t("modeleditor.yes") : t("modeleditor.no");
   if (key === placement.protected) return value === "true" ? t("modeleditor.protected") : t("modeleditor.not_protected");
   if (key === placement.policyMode) return { auto: t("modeleditor.policy_auto"), prefer: t("modeleditor.policy_prefer"), force: t("modeleditor.policy_force"), split: t("modeleditor.policy_split") }[value || "auto"] ?? value;
   if (key === placement.policyGpus) return value ? value.split(",").map((id) => gpuName(id.trim(), gpus)).join(", ") : t("modeleditor.none");
   if (key.startsWith(placement.split)) return value === "0" ? t("modeleditor.not_used") : mib(value);
-  return value || (key === "projector" || key === "group" || key === "loadWith" ? t("modeleditor.none") : t("modeleditor.default_2"));
+  return value || (key === "projector" || key === "group" ? t("modeleditor.none") : t("modeleditor.default_2"));
 }
 
 export const replicaFields = [placement.queue, placement.replicaTTL, placement.savings] as readonly string[];

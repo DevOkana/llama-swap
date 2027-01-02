@@ -46,7 +46,7 @@
       if (!known) return t("modeleditor.auto_open_pending");
       return setting.value === undefined ? t("modeleditor.auto_open_not_worthwhile") : t("modeleditor.auto_open_now", { count: setting.value });
     }
-    return known && setting.value !== undefined ? t("modeleditor.auto_close_now", { count: Math.round(setting.value) }) : t("modeleditor.auto_close_pending");
+    return t("modeleditor.auto_close");
   }
 </script>
 
@@ -145,6 +145,18 @@
       </select>
       <span class="text-muted-foreground">{t("modeleditor.protected_models_skip_automatic_eviction_and_idle_unload")}</span>
     </label>
+  {/if}
+  {#if placement.ram in form.values}
+    <div class="flex items-start justify-between gap-4 pr-3 sm:col-span-2">
+      <div class="space-y-1">
+        <label for="ram-contexts-switch" class="text-sm">{fieldLabel(placement.ram)}</label>
+        <p class="text-xs text-muted-foreground">{t("modeleditor.contexts_in_ram_hint")}</p>
+        {#if form.contextRAMFlags}
+          <p class="text-xs">{t("modeleditor.contexts_in_ram_flags")}</p>
+        {/if}
+      </div>
+      <Switch id="ram-contexts-switch" class="mt-0.5" {disabled} checked={draft[placement.ram] === "true"} onCheckedChange={(on) => draft[placement.ram] = String(on)} />
+    </div>
   {/if}
   {#if placement.saved in form.values}
     <div class="min-w-0 space-y-2 sm:col-span-2">
