@@ -14,10 +14,16 @@
   import TasksPanel from "../components/manager/TasksPanel.svelte";
   import ModelEditor from "../components/manager/ModelEditor.svelte";
   import RegisteredPanel from "../components/manager/RegisteredPanel.svelte";
+  import ScrollRegion from "../components/manager/ScrollRegion.svelte";
   import Message from "../components/manager/Message.svelte";
 
   const m = provideManager(new ManagerStore());
   onMount(() => m.mount());
+
+  $effect(() => {
+    const tab = m.tab;
+    untrack(() => { if (tab && m.status) void m.update(); });
+  });
 
   let linked = $state({ id: "", at: "" });
   // "#/manager?edit=<model>" opens that model's settings once signed in, at the
@@ -35,23 +41,32 @@
   });
 </script>
 
-<div class="space-y-4 p-2 pt-6 text-sm tabular-nums">
+<div class="min-w-0 space-y-3 text-sm tabular-nums wrap-anywhere">
   <header class="flex flex-wrap items-center justify-between gap-3">
-    <div>
-      <h3 class="text-lg font-semibold">{t("modelmanager.model_manager")}</h3>
+    <div class="min-w-0 flex-1">
       {#if m.status}
-        <p class="text-muted-foreground">
+        <div class="text-muted-foreground">
           {gpuVramSummary(m.status.gpus?.length ?? 0, m.status.vramGiB, m.status.vramSource === "detected" ? "auto" : "configured")} · {m.status.ramGiB} GiB RAM{m
             .status.ramSource === "detected"
             ? " (auto)"
-            : ""} · {m.status.running?.length ? t("modelmanager.loaded", { models: m.status.running.join(", ") }) : t("modelmanager.no_models_loaded")}
-        </p>
+            : ""}
+          {#if (m.status.running?.length ?? 0) > 4}
+            <details>
+              <summary class="cursor-pointer">{t("routercard.loaded_models")} {m.status.running?.length}</summary>
+              <ScrollRegion label={t("routercard.loaded_models")} height="20dvh" rowsClass="rounded-md border p-2">
+                {m.status.running?.join(", ")}
+              </ScrollRegion>
+            </details>
+          {:else}
+            · {m.status.running?.length ? t("modelmanager.loaded", { models: m.status.running.join(", ") }) : t("modelmanager.no_models_loaded")}
+          {/if}
+        </div>
       {/if}
     </div>
     {#if m.status}
-      <div class="flex gap-2">
-        <Button size="sm" variant="outline" disabled={m.loading} onclick={() => m.update()}>
-          <RefreshCw class={m.loading ? "animate-spin" : ""} />{t("modelmanager.refresh")}
+      <div class="flex gap-1">
+        <Button size="icon-sm" variant="outline" aria-label={t("modelmanager.refresh")} title={t("modelmanager.refresh")} disabled={m.loading || m.refreshing} onclick={() => m.update()}>
+          <RefreshCw class={m.refreshing ? "animate-spin" : ""} />
         </Button>
         <Button size="sm" variant="ghost" disabled={m.loading} onclick={() => m.lock()}><Lock />{t("modelmanager.lock")}</Button>
       </div>
@@ -60,20 +75,21 @@
     {/if}
   </header>
   {#if !m.login && !m.action && !m.editor}<Message />{/if}
+  {#if m.refreshErrors[m.tab]}<p role="alert" class="text-destructive">{m.refreshErrors[m.tab]}</p>{/if}
   {#if m.status}
     <Tabs bind:value={m.tab}>
-      <TabsList variant="line" class="h-auto flex-wrap">
-        <TabsTrigger value="search">Hugging Face</TabsTrigger>
+      <TabsList variant="line" class="h-auto! max-w-full justify-start overflow-x-auto py-1.5">
+        <TabsTrigger value="search">{t("modelmanager.hugging_face")}</TabsTrigger>
         <TabsTrigger value="local">{t("modelmanager.local", { count: m.models.length })}</TabsTrigger>
         <TabsTrigger value="registered">{t("modelmanager.registered")}</TabsTrigger>
         <TabsTrigger value="tasks">{t("modelmanager.tasks")} {m.running.length ? "(" + m.running.length + ")" : ""}</TabsTrigger>
       </TabsList>
-      <TabsContent value="search" class="mt-4">
+      <TabsContent value="search" class="min-w-0">
         {#if m.repo}<RepoPanel repo={m.repo} />{:else}<SearchPanel />{/if}
       </TabsContent>
-      <TabsContent value="local" class="mt-4"><LocalPanel /></TabsContent>
-      <TabsContent value="registered" class="mt-4"><RegisteredPanel /></TabsContent>
-      <TabsContent value="tasks" class="mt-4"><TasksPanel /></TabsContent>
+      <TabsContent value="local" class="min-w-0"><LocalPanel /></TabsContent>
+      <TabsContent value="registered" class="min-w-0"><RegisteredPanel /></TabsContent>
+      <TabsContent value="tasks" class="min-w-0"><TasksPanel /></TabsContent>
     </Tabs>
   {/if}
 </div>

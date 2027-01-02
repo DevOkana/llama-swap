@@ -21,7 +21,7 @@ test("configuration backups show dates, protect the newest and confirm selected 
       await route.fulfill({ json: { deleted: 1 } });
     } else await route.fulfill({ json: { backups } });
   });
-  await page.goto("/browser-tests/settings-placement.html");
+  await page.goto("/browser-tests/settings-placement.html#/settings?section=backups");
   const panel = page.getByRole("region", { name: "Configuration backups" });
   await expect(panel.getByText(older.name)).toBeVisible();
   await expect(panel.getByText(/1 KiB/)).toBeVisible();

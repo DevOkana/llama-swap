@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ListCard from "./ListCard.svelte";
   import { t } from "$lib/i18n/index.svelte.js";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
@@ -11,9 +12,9 @@
   let deleteOrphanPath = $state("");
 </script>
 
-<div class="divide-y rounded-lg border">
+<ListCard label={t("modelmanager.history")} count={m.tasks.length} height={m.orphans.length ? "42dvh" : "60dvh"}>
   {#each m.tasks as task (task.id)}
-    <div class="space-y-2 p-4 wrap-anywhere">
+    <div class="space-y-1 px-3 py-2 wrap-anywhere">
       <div class="flex flex-wrap items-center gap-3">
         <strong class="min-w-32 flex-1">{kinds[task.kind]} · {taskTitle(task.title)}</strong>
         {t(taskStates[task.state])}
@@ -47,20 +48,21 @@
       {#if task.result?.backup}<p>{t("taskspanel.configuration_backup")} <code>{task.result.backup}</code></p>{/if}
     </div>
   {:else}<p class="p-4 text-muted-foreground">{t("taskspanel.no_tasks_in_this_server_session")}</p>{/each}
-</div>
+</ListCard>
 
 {#if m.orphans.length}
-  <section class="mt-4 space-y-2 rounded-lg border p-4">
-    <h3 class="font-semibold">{t("taskspanel.partial_files_without_an_active_task")}</h3>
-    {#each m.orphans as part (part.path)}
-      <div class="flex flex-wrap items-center gap-3 text-sm">
-        <code class="min-w-0 flex-1 break-all">{part.path}</code>
-        <span>{bytes(part.size)}</span>
-        {#if part.resumable && part.taskId}<Button size="sm" variant="outline" disabled={m.loading} onclick={() => m.resume(part.taskId!)}>{t("taskspanel.resume")}</Button>{/if}
-        <Button size="sm" variant="outline" disabled={m.loading} onclick={() => (deleteOrphanPath = part.path)}>{t("taskspanel.delete")}</Button>
-      </div>
-    {/each}
-  </section>
+  <div class="mt-3">
+    <ListCard label={t("taskspanel.partial_files_without_an_active_task")} count={m.orphans.length} height="32dvh">
+      {#each m.orphans as part (part.path)}
+        <div class="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
+          <code class="min-w-0 flex-1 break-all">{part.path}</code>
+          <span>{bytes(part.size)}</span>
+          {#if part.resumable && part.taskId}<Button size="sm" variant="outline" disabled={m.loading} onclick={() => m.resume(part.taskId!)}>{t("taskspanel.resume")}</Button>{/if}
+          <Button size="sm" variant="outline" disabled={m.loading} onclick={() => (deleteOrphanPath = part.path)}>{t("taskspanel.delete")}</Button>
+        </div>
+      {/each}
+    </ListCard>
+  </div>
 {/if}
 
 <Dialog.Root bind:open={() => !!cancelTaskId, (open) => { if (!open) cancelTaskId = ""; }}>

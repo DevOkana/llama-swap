@@ -88,9 +88,9 @@ it("recognizes native absolute disk paths and requires usable contexts", () => {
 it("preserves only local changes after a concurrent settings save", async () => {
   const { mergeSettings } = await import("./managerDraft");
   const original = draftFrom(settings);
-  const local = { ...original, vramGiB: 24 };
+  const local = { ...original, vramGiB: 24, downloadLimitMBps: 25 };
   const remote = { ...original, ramGiB: 16 };
-  expect(mergeSettings(original, local, remote)).toMatchObject({ vramGiB: 24, ramGiB: 16 });
+  expect(mergeSettings(original, local, remote)).toMatchObject({ vramGiB: 24, ramGiB: 16, downloadLimitMBps: 25 });
   expect(() => mergeSettings(original, local, { ...remote, vramGiB: 48 })).toThrow("Overlapping");
 });
 
@@ -100,4 +100,14 @@ it("keeps the type of each disk", () => {
     { id: "b", label: "B", path: "/b" },
   ];
   expect(settingsFrom(draftFrom({ ...settings, dirs })).dirs.map((dir) => dir.kind)).toEqual(["assets", "gguf"]);
+});
+
+it("enforces download input constraints when saving from Advanced", () => {
+  const draft = draftFrom(settings);
+  for (const limit of [undefined, -1, 0.01, 10001]) {
+    draft.downloadLimitMBps = limit;
+    expect(validationError(draft, true)).toContain("download limit");
+  }
+  draft.downloadLimitMBps = 15.1;
+  expect(validationError(draft, true)).toBe("");
 });

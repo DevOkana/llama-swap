@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ListCard from "./ListCard.svelte";
   import { t } from "$lib/i18n/index.svelte.js";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
@@ -31,7 +32,7 @@
   import Why from "./Why.svelte";
 </script>
 
-<div class="space-y-4">
+<div class="space-y-3">
   <div class="flex flex-wrap items-center gap-3">
     <Button
       variant="outline"
@@ -44,34 +45,34 @@
     >
       <ArrowLeft />{t("repopanel.back")}
     </Button>
-    <h4 class="font-semibold wrap-anywhere">{repo.repo}</h4>
+    <h4 class="pb-0 text-sm font-semibold wrap-anywhere">{repo.repo}</h4>
   </div>
   {#if repo.tags?.length}<SourceTags tags={repo.tags} />{/if}
   <DiskUsage picker />
   <EstimateSettings />
-  <div class="flex flex-wrap items-center gap-3">
-    <Input
-      class="min-w-44 flex-1"
-      placeholder={t("repopanel.filter_quantizations")}
-      aria-label={t("repopanel.filter_quantizations")}
-      bind:value={m.filter}
-    />
-    {#if choices.some((q) => auxiliary(q.name))}
-      <Button size="sm" variant="outline" aria-pressed={m.showAux} onclick={() => (m.showAux = !m.showAux)}>
-        {m.showAux ? t("repopanel.hide") : t("repopanel.show")} {t("repopanel.mtp_and_dflash_files")}
-      </Button>
-    {/if}
-  </div>
-  <div class="divide-y rounded-lg border">
+  <ListCard label={t("modelmanager.quants")} count={visible.length} height="40dvh">
+    {#snippet controls()}
+      <Input
+        class="min-w-44 flex-1"
+        placeholder={t("repopanel.filter_quantizations")}
+        aria-label={t("repopanel.filter_quantizations")}
+        bind:value={m.filter}
+      />
+      {#if choices.some((q) => auxiliary(q.name))}
+        <Button size="sm" variant="outline" aria-pressed={m.showAux} onclick={() => (m.showAux = !m.showAux)}>
+          {m.showAux ? t("repopanel.hide") : t("repopanel.show")} {t("repopanel.mtp_and_dflash_files")}
+        </Button>
+      {/if}
+    {/snippet}
     {#each visible as q (q.name)}
       {@const estimate = m.estimates[m.estimateKey(q.name)]}
       {@const size = q.size + (m.projection?.size ?? 0)}
       {@const count = q.files.length + (m.projection?.files.length ?? 0)}
-      <div class="space-y-3 p-3">
+      <div class="space-y-2 px-3 py-2">
         <div class="flex flex-wrap items-center gap-3">
           <div class="w-full sm:min-w-40 sm:flex-1">
             <div class="font-medium wrap-anywhere">{q.name} {auxiliary(q.name) ? t("repopanel.auxiliary") : ""}</div>
-            <span class="text-xs text-muted-foreground">{bytes(size)} · {count} {count === 1 ? "file" : "files"}</span>
+            <span class="text-xs text-muted-foreground">{bytes(size)} · {t(count === 1 ? "storagepanel.file_count" : "storagepanel.files_count", { count })}</span>
           </div>
           <Why why={m.invalid ? t("repopanel.fix_the_context_value_first") : ""}>
             <Button size="sm" variant="outline" disabled={m.loading || m.invalid} onclick={() => m.estimate(q.name)}>
@@ -112,5 +113,5 @@
         {/if}
       </div>
     {/each}
-  </div>
+  </ListCard>
 </div>

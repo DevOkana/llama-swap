@@ -1,113 +1,127 @@
 <script lang="ts">
+  import ScrollRegion from "./ScrollRegion.svelte";
   import { t } from "$lib/i18n/index.svelte.js";
   import { Button } from "$lib/components/ui/button";
-  import { ArrowRightLeft, Trash2 } from "@lucide/svelte";
-  import { localName, localSize, diskName, localBlocks } from "$lib/manager";
+  import { ArrowRightLeft, Ellipsis, Trash2 } from "@lucide/svelte";
+  import { localName, localSize, diskName, localBlocks, type Local } from "$lib/manager";
   import { useManager } from "$lib/managerStore.svelte";
   import DiskUsage from "./DiskUsage.svelte";
   import MoveDialog from "./MoveDialog.svelte";
   import RegisterDialog from "./RegisterDialog.svelte";
   import DeleteDialog from "./DeleteDialog.svelte";
   import Message from "./Message.svelte";
-  import Why from "./Why.svelte";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import * as Dialog from "$lib/components/ui/dialog";
+  import SettingsSearch from "./SettingsSearch.svelte";
   const m = useManager();
+  let query = $state("");
+  let registered = $state(false);
+  const filter = $derived(query.trim().toLowerCase());
+  const matches = $derived(m.models.filter((file) => !filter || [file.path, file.dir, ...(file.registered ?? [])]
+    .some((value) => value.toLowerCase().includes(filter))));
+  const pending = $derived(matches.filter((f) => !f.mmproj && !f.registered?.length));
+  const linked = $derived(matches.filter((f) => !f.mmproj && f.registered?.length));
+  const projectors = $derived(matches.filter((f) => f.mmproj));
 </script>
 
-<div class="space-y-4">
+<div class="min-w-0 space-y-3">
   <DiskUsage />
-  {#each [false, true] as registered}
-    <h4 class="font-semibold">{registered ? t("localpanel.registered") : t("localpanel.not_registered")}</h4>
-    <div class="divide-y rounded-lg border">
-      {#each registered ? m.models.filter((f) => f.registered?.length) : m.pending as f}
-        {@const targets = m.disks.filter((d) => d.id !== f.dir)}
-        {@const why = localBlocks(f, m.disks, m.templates.length, m.running)}
-        {@const sourceDisk = m.disks.find((d) => d.id === f.dir)}
-        {@const fastDisk = m.disks.find((d) => d.id !== f.dir && /nvme|ssd/i.test(d.label + " " + d.id))}
-        {@const activeReservation = fastDisk ? m.tasks.filter((t) => (t.resume?.dir === fastDisk.id || t.moveTargetDir === fastDisk.id) && ["queued", "running", "paused", "interrupted"].includes(t.state)).reduce((sum, t) => sum + (t.reservedBytes ?? 0), 0) : 0}
-        {@const shortBytes = fastDisk ? Math.max(0, f.size + fastDisk.totalBytes * m.margin / 100 + activeReservation - fastDisk.freeBytes) : 0}
-        {@const selectorSets = m.status?.selectors?.filter((set) => set.targets.some((id) => f.registered?.includes(id))) ?? []}
-        <div class="space-y-2 p-3">
-          <div class="flex flex-wrap items-center gap-3">
-            <div class="min-w-44 flex-1 wrap-anywhere">
-              <p class="font-medium">{localName(f)}</p>
-              <p class="text-xs text-muted-foreground">
-                {f.dir} · {localSize(f)}
-                {f.mmproj ? t("localpanel.vision_projector") : ""}
-              </p>
-              {#if registered && sourceDisk && /hdd/i.test(sourceDisk.label) && fastDisk}
-                <p class="text-xs text-muted-foreground">{t("localpanel.stored_on_hdd")}</p>
-                {#if shortBytes === 0}
-                  <Button size="sm" variant="outline" disabled={m.loading || !!why.move || !!fastDisk.error} onclick={() => m.open("move", f, fastDisk.id)}>{t("localpanel.move_to_nvme")}</Button>
-                {:else}
-                  <p class="text-xs text-amber-700">{t("localpanel.nvme_needs")} {localSize({ ...f, size: shortBytes })} {t("localpanel.more_free_for_this_move")}</p>
-                {/if}
-              {/if}
-              {#each f.registered ?? [] as id}
+  <div class="rounded-lg border">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b p-2">
+      <div class="flex flex-wrap gap-1">
+        {#each [false, true] as linkedOnly}
+          <Button size="sm" variant={registered === linkedOnly ? "secondary" : "ghost"}
+            aria-pressed={registered === linkedOnly} onclick={() => registered = linkedOnly}>
+            {linkedOnly ? t("localpanel.registered") : t("localpanel.not_registered")} ({linkedOnly ? linked.length : pending.length})
+          </Button>
+        {/each}
+      </div>
+      <SettingsSearch bind:query files />
+    </div>
+    {#key registered}
+      <ScrollRegion label={registered ? t("localpanel.registered") : t("localpanel.not_registered")} height="46dvh">
+        {@render files(registered ? linked : pending)}
+      </ScrollRegion>
+    {/key}
+  </div>
+  {#if projectors.length}
+    <details class="rounded-lg border">
+      <summary class="cursor-pointer px-3 py-2 font-medium">{t("localpanel.projectors")} ({projectors.length})</summary>
+      <p class="px-3 pb-2 text-xs text-muted-foreground">{t("manager.vision_projectors_are_chosen_when_registering_a_model")}</p>
+      <ScrollRegion label={t("localpanel.projectors")} height="28dvh" rowsClass="divide-y border-t">
+        {@render files(projectors)}
+      </ScrollRegion>
+    </details>
+  {/if}
+</div>
+
+{#snippet files(rows: Local[])}
+  {#each rows as f (f.dir + ":" + f.path)}
+    {const targets = $derived(m.disks.filter((d) => d.id !== f.dir))}
+    {const why = $derived(localBlocks(f, m.disks, m.templates.length, m.running))}
+    {const sourceDisk = $derived(m.disks.find((d) => d.id === f.dir))}
+    {const fastDisk = $derived(m.disks.find((d) => d.id !== f.dir && /nvme|ssd/i.test(d.label + " " + d.id)))}
+    {const activeReservation = $derived(fastDisk ? m.tasks.filter((t) => (t.resume?.dir === fastDisk.id || t.moveTargetDir === fastDisk.id) && ["queued", "running", "paused", "interrupted"].includes(t.state)).reduce((sum, t) => sum + (t.reservedBytes ?? 0), 0) : 0)}
+    {const shortBytes = $derived(fastDisk ? Math.max(0, f.size + fastDisk.totalBytes * m.margin / 100 + activeReservation - fastDisk.freeBytes) : 0)}
+    {const selectorSets = $derived(m.status?.selectors?.filter((set) => set.targets.some((id) => f.registered?.includes(id))) ?? [])}
+    <div class="space-y-1 px-3 py-1.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="min-w-0 flex-1 wrap-anywhere">
+          <p class="font-medium" title={f.path}>{localName(f)}</p>
+          <p class="text-xs text-muted-foreground">
+            {f.dir} · {localSize(f)}
+          </p>
+          {#if f.registered?.length && sourceDisk && /hdd/i.test(sourceDisk.label) && fastDisk}
+            <p class="text-xs text-muted-foreground">{t("localpanel.stored_on_hdd")}</p>
+            {#if shortBytes === 0}
+              <Button size="sm" variant="outline" disabled={m.loading || !!why.move || !!fastDisk.error} onclick={() => m.open("move", f, fastDisk.id)}>{t("localpanel.move_to_nvme")}</Button>
+            {:else}
+              <p class="text-xs text-amber-700 dark:text-amber-400">{t("localpanel.nvme_needs")} {localSize({ ...f, size: shortBytes })} {t("localpanel.more_free_for_this_move")}</p>
+            {/if}
+          {/if}
+          {#if f.registered?.length}
+            <div class="flex flex-wrap items-center gap-1">
+              {#each f.registered as id (id)}
                 <a class="mr-2 text-xs underline-offset-4 hover:underline" href={"#/models/" + encodeURIComponent(id)}>
                   {id}
                 </a>
                 <Button variant="outline" size="sm" disabled={m.loading} onclick={() => m.edit(id)}>{t("localpanel.edit")}</Button>
               {/each}
-              {#each selectorSets as set (set.id)}<p class="text-xs text-muted-foreground">{t("localpanel.target_of_selector")} {set.id}{t("localpanel.moving_or_deleting_this_file_updates_only_registrations_that_reference")}</p>{/each}
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              {#if !registered}
-                <Why why={why.register}>
-                  <Button size="sm" disabled={m.loading || !!why.register} onclick={() => m.open("register", f)}>
-                    {t("localpanel.register")}
-                  </Button>
-                </Why>
-              {/if}
-              {#if targets.length > 1}
-                <DropdownMenu.Root>
-                  <DropdownMenu.Trigger
-                    title={why.move || undefined}
-                    disabled={m.loading || !!why.move}
-                    class="inline-flex h-8 items-center gap-2 rounded-md border px-3 text-xs font-medium hover:bg-muted"
-                  >
-                    <ArrowRightLeft class="size-4" />{t("localpanel.move_to")}
-                  </DropdownMenu.Trigger>
-                  <DropdownMenu.Content align="end">
-                    {#each targets as d}
-                      <DropdownMenu.Item disabled={!!d.error} onSelect={() => m.open("move", f, d.id)}>
-                        {t("localpanel.move_to_2")} {diskName(d)}
-                      </DropdownMenu.Item>
-                    {/each}
-                  </DropdownMenu.Content>
-                </DropdownMenu.Root>
-              {:else if targets.length === 1}
-                {@const d = targets[0]}
-                <Why why={why.move || d.error || ""}>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={m.loading || !!why.move || !!d.error}
-                    onclick={() => m.open("move", f, d.id)}
-                  >
-                    <ArrowRightLeft />{t("localpanel.move_to_2")} {diskName(d)}
-                  </Button>
-                </Why>
-              {/if}
-              <Why why={why.delete}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  class="text-destructive"
-                  disabled={m.loading || !!why.delete}
-                  onclick={() => m.open("delete", f)}
-                >
-                  <Trash2 />{t("localpanel.delete")}
-                </Button>
-              </Why>
-            </div>
-          </div>
+          {/if}
+          {#each selectorSets as set (set.id)}<p class="text-xs text-muted-foreground">{t("localpanel.target_of_selector")} {set.id}{t("localpanel.moving_or_deleting_this_file_updates_only_registrations_that_reference")}</p>{/each}
         </div>
-      {:else}<p class="p-4 text-muted-foreground">{t("localpanel.no_files_in_this_section")}</p>{/each}
+        <div class="flex flex-wrap items-center gap-2">
+          {#if !f.mmproj && !f.registered?.length}
+            <Button size="sm" disabled={m.loading || !!why.register} onclick={() => m.open("register", f)}>
+              {t("localpanel.register")}
+            </Button>
+          {/if}
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger aria-label={t("localpanel.actions", { file: localName(f) })} disabled={m.loading}
+              class="inline-flex size-8 items-center justify-center rounded-md border hover:bg-muted">
+              <Ellipsis class="size-4" />
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Content align="end">
+              {#each targets as d (d.id)}
+                <DropdownMenu.Item disabled={!!why.move || !!d.error} onSelect={() => m.open("move", f, d.id)}>
+                  <ArrowRightLeft />{t("localpanel.move_to_2")} {diskName(d)}
+                </DropdownMenu.Item>
+              {/each}
+              <DropdownMenu.Item variant="destructive" disabled={!!why.delete} onSelect={() => m.open("delete", f)}>
+                <Trash2 />{t("localpanel.delete")}
+              </DropdownMenu.Item>
+            </DropdownMenu.Content>
+          </DropdownMenu.Root>
+        </div>
+      </div>
+      {#if !f.mmproj && !f.registered?.length && why.register}<p class="text-xs text-muted-foreground">{why.register}</p>{/if}
+      {#if why.delete && (f.mmproj || f.registered?.length || why.delete !== why.register)}
+        <p class="text-xs text-muted-foreground">{why.delete}</p>
+      {/if}
     </div>
-  {/each}
-</div>
+  {:else}<p class="p-3 text-muted-foreground">{filter ? t("settings.no_matches") : t("localpanel.no_files_in_this_section")}</p>{/each}
+{/snippet}
 {#if m.selected && m.action}
   <Dialog.Root
     open={true}
