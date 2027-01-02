@@ -4,7 +4,7 @@ summary: Place models within per-GPU memory budgets and configure measured, oppo
 category: guides
 tags: [gpu, capacity, placement, replicas, vram, scheduling]
 config_keys: [models.*.placement.contextsInRAM, models.*.placement.savedContextsMiB, routing.router.settings.capacity.placement, routing.router.settings.capacity.placement.checkHostMemory, globalTTL, unloadTimeout, models.*.ttl, models.*.unloadTimeout, models.*.placement.maxReplicas, models.*.placement.replicaMinSavingsSeconds, models.*.placement.replicaQueueThreshold, models.*.placement.replicaTTLSeconds]
-updated: 2026-12-31
+updated: 2027-01-02
 ---
 
 # GPU capacity placement and elastic replicas
@@ -117,6 +117,32 @@ and waiting requests (`replica-no-empty-gpu`, `replica-below-threshold` or
 subsequent bursts.
 Use production timing telemetry to choose the savings margin; no fixed GPU
 throughput assumptions are built into the scheduler.
+
+## Supported GPUs
+
+Placement supports NVIDIA GPUs only. It was tested with two Tesla P40 cards;
+NVIDIA cards of different sizes are budgeted one by one but have not been tested
+together. AMD, Intel, Vulkan and GPUs that share memory with the system are not
+supported.
+
+It reads capacity, use and health from `nvidia-smi`, and starts each
+`llama-server` with `CUDA_VISIBLE_DEVICES` and `--device CUDA0`. What to expect
+without them:
+
+- **No `nvidia-smi` and automatic capacity:** the configuration is rejected with
+  `automatic GPU capacity requires a healthy NVIDIA driver`.
+- **No `nvidia-smi` and a fixed `capacityMiB`:** the configuration is valid, but
+  no model loads. Requests wait and end with a 503 `queue_timeout`, and
+  `/api/placement` reports `driver sample failed: nvidia-smi not available`. A
+  fixed capacity replaces the budget, not the driver.
+- **A `llama-server` built for another backend:** it refuses `--device CUDA0` and
+  does not start, so a model never runs on a GPU that was not planned.
+- **`--device`, `HIP_VISIBLE_DEVICES`, `ROCR_VISIBLE_DEVICES`,
+  `ZE_AFFINITY_MASK` or `ONEAPI_DEVICE_SELECTOR` in a model with placement:** the
+  configuration is rejected.
+
+For other GPUs, use `routing.router.use: group`, or `capacity` with `pools` and
+no `placement`, and choose the device in each model's `cmd` or `env`.
 
 ## Queues and loading
 
