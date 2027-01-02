@@ -179,6 +179,49 @@ func TestConversation_ShortContextMovesAtOnce(t *testing.T) {
 	}
 }
 
+// One request is running on "m" and the other copy is idle. Going there must
+// cost less than sharing, both for a known conversation and for a new one.
+func TestConversation_SharesOutUnlessReadingTakesLonger(t *testing.T) {
+	for name, tc := range map[string]struct {
+		tokens int
+		want   string
+	}{
+		"short context": {500, ReplicaKey("m")},
+		"long context":  {60000, "m"},
+	} {
+		start := func(t *testing.T) *conversationRig {
+			r := newConversationRig(t)
+			first := r.served(r.ask(1))
+			r.s.OnPromptRead(PromptRead{Instance: first.model, Conversation: 1, Read: tc.tokens, ReadTime: time.Duration(tc.tokens) * time.Millisecond})
+			r.finish(first)
+			for _, resident := range r.s.placement.residents {
+				resident.serviceTime = 10 * time.Second
+			}
+			if busy := r.served(r.ask(2)); first.model != "m" || busy.model != "m" {
+				t.Fatalf("first on %s, second on %s", first.model, busy.model)
+			}
+			return r
+		}
+		t.Run(name+"/known", func(t *testing.T) {
+			r := start(t)
+			if got := r.served(r.ask(1)); got.model != tc.want {
+				t.Fatalf("served by %s want %s", got.model, tc.want)
+			}
+		})
+		t.Run(name+"/new", func(t *testing.T) {
+			r := start(t)
+			r.s.placement.residents["m"].slots[0] = conversationSlot{}
+			other := r.s.slotsOf(r.s.placement.residents[ReplicaKey("m")])
+			for i := range other {
+				other[i] = conversationSlot{conversation: uint64(50 + i), tokens: tc.tokens, worth: float64(tc.tokens) + 1}
+			}
+			if got := r.served(r.ask(3)); got.model != tc.want {
+				t.Fatalf("served by %s want %s", got.model, tc.want)
+			}
+		})
+	}
+}
+
 func TestConversation_ForgottenWithItsCopy(t *testing.T) {
 	r := newConversationRig(t)
 	first := r.served(r.ask(1))
