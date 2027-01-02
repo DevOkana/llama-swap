@@ -1390,3 +1390,32 @@ func TestFIFO_UnloadIfIdleChecksOnlyRequestedModels(t *testing.T) {
 		t.Fatalf("blocked target was stopped: %+v", eff.stops)
 	}
 }
+
+// A caller that left can be all that holds back a queued request for a model
+// that is ready. Dropping it on admission must let that request through.
+func TestFIFO_AdmissionResumesQueueBlockedByCancelled(t *testing.T) {
+	eff := newFakeEffects()
+	eff.states["a"] = process.StateReady
+	eff.states["b"] = process.StateStopped
+	planner := &stubPlanner{evict: map[string][]string{"b": {"a"}}}
+	models := map[string]config.ModelConfig{"a": {ConcurrencyLimit: 2}}
+	s := NewFIFO("test", logmon.NewWriter(io.Discard), planner, config.FifoConfig{}, models, eff)
+
+	s.OnRequest(req("a"))
+	gone := reqCh("b")
+	ctx, cancel := context.WithCancel(t.Context())
+	gone.Ctx = ctx
+	s.OnRequest(gone)
+	behind := reqCh("a")
+	s.OnRequest(behind)
+	if len(s.queued) != 2 {
+		t.Fatalf("queued %d requests, want 2", len(s.queued))
+	}
+
+	cancel()
+	s.OnRequest(reqCh("a"))
+	s.OnCancel(gone)
+	if len(s.queued) != 0 || s.inFlight["a"] != 2 {
+		t.Fatalf("queued=%d inFlight=%d, want 0 and 2", len(s.queued), s.inFlight["a"])
+	}
+}
