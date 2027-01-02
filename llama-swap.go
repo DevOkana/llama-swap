@@ -428,7 +428,7 @@ func main() {
 		activeMu.RLock()
 		srv := activeSrv
 		activeMu.RUnlock()
-		srv.ServeTailcatHTTP(w, r)
+		srv.ServeTailcatHTTP(w, r.WithContext(modelmanager.WithReloadRelease(r.Context(), release)))
 	})
 	tailcatLogger := func(cfg config.Config) tailcat.Logger {
 		if cfg.Tailcat != nil && cfg.Tailcat.Debug {
@@ -472,7 +472,7 @@ func main() {
 			activeMu.RLock()
 			srv := activeSrv
 			activeMu.RUnlock()
-			srv.ServeHTTP(w, r)
+			srv.ServeHTTP(w, r.WithContext(modelmanager.WithReloadRelease(r.Context(), release)))
 		}),
 	}
 
