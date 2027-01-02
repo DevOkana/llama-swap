@@ -4,6 +4,7 @@
   import { CircleAlert } from "@lucide/svelte";
   import { provideManagerSession } from "$lib/managerSession.svelte";
   import { SettingsStore } from "$lib/managerSettingsStore.svelte";
+  import { guardLeave } from "$lib/leaveGuard";
   import { stateLabel } from "$lib/i18n/states.js";
   import SettingsCard from "../components/manager/SettingsCard.svelte";
   import { connectionState, themeName, themeMode, themes, type ThemeMode } from "../stores/theme";
@@ -28,6 +29,18 @@
   const m = new SettingsStore();
   provideManagerSession(m);
   onMount(() => m.mount());
+
+  const unsaved = $derived(!!m.response && (m.dirty || m.startupDirty || m.dirtyPart.models || m.dirtyPart.router));
+  const mayDiscard = () => !unsaved || confirm(t("modeleditor.discard_unsaved_changes"));
+  onMount(() => {
+    const release = guardLeave((hash) => /^#\/settings(\?|$)/.test(hash) || mayDiscard());
+    const unload = (event: BeforeUnloadEvent) => { if (unsaved) event.preventDefault(); };
+    window.addEventListener("beforeunload", unload);
+    return () => {
+      release();
+      window.removeEventListener("beforeunload", unload);
+    };
+  });
 
   const sections = [
     ["general", "settings.general"],
@@ -94,7 +107,7 @@
     {#if section === "general"}
       {@render general()}
     {:else}
-      <SettingsCard {m} {section} />
+      <SettingsCard {m} {mayDiscard} {section} />
     {/if}
   </div>
 </div>

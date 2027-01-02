@@ -314,6 +314,39 @@ test("startup options are checked, saved on their own and keep the service addre
   await expect(page.getByRole("spinbutton", { name: /Download limit/ })).toHaveValue("15");
 });
 
+test("leaving or locking asks before dropping unsaved edits", async ({ page }) => {
+  await mockSettings(page);
+  await page.goto("/#/settings?section=memory");
+  const limit = page.getByRole("spinbutton", { name: /Download limit/ });
+  await limit.fill("15");
+  const asked: string[] = [];
+  let accept = false;
+  page.on("dialog", (dialog) => { asked.push(dialog.type()); return accept ? dialog.accept() : dialog.dismiss(); });
+
+  await page.getByRole("link", { name: "Logs" }).click();
+  await expect.poll(() => asked.length).toBe(1);
+  await expect(page).toHaveURL(/#\/settings\?section=memory$/);
+  await page.evaluate(() => history.back());
+  await expect.poll(() => asked.length).toBe(2);
+  await expect(page).toHaveURL(/#\/settings\?section=memory$/);
+  await page.getByRole("button", { name: "Lock" }).click();
+  await expect.poll(() => asked.length).toBe(3);
+  await expect(limit).toHaveValue("15");
+  await open(page, "startup");
+  await open(page, "memory");
+  expect(asked).toEqual(["confirm", "confirm", "confirm"]);
+
+  accept = true;
+  await page.getByRole("link", { name: "Logs" }).click();
+  await expect(page).toHaveURL(/#\/logs$/);
+  await expect(limit).toHaveCount(0);
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await open(page, "memory");
+  await page.getByRole("link", { name: "Logs" }).click();
+  await expect(page).toHaveURL(/#\/logs$/);
+  expect(asked).toHaveLength(4);
+});
+
 for (const width of [375, 768, 1280, 1920]) {
   test(`all sections fit at ${width}px`, async ({ page }) => {
     await mockSettings(page);

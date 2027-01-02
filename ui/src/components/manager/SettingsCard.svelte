@@ -17,8 +17,9 @@
   import StoragePanel from "./StoragePanel.svelte";
   import ConfigBackups from "./ConfigBackups.svelte";
 
-  let { m, section }: {
+  let { m, section, mayDiscard }: {
     m: SettingsStore;
+    mayDiscard: () => boolean;
     section: "memory" | "models" | "router" | "storage" | "backups" | "startup" | "advanced";
   } = $props();
 </script>
@@ -31,7 +32,7 @@
         <Button size="icon-sm" variant="outline" aria-label={t("modelmanager.refresh")} title={t("modelmanager.refresh")}
           disabled={m.loading || m.refreshing || m.waiting || m.backupsLoading || m.storageLoading}
           onclick={() => m.update()}><RefreshCw class={m.refreshing ? "animate-spin" : ""} /></Button>
-        <Button variant="ghost" size="sm" disabled={m.loading} onclick={() => m.lock()}><Lock />{t("settingscard.lock")}</Button>
+        <Button variant="ghost" size="sm" disabled={m.loading} onclick={() => mayDiscard() && m.lock()}><Lock />{t("settingscard.lock")}</Button>
       </div>
     {:else if m.loading}<LoaderCircle class="size-4 animate-spin" aria-label={t("settingscard.loading_settings")} />
     {:else if !m.disabled}
