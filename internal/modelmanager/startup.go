@@ -24,7 +24,7 @@ type startupOptions struct {
 }
 
 func startupOptionsOf(cfg config.Config) startupOptions {
-	return startupOptions{slices.Concat([]string{}, cfg.ExtraListen), cfg.WatchConfig}
+	return startupOptions{append([]string{}, cfg.ExtraListen...), cfg.WatchConfig}
 }
 
 // ListenStatus is one extraListen address and why it is not open.
@@ -67,7 +67,7 @@ func (m *Manager) handleStartupPost(w http.ResponseWriter, r *http.Request, acto
 		writeErr(w, http.StatusConflict, errors.New("cannot validate current settings"))
 		return
 	}
-	want := startupOptions{slices.Concat([]string{}, req.Startup.ExtraListen), req.Startup.WatchConfig}
+	want := startupOptions{append([]string{}, req.Startup.ExtraListen...), req.Startup.WatchConfig}
 	if err := m.checkExtraListen(cfg, want.ExtraListen); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return

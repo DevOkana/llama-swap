@@ -2,7 +2,7 @@ import { t } from "$lib/i18n/index.svelte.js";
 import { mergeRouting, mergeSettings } from "./managerDraft";
 import { ManagerSession } from "./managerSession.svelte";
 import { active, ManagerError, type StorageDevice, type StorageItem, type Task } from "./manager";
-import { draftFrom, settingsFrom, validationError, type Draft, type SettingsResponse } from "./managerSettings";
+import { draftFrom, settingsFrom, startupError, validationError, type Draft, type SettingsResponse, type StartupOptions } from "./managerSettings";
 import {
   modelsDirty,
   modelsError,
@@ -27,6 +27,9 @@ export class SettingsStore extends ManagerSession {
   private saved = $derived(this.response && JSON.stringify(settingsFrom(draftFrom(this.response.settings))));
   dirty = $derived(!!this.draft && JSON.stringify(settingsFrom(this.draft)) !== this.saved);
   invalid = $derived(this.draft ? validationError(this.draft, this.response?.settings.downloadLimitMBps !== undefined) : "");
+  startupDraft = $state<StartupOptions>();
+  startupDirty = $derived(!!this.startupDraft && JSON.stringify(this.startupDraft) !== JSON.stringify(this.response?.startupOptions));
+  startupInvalid = $derived(this.startupDraft ? startupError(this.startupDraft) : "");
   confirming = $state(false);
   routing = $state.raw<RoutingResponse>();
   routingDraft = $state<RoutingDraft>();
@@ -62,7 +65,7 @@ export class SettingsStore extends ManagerSession {
   private placementRuntimePolling = false;
   private lastPlacementPoll = -Infinity;
   // Which card shows the error or notice of the last save.
-  scope = $state<"settings" | Part>("settings");
+  scope = $state<"settings" | "startup" | Part>("settings");
 
   mount() {
     this.restore(false);
@@ -72,7 +75,7 @@ export class SettingsStore extends ManagerSession {
   openSection(section: string) {
     this.section = section;
     // Storage and backups load on mount. Router starts its own runtime poll.
-    if (section === "memory" || section === "advanced" || section === "models") void this.update();
+    if (section === "memory" || section === "advanced" || section === "startup" || section === "models") void this.update();
   }
 
   update(periodic = false) {
@@ -93,14 +96,24 @@ export class SettingsStore extends ManagerSession {
         if (!signal.aborted && section === this.section && original === this.response) this.acceptRouting(routing);
         return;
       }
+      this.acceptStartup(response, section === "startup");
       if (this.dirty) {
         // Keep the draft paired with its original SHA until the user saves or discards it.
-        this.response = { ...this.response, detected: response.detected, mounts: response.mounts, startup: response.startup };
+        this.response = { ...this.response, detected: response.detected, mounts: response.mounts, startup: response.startup, startupOptions: response.startupOptions, extraListeners: response.extraListeners };
       } else {
         if (JSON.stringify(this.response.settings) !== JSON.stringify(response.settings)) this.draft = draftFrom(response.settings);
         this.response = response;
       }
     });
+  }
+
+  // Unsaved edits stay unless the saved options changed too.
+  private acceptStartup(next: SettingsResponse, replace: boolean) {
+    const before = JSON.stringify(this.response?.startupOptions);
+    const changed = before !== JSON.stringify(next.startupOptions);
+    if (this.startupDraft && this.startupDirty && !(replace && changed)) return;
+    if (this.startupDraft && this.startupDirty) this.error = t("startupflags.changed_elsewhere");
+    this.startupDraft = next.startupOptions && structuredClone(next.startupOptions);
   }
 
   private acceptRouting(routing: RoutingResponse) {
@@ -148,7 +161,7 @@ export class SettingsStore extends ManagerSession {
     super.lock();
     clearInterval(this.placementRuntimePollTimer);
     this.placementRuntimePollTimer = undefined;
-    this.response = this.draft = this.task = this.routing = this.routingDraft = undefined;
+    this.response = this.draft = this.startupDraft = this.task = this.routing = this.routingDraft = undefined;
     this.placementRuntime = null;
     this.lastPlacementPoll = -Infinity;
     this.placementRuntimeError = "";
@@ -177,7 +190,7 @@ export class SettingsStore extends ManagerSession {
   // After a completed save, a card whose unsaved edits conflict keeps its old
   // state, so its next save is refused as stale.
   private conflict = "";
-  protected async refresh(saved?: Part | "settings" | "none") {
+  protected async refresh(saved?: Part | "settings" | "startup" | "none") {
     const [response, routing] = await Promise.all([
       this.api<SettingsResponse>("settings"),
       this.api<RoutingResponse>("routing?suggest=gpu"),
@@ -202,6 +215,8 @@ export class SettingsStore extends ManagerSession {
         draft = mergeSettings(draftFrom(this.response.settings), this.draft, draft);
     });
     if (!settingsConflict) {
+      if (saved === "startup") this.startupDraft = undefined;
+      this.acceptStartup(response, true);
       this.draft = draft;
       this.response = response;
     }
@@ -372,6 +387,18 @@ export class SettingsStore extends ManagerSession {
     return this.run(() => this.submit("settings", payload));
   }
 
+  discardStartup() {
+    this.startupDraft = this.response?.startupOptions && structuredClone(this.response.startupOptions);
+    this.error = this.notice = "";
+  }
+
+  saveStartup() {
+    if (!this.startupDirty || this.startupInvalid || this.waiting || !this.response) return;
+    const payload = { configSha: this.response.configSha, startup: $state.snapshot(this.startupDraft) };
+    this.scope = "startup";
+    return this.run(() => this.submit("startup", payload));
+  }
+
   private async submit(path: string, payload: object) {
     try {
       this.task = await this.api<Task>(path, payload);
@@ -422,7 +449,7 @@ export class SettingsStore extends ManagerSession {
 
   private async finish(task: Task) {
     await this.refresh(task.state === "done" ? this.scope : "none");
-    const what = task.kind !== "routing" ? t("managersettingsstoresvelte.settings") : this.scope === "models" ? t("managersettingsstoresvelte.models_and_groups") : t("managersettingsstoresvelte.router");
+    const what = this.scope === "startup" ? t("startupflags.startup_flags") : task.kind !== "routing" ? t("managersettingsstoresvelte.settings") : this.scope === "models" ? t("managersettingsstoresvelte.models_and_groups") : t("managersettingsstoresvelte.router");
     if (task.state === "done") {
       this.notice = t("managersettingsstoresvelte.saved", { what });
       if (this.conflict) this.error = t("managersettingsstoresvelte.conflict", { conflict: this.conflict });

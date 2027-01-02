@@ -61,6 +61,9 @@ func startupManager(t *testing.T, extra, listen string) (*Manager, string, func(
 
 func TestStartupOptions_SaveReloads(t *testing.T) {
 	m, path, current := startupManager(t, "", ":8099")
+	if w := call(m, "GET", "/api/manager/settings", "secret", nil, nil); !strings.Contains(w.Body.String(), `"startupOptions":{"extraListen":[],"watchConfig":false}`) {
+		t.Fatalf("no extra addresses must be an empty list: %s", w.Body)
+	}
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

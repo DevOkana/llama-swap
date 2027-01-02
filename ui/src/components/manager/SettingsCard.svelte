@@ -19,7 +19,7 @@
 
   let { m, section }: {
     m: SettingsStore;
-    section: "memory" | "models" | "router" | "storage" | "backups" | "advanced";
+    section: "memory" | "models" | "router" | "storage" | "backups" | "startup" | "advanced";
   } = $props();
 </script>
 
@@ -51,6 +51,8 @@
     <StoragePanel {m} standalone={false} />
   {:else if section === "backups"}
     <ConfigBackups {m} />
+  {:else if section === "startup"}
+    <StartupFlags {m} />
   {:else if m.draft}
     <form
       class="min-w-0 space-y-4 rounded-lg border p-4"
@@ -119,7 +121,6 @@
             <Input class="font-mono" readonly placeholder={t("settingscard.reasoning_temp")} bind:value={m.draft.flags} />
             <span class="text-xs text-muted-foreground">{t("settingscard.edit_allowed_flags_in_the_configuration_file")}</span>
           </label>
-          {#if m.response.startup}<StartupFlags startup={m.response.startup} />{/if}
         </section>
         {/if}
       </fieldset>

@@ -36,6 +36,7 @@
     ["router", "settings.router_gpus"],
     ["storage", "storagepanel.storage"],
     ["backups", "settings.backups"],
+    ["startup", "startupflags.startup_flags"],
     ["advanced", "settingscard.advanced"],
   ] as const;
   const requested = $derived(new URLSearchParams($querystring).get("section"));
@@ -52,6 +53,10 @@
     },
     storage: { dirty: false, error: m.storageError || m.storageTask?.error || m.storageDevices.some((device) => device.error) },
     backups: { dirty: false, error: m.backupsError },
+    startup: {
+      dirty: m.startupDirty,
+      error: m.startupInvalid || (m.scope === "startup" && m.error) || m.response?.extraListeners?.some((listener) => !listener.open),
+    },
   });
   let nav: HTMLElement;
   let pane: HTMLDivElement;
@@ -71,7 +76,7 @@
     {#each sections as [id, label] (id)}
       <a id={"settings-" + id} href={id === "general" ? "#/settings" : "#/settings?section=" + id}
         aria-current={section === id ? "page" : undefined}
-        class="flex shrink-0 scroll-mx-1 items-center gap-2 rounded-md px-3 py-2 text-sm whitespace-nowrap hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=page]:bg-accent aria-[current=page]:font-semibold">
+        class="relative flex shrink-0 scroll-mx-1 items-center gap-2 rounded-md px-3 py-2 text-sm whitespace-nowrap hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=page]:bg-accent aria-[current=page]:font-semibold">
         {t(label)}
         {#if m.response && marks[id].dirty}
           <span aria-hidden="true" class="size-2 shrink-0 rounded-full bg-foreground" title={t("settingscard.unsaved_changes")}></span>
