@@ -36,9 +36,9 @@ test("two-GPU settings show per-card budgets and Automatic Fulcro placement", as
   const nav = page.getByRole("navigation", { name: "Settings" });
   await nav.getByRole("link", { name: "Models" }).click();
   await expect(page.getByRole("columnheader", { name: "Group" })).toBeVisible();
+  await nav.getByRole("link", { name: "Router and GPUs" }).click();
   await expect(page.getByText("Does not fit on one GPU, but fits divided: GPU 0: 16,000 MiB · GPU 1: 16,000 MiB.")).toBeVisible();
   await expect(page.getByText("Does not fit on any GPU: the model is too large")).toBeVisible();
-  await nav.getByRole("link", { name: "Router and GPUs" }).click();
   const placementView = page.getByRole("region", { name: "Automatic Fulcro GPU placement" });
   await expect(placementView.getByText("GPU 0 · Tesla P40")).toBeVisible();
   await expect(placementView.getByText("GPU 1 · Tesla P40")).toBeVisible();
