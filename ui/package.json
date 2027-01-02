@@ -30,7 +30,7 @@
     "svelte": "^5.63.0",
     "svelte-check": "^4.8.2",
     "tailwind-merge": "^3.7.3",
-    "tailwind-variants": "^3.2.2",
+    "tailwind-variants": "^4.2.0",
     "tailwindcss": "^4.1.8",
     "tsx": "^4.23.16",
     "tw-animate-css": "^1.5.0",
