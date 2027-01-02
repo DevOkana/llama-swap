@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ListCard from "./ListCard.svelte";
   import { t, intlLocale } from "$lib/i18n/index.svelte.js";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
@@ -32,10 +33,10 @@
   </Button>
 </form>
 {#if m.hits?.length}
-  <div class="divide-y rounded-lg border">
-    {#each m.hits as hit}
+  <ListCard label={t("modelmanager.results")} count={m.hits.length} height="60dvh" fill>
+    {#each m.hits as hit (hit.id)}
       <button
-        class="flex w-full flex-wrap items-center justify-between gap-2 p-3 text-left hover:bg-muted/60"
+        class="flex w-full flex-wrap items-center justify-between gap-2 px-3 py-2 text-left hover:bg-muted/60"
         disabled={m.loading}
         onclick={() => m.search(hit.id)}
       >
@@ -45,7 +46,7 @@
         </span>
       </button>
     {/each}
-  </div>
+  </ListCard>
 {:else}
   <div class="rounded-lg border border-dashed p-8 text-center text-muted-foreground">
     <Search class="mx-auto mb-3 size-6" />

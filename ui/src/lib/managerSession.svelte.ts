@@ -12,8 +12,24 @@ export abstract class ManagerSession {
   error = $state("");
   notice = $state("");
   loading = $state(false);
+  refreshing = $state(false);
+  refreshErrors = $state<Record<string, string>>({});
+  private readonly reads = new Map<string, Promise<unknown>>();
+  private refreshingView = "";
+  private nextRefresh?: () => void;
+
   protected api<T>(path: string, data?: object) {
-    return manager<T>(this.key, path, data, this.session.signal);
+    if (data !== undefined) {
+      this.reads.clear();
+      return manager<T>(this.key, path, data, this.session.signal);
+    }
+    const pending = this.reads.get(path);
+    if (pending) return pending as Promise<T>;
+    const request = manager<T>(this.key, path, undefined, this.signal).finally(() => {
+      if (this.reads.get(path) === request) this.reads.delete(path);
+    });
+    this.reads.set(path, request);
+    return request;
   }
 
   protected abstract refresh(): Promise<void>;
@@ -24,6 +40,45 @@ export abstract class ManagerSession {
     const saved = sessionStorage.getItem(managerKeyPath);
     if (saved || prompt) void this.connect(saved ?? "");
   }
+  protected watchView(refresh: (periodic: boolean) => void) {
+    const resume = () => { if (!document.hidden) refresh(false); };
+    const timer = setInterval(() => { if (!document.hidden) refresh(true); }, 30000);
+    window.addEventListener("focus", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", resume);
+      document.removeEventListener("visibilitychange", resume);
+      this.dispose();
+    };
+  }
+
+  protected async background(view: string, action: () => Promise<void>) {
+    if (this.loading || this.signal.aborted || (typeof document !== "undefined" && document.hidden)) return;
+    if (this.refreshing) {
+      this.nextRefresh = view === this.refreshingView ? undefined : () => void this.background(view, action);
+      return;
+    }
+    const signal = this.signal;
+    this.refreshingView = view;
+    this.refreshing = true;
+    try {
+      await action();
+      if (!signal.aborted) delete this.refreshErrors[view];
+    } catch (error) {
+      if (signal.aborted) return;
+      if (error instanceof ManagerError && [401, 403].includes(error.status)) this.fail(error);
+      else this.refreshErrors[view] = error instanceof Error ? error.message : t("managersessionsvelte.connection_failed");
+    } finally {
+      if (!signal.aborted) {
+        this.refreshing = false;
+        const next = this.nextRefresh;
+        this.nextRefresh = undefined;
+        next?.();
+      }
+    }
+  }
+
   private timer?: ReturnType<typeof setTimeout>;
   protected watchTasks(active: () => boolean, poll: () => Promise<void>) {
     if (this.timer !== undefined || !active()) return;
@@ -35,7 +90,8 @@ export abstract class ManagerSession {
     };
     const tick = async () => {
       try {
-        if (!this.loading && active()) await poll();
+        if (this.loading || this.refreshing || (typeof document !== "undefined" && document.hidden)) return;
+        if (active()) await poll();
         // A poll that works again clears the error the failed one showed.
         if (pollError && this.error === pollError) this.error = "";
         pollError = "";
@@ -54,6 +110,10 @@ export abstract class ManagerSession {
     clearTimeout(this.timer);
     this.timer = undefined;
     this.session.abort();
+    this.reads.clear();
+    this.nextRefresh = undefined;
+    this.refreshing = false;
+    this.refreshErrors = {};
   }
   lock() {
     this.dispose();

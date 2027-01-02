@@ -1,13 +1,11 @@
 <script lang="ts">
   import { t } from "$lib/i18n/index.svelte.js";
-  import { taskMessage } from "$lib/taskText";
-  import { onMount } from "svelte";
-  import { KeyRound, LoaderCircle, Lock } from "@lucide/svelte";
+  import { KeyRound, LoaderCircle, Lock, RefreshCw } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import * as Dialog from "$lib/components/ui/dialog";
-  import { provideManagerSession } from "$lib/managerSession.svelte";
-  import { SettingsStore } from "$lib/managerSettingsStore.svelte";
+  import SettingsActions from "./SettingsActions.svelte";
+  import type { SettingsStore } from "$lib/managerSettingsStore.svelte";
   import LoginDialog from "./LoginDialog.svelte";
   import MemoryLimit from "./MemoryLimit.svelte";
   import SettingsDisks from "./SettingsDisks.svelte";
@@ -19,34 +17,55 @@
   import StoragePanel from "./StoragePanel.svelte";
   import ConfigBackups from "./ConfigBackups.svelte";
 
-  const m = new SettingsStore();
-  provideManagerSession(m);
-  onMount(() => m.mount());
+  let { m, section, mayDiscard }: {
+    m: SettingsStore;
+    mayDiscard: () => boolean;
+    section: "memory" | "models" | "router" | "storage" | "backups" | "startup" | "advanced";
+  } = $props();
 </script>
 
-<div class="grid min-w-0 items-start gap-4 xl:grid-cols-2">
-<div class="grid min-w-0 gap-4">
-<section class="min-w-0 space-y-3 rounded-lg border p-4 text-sm" aria-labelledby="manager-settings-title">
+<div data-fill-page class={["min-w-0 space-y-3 text-sm", !m.response && "max-w-xl rounded-lg border p-4"]}>
   <header class="flex items-center justify-between gap-3">
-    <h4 id="manager-settings-title" class="text-sm font-semibold text-muted-foreground">{t("settingscard.model_manager")}</h4>
+    <h4 id="manager-settings-title" class="pb-0 text-sm font-semibold text-muted-foreground">{t("settingscard.model_manager")}</h4>
     {#if m.response}
-      <Button variant="ghost" size="sm" disabled={m.loading} onclick={() => m.lock()}><Lock />{t("settingscard.lock")}</Button>
+      <div class="flex items-center gap-1">
+        <Button size="icon-sm" variant="outline" aria-label={t("modelmanager.refresh")} title={t("modelmanager.refresh")}
+          disabled={m.loading || m.refreshing || m.waiting || m.backupsLoading || m.storageLoading}
+          onclick={() => m.update()}><RefreshCw class={m.refreshing ? "animate-spin" : ""} /></Button>
+        <Button variant="ghost" size="sm" disabled={m.loading} onclick={() => mayDiscard() && m.lock()}><Lock />{t("settingscard.lock")}</Button>
+      </div>
     {:else if m.loading}<LoaderCircle class="size-4 animate-spin" aria-label={t("settingscard.loading_settings")} />
     {:else if !m.disabled}
       <Button variant="outline" size="sm" onclick={() => (m.login = true)}><KeyRound />{t("settingscard.sign_in")}</Button>
     {/if}
   </header>
-  {#if m.response && m.draft}
+  {#if !m.response}
+    {#if !m.loading && !m.disabled}
+      <p class="text-muted-foreground">{t("settingscard.sign_in_to_see")}</p>
+    {/if}
+    {#if !m.login}<Message />{/if}
+  {:else if section === "models"}
+    <ModelsCard {m} />
+  {:else if section === "router"}
+    <RouterCard {m} />
+  {:else if section === "storage"}
+    <StoragePanel {m} standalone={false} />
+  {:else if section === "backups"}
+    <ConfigBackups {m} />
+  {:else if section === "startup"}
+    <StartupFlags {m} />
+  {:else if m.draft}
     <form
-      class="space-y-4"
+      class="min-w-0 space-y-4 rounded-lg border p-4"
       onsubmit={(e) => {
         e.preventDefault();
         if (m.dirty && !m.invalid) m.confirming = true;
       }}
     >
-      <fieldset disabled={m.loading || m.waiting} class="min-w-0 divide-y border-y disabled:opacity-70">
-        <section class="space-y-3 py-4">
-          <h5 class="font-medium">{t("settingscard.memory_limits")}</h5>
+      <fieldset disabled={m.loading || m.waiting} class="min-w-0 divide-y disabled:opacity-70">
+        {#if section === "memory"}
+        <section class="space-y-3 pb-4">
+          <h5 class="pb-0 font-medium">{t("settingscard.memory_limits")}</h5>
           <div class="grid min-w-0 gap-4 sm:grid-cols-2">
             <MemoryLimit
               name="VRAM"
@@ -82,7 +101,7 @@
             />
           </label>
           {#if m.draft.freeMarginPercent === 0}
-            <p role="alert" class="text-xs text-amber-700">{t("settingscard.a_0_free_space_margin_lets_downloads_fill_the_disk")}</p>
+            <p role="alert" class="text-xs text-amber-700 dark:text-amber-400">{t("settingscard.a_0_free_space_margin_lets_downloads_fill_the_disk")}</p>
           {/if}
           <label class="flex flex-wrap items-center justify-between gap-2">
             {t("settingscard.download_limit_mb_s_0_unlimited")}
@@ -95,52 +114,21 @@
           </div>
           <SettingsDisks bind:dirs={m.draft.dirs} mounts={m.response.mounts ?? []} />
         </div>
+        {:else}
+        <section class="min-w-0 space-y-4" aria-label={t("settingscard.advanced_model_manager_settings")}>
+          <SettingsTemplates bind:templates={m.draft.templates} groups={m.response.groups ?? []} capacity={m.routing?.use === "capacity"} />
+          <label class="grid gap-1.5 border-t pt-3">
+            {t("settingscard.allowed_extra_flags")}
+            <Input class="font-mono" readonly placeholder={t("settingscard.reasoning_temp")} bind:value={m.draft.flags} />
+            <span class="text-xs text-muted-foreground">{t("settingscard.edit_allowed_flags_in_the_configuration_file")}</span>
+          </label>
+        </section>
+        {/if}
       </fieldset>
-      {#if m.waiting}
-        <p role="status" class="flex items-center gap-2">
-          <LoaderCircle class="size-4 shrink-0 animate-spin" />{m.task?.message ? taskMessage(m.task.message) : t("settingscard.waiting_for_settings_update")}
-        </p>
-        {#if m.routing?.running?.length}<p>{t("settingscard.loaded_models_block_the_reload")} {m.routing.running.join(", ")}</p><Button size="sm" variant="outline" disabled={m.loading} onclick={() => m.unloadAndContinue()}>{t("settingscard.unload_models_and_continue")}</Button>{/if}
-      {:else}
-        {#if m.invalid}<p class="text-destructive" role="alert">{m.invalid}</p>{/if}
-        <div class="flex flex-wrap items-center gap-2">
-          {#if m.dirty}<span class="text-xs text-muted-foreground">{t("settingscard.unsaved_changes")}</span>{/if}
-          <Button class="ml-auto" variant="outline" disabled={!m.dirty || m.loading} onclick={() => m.discard()}>
-            {t("settingscard.discard")}
-          </Button>
-          <Button type="submit" disabled={!m.dirty || m.loading || !!m.invalid}>{t("settingscard.save")}</Button>
-        </div>
-      {/if}
+      <SettingsActions {m} part="settings" />
     </form>
   {/if}
-  {#if !m.response && !m.loading && !m.disabled}
-    <p class="text-muted-foreground">{t("settingscard.sign_in_to_see")}</p>
-  {/if}
-  {#if !m.login && (m.scope === "settings" || !m.routing)}<Message />{/if}
-</section>
 </div>
-{#if m.routing && m.routingDraft}
-  <ModelsCard {m} />
-  <RouterCard {m} />
-{/if}
-</div>
-<StoragePanel {m} />
-{#if m.response}<ConfigBackups {m} />{/if}
-{#if m.response && m.draft}
-  <section class="min-w-0 space-y-3 rounded-lg border p-4 text-sm" aria-label={t("settingscard.advanced_model_manager_settings")}>
-    <h4 class="text-sm font-semibold text-muted-foreground">{t("settingscard.advanced")}</h4>
-    <fieldset disabled={m.loading || m.waiting} class="space-y-4 disabled:opacity-70">
-      <SettingsTemplates bind:templates={m.draft.templates} groups={m.response.groups ?? []} capacity={m.routing?.use === "capacity"} />
-      <label class="grid gap-1.5 border-t pt-3">
-        {t("settingscard.allowed_extra_flags")}
-        <Input class="font-mono" readonly placeholder={t("settingscard.reasoning_temp")} bind:value={m.draft.flags} />
-        <span class="text-xs text-muted-foreground">{t("settingscard.edit_allowed_flags_in_the_configuration_file")}</span>
-      </label>
-      {#if m.response.startup}<StartupFlags startup={m.response.startup} />{/if}
-    </fieldset>
-    {#if m.dirty}<p class="text-xs text-muted-foreground">{t("settingscard.save_these_advanced_changes_with_the_model_manager_save_button_above")}</p>{/if}
-  </section>
-{/if}
 {#if m.login}<LoginDialog />{/if}
 <Dialog.Root bind:open={m.confirming}>
   <Dialog.Content>

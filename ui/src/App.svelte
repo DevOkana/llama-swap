@@ -27,6 +27,7 @@
     pendingProfileSwitch,
     versionInfo,
   } from "./stores/api";
+  import "$lib/leaveGuard";
   import { initScreenWidth } from "./stores/theme";
   import { currentRoute } from "./stores/route";
   import { selectedPlaygroundTab, playgroundTabs } from "./stores/playground";

@@ -14,7 +14,7 @@ test("templates are grouped, ordered and fit a narrow screen", async ({ page }) 
   await page.route("**/api/manager/storage", (route) => route.fulfill({ json: { devices: [] } }));
   await page.route("**/api/manager/storage/leftovers", (route) => route.fulfill({ json: { items: [] } }));
   await page.route("**/api/manager/backups", (route) => route.fulfill({ json: { backups: [] } }));
-  await page.goto("/browser-tests/settings-placement.html");
+  await page.goto("/browser-tests/settings-placement.html#/settings?section=advanced");
   const advanced = page.getByRole("region", { name: "Ajustes avanzados del gestor de modelos" });
   await expect(advanced).toBeVisible();
   const summaries = advanced.locator("summary");

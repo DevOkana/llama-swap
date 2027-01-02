@@ -240,6 +240,11 @@ type Config struct {
 	GlobalTTL          int               `yaml:"globalTTL"`
 	UnloadTimeout      int               `yaml:"unloadTimeout"`
 
+	// ExtraListen are TCP addresses served in addition to the -listen flag.
+	ExtraListen []string `yaml:"extraListen"`
+	// WatchConfig reloads the config when its files change, as -watch-config does.
+	WatchConfig bool `yaml:"watchConfig"`
+
 	Models    map[string]ModelConfig    `yaml:"models"` /* key is model ID */
 	Profiles  map[string]ProfileConfig  `yaml:"profiles"`
 	Selectors map[string]SelectorConfig `yaml:"selectors"`

@@ -27,18 +27,21 @@ test("two-GPU settings show per-card budgets and Automatic Fulcro placement", as
     ], running: ["qwen"], placementRuntime: { gpus: [{ uuid: placement.gpus[0].uuid, usedBytes: 7000 * 1048576 }, { uuid: placement.gpus[1].uuid, usedBytes: 0 }], instances: [{ model: "qwen", gpus: [placement.gpus[0].uuid], state: "ready", role: "primary" }] }, groups: { large: { swap: true, exclusive: true, persistent: false, members: ["qwen"] } },
     models: [{ id: "qwen", group: "large", vramMiB: 7000, ramMiB: 1000, cpuMiB: 0, current: null, ttl: 600, ctx: 32768, kvType: "q8_0", estimated: true, placementSingleMiB: 8000 }],
   } }));
-  await page.goto("/browser-tests/settings-placement.html");
+  await page.goto("/browser-tests/settings-placement.html#/settings?section=memory");
+  await expect(page.getByText("Total: 48.0 GiB")).toBeVisible();
+  await expect(page.getByText(/A 0% free-space margin/)).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Settings" });
+  await nav.getByRole("link", { name: "Models" }).click();
+  await expect(page.getByRole("columnheader", { name: "Group" })).toBeVisible();
+  await nav.getByRole("link", { name: "Router and GPUs" }).click();
   const placementView = page.getByRole("region", { name: "Automatic Fulcro GPU placement" });
   await expect(placementView.getByText("GPU 0 · Tesla P40")).toBeVisible();
   await expect(placementView.getByText("GPU 1 · Tesla P40")).toBeVisible();
-  await expect(page.getByText("Total: 48.0 GiB")).toBeVisible();
   await expect(page.getByText(/complete model must fit on one card/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Automatic (Fulcro)" })).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Group" })).toBeVisible();
   await expect(page.getByText("8,000 MiB")).toBeVisible();
   await expect(placementView.getByText("Loaded models: qwen")).toBeVisible();
   await expect(placementView.getByText("Measured use: 7,000 MiB")).toBeVisible();
-  await expect(page.getByText(/A 0% free-space margin/)).toBeVisible();
   const captureDir = fileURLToPath(new URL("../../handoff/capturas/", import.meta.url));
   await mkdir(captureDir, { recursive: true });
   await page.screenshot({ path: new URL("../../handoff/capturas/settings-two-gpu.png", import.meta.url).pathname, fullPage: true });
