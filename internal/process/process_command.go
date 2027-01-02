@@ -10,6 +10,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os/exec"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -221,6 +222,25 @@ func New(
 
 	go p.run()
 	return p, nil
+}
+
+// SameLaunch reports whether a process created from a runs exactly as one
+// created from b would. Settings only the router or the server reads, such as
+// the name or the aliases, do not count.
+func SameLaunch(a, b config.ModelConfig) bool {
+	launch := func(m config.ModelConfig) config.ModelConfig {
+		out := config.ModelConfig{
+			Cmd: m.Cmd, CmdStop: m.CmdStop, Proxy: m.Proxy, Env: m.Env, CheckEndpoint: m.CheckEndpoint,
+			UnloadTimeout: m.UnloadTimeout, UseModelName: m.UseModelName, Timeouts: m.Timeouts, Compat: m.Compat,
+			DisableKeepAlives: m.DisableKeepAlives, DisablePassthroughAuth: m.DisablePassthroughAuth,
+			HealthCheckTimeout: m.HealthCheckTimeout,
+		}
+		if m.Placement != nil {
+			out.Placement = &config.ModelPlacement{SplitMiB: m.Placement.SplitMiB, ContextsInRAM: m.Placement.ContextsInRAM}
+		}
+		return out
+	}
+	return reflect.DeepEqual(launch(a), launch(b))
 }
 
 func (p *ProcessCommand) Logger() *logmon.Monitor { return p.processLogger }

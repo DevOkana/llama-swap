@@ -61,6 +61,12 @@ type baseRouter struct {
 	// let the caller return before children were reaped — see process run loop).
 	procCtx    context.Context
 	procCancel context.CancelFunc
+	// procCancels replaces procCtx in the capacity router, whose processes can
+	// outlive it. leased has the ones another router owns too, and handedOver
+	// those of them it keeps running. Both are only used on the run loop.
+	procCancels map[string]context.CancelFunc
+	leased      map[string]bool
+	handedOver  map[string]bool
 
 	handlerCh   chan scheduler.HandlerReq
 	cancelCh    chan scheduler.HandlerReq
@@ -136,6 +142,7 @@ func newBaseRouter(
 		swapDoneCh:       make(chan scheduler.SwapDone),
 		serveDoneCh:      make(chan scheduler.ServeDoneEvent),
 		runDone:          make(chan struct{}),
+		handedOver:       make(map[string]bool),
 		gpuStartCircuits: make(map[string]map[string]gpuStartCircuit),
 	}
 	sched, err := scheduler.New(conf, name, logger, planner, b)
@@ -603,6 +610,9 @@ func (b *baseRouter) handleShutdown(req shutdownReq) {
 
 	var wg sync.WaitGroup
 	for i, p := range b.processes {
+		if b.handedOver[i] {
+			continue
+		}
 		wg.Add(1)
 		go func(id string, p process.Process) {
 			defer wg.Done()
@@ -632,8 +642,17 @@ func (b *baseRouter) handleShutdown(req shutdownReq) {
 	// the process run-loop goroutines exit; they are already StateStopped, so
 	// this is a clean no-op kill rather than a forced teardown.
 	b.procCancel()
+	b.cancelProcesses(b.leased)
 
 	req.respond <- nil
+}
+
+func (b *baseRouter) cancelProcesses(except map[string]bool) {
+	for id, cancel := range b.procCancels {
+		if !except[id] {
+			cancel()
+		}
+	}
 }
 
 func (b *baseRouter) healthCheckTimeout() time.Duration {

@@ -399,7 +399,7 @@ func (m *Manager) handleRoutingGet(w http.ResponseWriter, cfg config.Config, sug
 			if m.runtime == nil {
 				return nil
 			}
-			return m.runtime.RunningModels()
+			return blockingModels(m.runtime, m.waitingChange.Load())
 		}(),
 		"placementRuntime": placementRuntime,
 	})
@@ -593,10 +593,10 @@ func (m *Manager) handleRoutingPost(w http.ResponseWriter, r *http.Request, acto
 		}
 		return nil
 	}
+	var next config.Config
 	if err == nil {
-		var c config.Config
-		if c, err = m.loadCandidate(m.configPath, newRaw); err == nil {
-			err = check(c)
+		if next, err = m.loadCandidate(m.configPath, newRaw); err == nil {
+			err = check(next)
 		}
 	}
 	if err != nil {
@@ -604,7 +604,7 @@ func (m *Manager) handleRoutingPost(w http.ResponseWriter, r *http.Request, acto
 		return
 	}
 	t, err := m.queue.add("routing", "routing: "+use, actor, func(ctx context.Context, t *Task) (any, error) {
-		releaseConfig, err := m.waitIdle(ctx, t)
+		releaseConfig, err := m.waitToChange(ctx, t, &next)
 		if err != nil {
 			return nil, err
 		}
