@@ -38,6 +38,7 @@ type placement struct {
 	mmprojCPU bool
 	mapped    bool // weights left on the CPU stay memory-mapped
 	seqs      int  // -np, 4 when unset; sliding-window caches and recurrent state are per sequence
+	unified   bool // every sequence can use the whole context; llama-server's default without -np
 	ubatch    int
 	swaFull   bool
 	lazyMode  string // --lazy-mode: auto (default), on, off
@@ -48,13 +49,13 @@ type placement struct {
 }
 
 func parsePlacement(cmd string) placement {
-	p := placement{ngl: -1, mapped: true, seqs: 4, ubatch: 512, lazyMode: "auto"}
+	p := placement{ngl: -1, mapped: true, seqs: 4, unified: true, ubatch: 512, lazyMode: "auto"}
 	args, err := config.SanitizeCommand(cmd)
 	if err != nil {
 		p.notes = append(p.notes, "template command could not be parsed: "+err.Error())
 		return p
 	}
-	projectorSet := false
+	projectorSet, unifiedSet := false, false
 	addOverride := func(pattern string, cpu bool) {
 		re, err := regexp.Compile(pattern)
 		if err != nil {
@@ -143,7 +144,10 @@ func parsePlacement(cmd string) placement {
 		case "-np", "--parallel":
 			if n, err := strconv.Atoi(next()); err == nil && n > 0 {
 				p.seqs = n
+				p.unified = unifiedSet
 			}
+		case "-kvu", "--kv-unified":
+			p.unified, unifiedSet = true, true
 		case "-ub", "--ubatch-size":
 			if n, err := strconv.Atoi(next()); err == nil && n > 0 {
 				p.ubatch = n
