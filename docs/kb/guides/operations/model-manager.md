@@ -3,7 +3,7 @@ title: Manage GGUF models
 summary: Estimate GPU and host memory from a launch template, download, register and edit GGUF models, move them between disks, or delete unused files.
 category: guides
 tags: [model-manager, gguf, hugging-face, downloads, memory, storage]
-config_keys: [extraListen, watchConfig, modelManager.enabled, modelManager.apiKeys, modelManager.dirs, modelManager.templates, modelManager.freeMarginPercent, routing.router.use, routing.router.settings.groups, routing.router.settings.capacity.pools, routing.router.settings.capacity.placement, models.*.capacities, models.*.evict_cost, models.*.placement.maxReplicas, models.*.placement.maxContextTokens]
+config_keys: [models.*.placement.splitMiB, extraListen, watchConfig, modelManager.enabled, modelManager.apiKeys, modelManager.dirs, modelManager.templates, modelManager.freeMarginPercent, routing.router.use, routing.router.settings.groups, routing.router.settings.capacity.pools, routing.router.settings.capacity.placement, models.*.capacities, models.*.evict_cost, models.*.placement.maxReplicas, models.*.placement.maxContextTokens]
 updated: 2027-01-02
 ---
 
@@ -120,6 +120,10 @@ card. If its capacity pool is known from an existing model, the manager selects
 it; otherwise choose the pool explicitly. If a pool total does not match the
 detected GPU size, choose whether the total is in MiB or GiB. Pool totals are
 kept unchanged, with GiB reservations rounded upward.
+With GPU placement and two or more GPUs, a model that does not fit on one card
+can be divided: turn on **Divide between two GPUs**. The preview shows the layers
+and the memory for each card, and **Apply registration** writes them as
+[`placement.splitMiB`](capacity-placement.md#models-that-do-not-fit-on-one-gpu).
 If the configuration changed, refresh and preview again. A 504 means the
 configuration was saved but the reload was not confirmed; the error names
 the backup.

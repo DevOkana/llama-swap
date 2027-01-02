@@ -122,6 +122,15 @@
                           {#if row.suggestedSingleMiB}{#if manager}{@const mm = manager}<Button class="mt-1" size="sm" variant="outline" disabled={mm.loading} onclick={async () => { await mm.edit(row.id); if (mm.editor) mm.editor.values[placement.single] = String(row.suggestedSingleMiB); }}>{t("routercard.use_suggested_value")}{mib(row.suggestedSingleMiB)})</Button>{:else}<p class="mt-1 text-xs text-muted-foreground">{t("routercard.suggested")} {mib(row.suggestedSingleMiB)}</p>{/if}{/if}
                         </div>
                       {/if}
+                      {#if row.suggestedSplit || row.splitNote}
+                        <div role="status" class="mt-1 max-w-lg whitespace-normal rounded border p-2 font-sans">
+                          {#if row.suggestedSplit}
+                            {@const split = row.suggestedSplit}
+                            {t("routercard.fits_divided", { parts: split.gpus.map((gpu) => `${gpuName(gpu.uuid, d.detectedGPUs)}: ${mib(gpu.reserveMiB)}`).join(" · ") })}
+                            {#if manager}{@const mm = manager}<Button class="mt-1" size="sm" variant="outline" disabled={mm.loading} onclick={async () => { await mm.edit(row.id); for (const gpu of split.gpus) if (mm.editor) mm.editor.values[placement.split + gpu.uuid] = String(gpu.reserveMiB); }}>{t("routercard.review_division")}</Button>{/if}
+                          {:else}{t("routercard.does_not_fit_on_any_gpu")} {row.splitNote}{/if}
+                        </div>
+                      {/if}
                     </td>
                     <td><span class="block font-sans text-muted-foreground @lg:hidden">{t("routercard.singlemib")}</span>{row.placementSingleMiB ? mib(row.placementSingleMiB) : t("routercard.not_set")}</td>
                     <td><span class="block font-sans text-muted-foreground @lg:hidden">{t("routercard.estimate")}</span>{row.estimated ? mib(row.vram) : t("routercard.unavailable_alt")}</td>

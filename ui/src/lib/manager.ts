@@ -114,6 +114,8 @@ export function gpuVramSummary(count: number, vramGiB: number, source: string) {
   const cards = Math.max(1, count);
   return t("manager.vram_summary", { memory: `${cards > 1 ? `${cards} × ` : ""}${vramGiB}`, source: source === "auto" ? t("manager.source_auto") : source === "configured" ? t("manager.source_configured") : source });
 }
+export type SplitPlan = { gpus: { uuid: string; layers: number; needMiB: number; reserveMiB: number; usableMiB: number }[] };
+
 export class ManagerError extends Error {
   constructor(
     public status: number,

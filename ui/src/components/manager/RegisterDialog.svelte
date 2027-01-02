@@ -14,7 +14,7 @@
   let busy = $derived(!!m.running.length);
   $effect(() => {
     if (m.action === "register" && m.contextAutomatic && m.registration && m.tpl) {
-      m.template; m.kv; m.projector; m.policy; m.reserve; m.gpu;
+      m.template; m.kv; m.projector; m.policy; m.reserve; m.gpu; m.split;
       void m.calculateContext();
     }
   });
@@ -30,7 +30,16 @@
   <Dialog.Description class="wrap-anywhere">{m.selected?.path}</Dialog.Description>
 </Dialog.Header>
 {#if m.plan}
-  {#if m.plan.estimate}<EstimateCard estimate={m.plan.estimate} />{/if}
+  {#if m.plan.estimate}<EstimateCard estimate={m.plan.estimate} split={m.plan.split} />{/if}
+  {#if m.plan.split}
+    <section class="space-y-2 rounded-md border p-3" aria-label={t("registerdialog.divided_between_two_gpus")}>
+      <h3 class="font-medium">{t("registerdialog.divided_between_two_gpus")}</h3>
+      {#each m.plan.split.gpus as gpu (gpu.uuid)}
+        <p class="text-sm" title={gpu.uuid}>{t("registerdialog.split_row", { gpu: gpuName(gpu.uuid, m.status?.gpus), layers: gpu.layers, reserve: (gpu.reserveMiB / 1024).toFixed(1), usable: (gpu.usableMiB / 1024).toFixed(1) })}</p>
+      {/each}
+      <p class="text-xs text-muted-foreground">{t("registerdialog.split_cost")}</p>
+    </section>
+  {/if}
   {#if m.plan.gpuModels?.length}
     <section class="space-y-2 rounded-md border p-3" aria-label={t("registerdialog.gpu_assignment_preview")}>
       <h3 class="font-medium">{t("registerdialog.gpu_assignment_preview")}</h3>
@@ -78,6 +87,10 @@
       <div class="grid gap-1.5">
         <strong>GPU</strong>
         <span>{t("registerdialog.automatic_fulcro_one_shared_registration_across_the_configured_gpus")}</span>
+        {#if (m.status.gpus?.length ?? 0) > 1}
+          <label class="flex items-center gap-2"><input type="checkbox" bind:checked={m.split} />{t("registerdialog.divide_between_two_gpus")}</label>
+          <p class="text-xs text-muted-foreground">{t("registerdialog.divide_help")}</p>
+        {/if}
       </div>
     {:else if m.status?.gpus?.length}
       <label class="grid gap-1.5">GPU
@@ -126,7 +139,7 @@
           {#if m.contextPerSlot > 0 && m.contextPerSlot !== m.ctx} · {m.contextPerSlot.toLocaleString(intlLocale())} {t("registerdialog.per_request")} {m.contextSequences}{/if}
         </p>
         {#if m.contextEstimate}
-          <p>{m.contextEstimate.fit === "no" ? t("registerdialog.does_not_fit_on_one_gpu") : m.contextEstimate.fit === "tight" ? t("registerdialog.fits_with_little_headroom") : t("registerdialog.fits_on_one_gpu")} · {m.contextEstimate.vramGiB.toFixed(1)} GiB VRAM</p>
+          <p>{m.contextSplit ? t("registerdialog.divided_between_two_gpus") : m.contextEstimate.fit === "no" ? t("registerdialog.does_not_fit_on_one_gpu") : m.contextEstimate.fit === "tight" ? t("registerdialog.fits_with_little_headroom") : t("registerdialog.fits_on_one_gpu")} · {m.contextEstimate.vramGiB.toFixed(1)} GiB VRAM</p>
         {/if}
         {#if m.contextError}<p role="alert" class="text-destructive">{m.contextError}</p>{/if}
       {:else}

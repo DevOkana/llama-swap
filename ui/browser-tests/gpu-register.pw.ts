@@ -94,3 +94,37 @@ test("registration fills in and sends what the model declares", async ({ page })
   expect(body?.capabilities).toEqual(["tools"]);
   expect(body?.source).toEqual({ repo: "owner/repo", tags: ["image-text-to-text", "license:mit"] });
 });
+
+test("a model that does not fit on one GPU is divided only when asked", async ({ page }) => {
+  const split = { gpus: [
+    { uuid: "GPU-0", layers: 21, needMiB: 15000, reserveMiB: 15360, usableMiB: 23552 },
+    { uuid: "GPU-1", layers: 20, needMiB: 14000, reserveMiB: 14336, usableMiB: 23552 },
+  ] };
+  const estimate = { fit: "ok", arch: "q", weightsGiB: 24, gpuWeightsGiB: 24, cpuWeightsGiB: 0, kvGiB: 3, kvCpuGiB: 0, mmprojGiB: 0, computeGiB: 1, vramGiB: 28, ramGiB: 1, layers: 40, gpuLayers: 40, ctx: 32768, kvType: "q8_0", trainCtx: 0, lazyGiB: 0, hostCopyGiB: 0 };
+  const plan = { name: "q35", diff: "+splitMiB", configSha: "cfg", planSha: "plan", ctx: 32768, ctxPerSlot: 32768, sequences: 1, estimate, split };
+  let preview: Record<string, unknown> | undefined;
+  await page.route("**/api/manager/register/context", (route) => route.request().postDataJSON().split
+    ? route.fulfill({ json: plan })
+    : route.fulfill({ status: 400, json: { error: "too large", code: "split_available" } }));
+  await page.route("**/api/manager/register/preview", (route) => {
+    preview = route.request().postDataJSON();
+    return route.fulfill({ json: plan });
+  });
+  await page.goto("/browser-tests/gpu-register.html?placement");
+  await expect(page.getByText(/fits divided between two/).first()).toBeVisible();
+  await page.getByRole("checkbox", { name: "Divide between two GPUs" }).check();
+  await expect(page.getByText("Divided between two GPUs · 28.0 GiB VRAM")).toBeVisible();
+  await page.getByRole("button", { name: "Validate and preview" }).click();
+  const region = page.getByRole("region", { name: "Divided between two GPUs" });
+  await expect(region.getByText("GPU 0: 21 layers, reserves 15.0 of 23.0 GiB")).toBeVisible();
+  await expect(region.getByText("GPU 1: 20 layers, reserves 14.0 of 23.0 GiB")).toBeVisible();
+  await expect(page.getByText("VRAM of both GPUs")).toBeVisible();
+  expect(preview?.split).toBe(true);
+});
+
+test("one GPU cannot divide a model", async ({ page }) => {
+  await page.route("**/api/manager/register/context", (route) => route.fulfill({ json: { name: "q35", ctx: 32768, ctxPerSlot: 32768, sequences: 1 } }));
+  await page.goto("/browser-tests/gpu-register.html?placement&one");
+  await expect(page.getByText(/Automatic \(Fulcro\)/)).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Divide between two GPUs" })).toHaveCount(0);
+});

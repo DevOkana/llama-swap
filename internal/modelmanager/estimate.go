@@ -3,6 +3,7 @@ package modelmanager
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -37,6 +38,8 @@ type Estimate struct {
 	TrainCtx     int64    `json:"trainCtx"`
 	AttnLayers   int      `json:"attnLayers"`
 	KVBytesToken int64    `json:"kvBytesPerToken"`
+
+	split splitCosts
 }
 
 // Fixed allowances for compute buffers and host-side runtime; deliberately
@@ -89,6 +92,11 @@ func estimate(parts []*ggufHeader, mmprojBytes int64, ctx int, kvType string, vr
 		}
 	}
 
+	e.split = splitCosts{
+		layers:  make([]float64, layers+1),
+		nextN:   int(metaInt(meta, arch+".nextn_predict_layers")),
+		blocked: splitBlocked(cmd, pl, layers),
+	}
 	var total, cpu, hostCopy, lazy int64
 	var hostCopyNames []string
 	noGather := map[string]bool{}
@@ -117,7 +125,16 @@ func estimate(parts []*ggufHeader, mmprojBytes int64, ctx int, kvType string, vr
 			if pl.cpuTensor(t.Name, layers) {
 				cpu += t.Size
 				cpuByTensor[blkRe.ReplaceAllString(t.Name, "blk.N.")] += t.Size
-			} else if isInputTensor(t.Name) && !cudaGathers(t) {
+				continue
+			}
+			il := layers
+			if m := blkRe.FindStringSubmatch(t.Name); m != nil {
+				if n, err := strconv.Atoi(m[1]); err == nil {
+					il = min(n, layers)
+				}
+			}
+			e.split.layers[il] += float64(t.Size)
+			if isInputTensor(t.Name) && !cudaGathers(t) {
 				hostCopy += t.Size
 				hostCopyNames = append(hostCopyNames, strings.TrimSuffix(t.Name, ".weight"))
 			}
@@ -130,6 +147,8 @@ func estimate(parts []*ggufHeader, mmprojBytes int64, ctx int, kvType string, vr
 		if pl.cpuTensor("output.weight", layers) {
 			cpu += tokenEmbd
 			cpuByTensor["output (tied to token_embd)"] += tokenEmbd
+		} else {
+			e.split.layers[layers] += float64(tokenEmbd)
 		}
 	}
 	names := make([]string, 0, len(cpuByTensor))
@@ -195,6 +214,7 @@ func estimate(parts []*ggufHeader, mmprojBytes int64, ctx int, kvType string, vr
 			fullBytesToken += perToken
 		}
 		kvBytes += perToken * float64(tokens)
+		e.split.layers[il] += perToken * float64(tokens)
 		if pl.kvCPU || !pl.onGPU(il, layers) {
 			kvBytesCPU += perToken * float64(tokens)
 		}
@@ -215,6 +235,7 @@ func estimate(parts []*ggufHeader, mmprojBytes int64, ctx int, kvType string, vr
 			continue
 		}
 		kvBytes += stateBytes
+		e.split.layers[il] += stateBytes
 		if pl.kvCPU || !pl.onGPU(il, layers) {
 			kvBytesCPU += stateBytes
 		}
@@ -233,12 +254,14 @@ func estimate(parts []*ggufHeader, mmprojBytes int64, ctx int, kvType string, vr
 		e.ComputeGiB = computeOverheadGiB
 	}
 	e.VRAMGiB = e.GPUGiB + (e.KVGiB - e.KVCPUGiB) + mmGPU + e.ComputeGiB
+	e.split.first, e.split.each = mmGPU*gib, e.ComputeGiB*gib
 	if pl.specMTP {
 		draftTokens := pl.specNMax
 		if draftTokens == 0 {
 			draftTokens = 3 // llama-server's default n_max
 		}
 		e.VRAMGiB += float64(mtpScratchMiB*draftTokens*pl.seqs) / 1024
+		e.split.each += float64(mtpScratchMiB*draftTokens*pl.seqs) * (1 << 20)
 		e.Reasons = append(e.Reasons, fmt.Sprintf("draft MTP reserves %d MiB per draft token and sequence for speculative buffers", mtpScratchMiB))
 	}
 	e.RAMGiB = e.KVCPUGiB + mmCPU + hostOverheadGiB
@@ -290,6 +313,7 @@ func estimate(parts []*ggufHeader, mmprojBytes int64, ctx int, kvType string, vr
 	}
 	if layers == 0 || kLen == 0 {
 		e.Reasons = append(e.Reasons, "incomplete attention metadata: KV cache not estimated")
+		e.split.blocked = "its file does not describe the KV cache"
 	}
 	return e, nil
 }

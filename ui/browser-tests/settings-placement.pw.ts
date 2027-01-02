@@ -25,7 +25,10 @@ test("two-GPU settings show per-card budgets and Automatic Fulcro placement", as
       { index: 0, uuid: placement.gpus[0].uuid, name: "Tesla P40", vramMiB: 24576 },
       { index: 1, uuid: placement.gpus[1].uuid, name: "Tesla P40", vramMiB: 24576 },
     ], running: ["qwen"], placementRuntime: { gpus: [{ uuid: placement.gpus[0].uuid, usedBytes: 7000 * 1048576 }, { uuid: placement.gpus[1].uuid, usedBytes: 0 }], instances: [{ model: "qwen", gpus: [placement.gpus[0].uuid], state: "ready", role: "primary" }] }, groups: { large: { swap: true, exclusive: true, persistent: false, members: ["qwen"] } },
-    models: [{ id: "qwen", group: "large", vramMiB: 7000, ramMiB: 1000, cpuMiB: 0, current: null, ttl: 600, ctx: 32768, kvType: "q8_0", estimated: true, placementSingleMiB: 8000 }],
+    models: [{ id: "qwen", group: "large", vramMiB: 7000, ramMiB: 1000, cpuMiB: 0, current: null, ttl: 600, ctx: 32768, kvType: "q8_0", estimated: true, placementSingleMiB: 8000 },
+      { id: "huge", group: "large", vramMiB: 30000, ramMiB: 1000, cpuMiB: 0, current: null, ttl: 600, ctx: 32768, kvType: "q8_0", estimated: true,
+        suggestedSplit: { gpus: placement.gpus.map((gpu) => ({ uuid: gpu.uuid, layers: 20, needMiB: 15800, reserveMiB: 16000, usableMiB: 22500 })) } },
+      { id: "giant", group: "large", vramMiB: 90000, ramMiB: 1000, cpuMiB: 0, current: null, ttl: 600, ctx: 32768, kvType: "q8_0", estimated: true, splitNote: "the model is too large" }],
   } }));
   await page.goto("/browser-tests/settings-placement.html#/settings?section=memory");
   await expect(page.getByText("Total: 48.0 GiB")).toBeVisible();
@@ -34,6 +37,8 @@ test("two-GPU settings show per-card budgets and Automatic Fulcro placement", as
   await nav.getByRole("link", { name: "Models" }).click();
   await expect(page.getByRole("columnheader", { name: "Group" })).toBeVisible();
   await nav.getByRole("link", { name: "Router and GPUs" }).click();
+  await expect(page.getByText("Does not fit on one GPU, but fits divided: GPU 0: 16,000 MiB · GPU 1: 16,000 MiB.")).toBeVisible();
+  await expect(page.getByText("Does not fit on any GPU: the model is too large")).toBeVisible();
   const placementView = page.getByRole("region", { name: "Automatic Fulcro GPU placement" });
   await expect(placementView.getByText("GPU 0 · Tesla P40")).toBeVisible();
   await expect(placementView.getByText("GPU 1 · Tesla P40")).toBeVisible();

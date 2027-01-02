@@ -3,7 +3,7 @@ title: GPU capacity placement and elastic replicas
 summary: Place models within per-GPU memory budgets and configure measured, opportunistic replicas with graceful recovery.
 category: guides
 tags: [gpu, capacity, placement, replicas, vram, scheduling]
-config_keys: [models.*.placement.contextsInRAM, models.*.placement.savedContextsMiB, routing.router.settings.capacity.placement, routing.router.settings.capacity.placement.checkHostMemory, globalTTL, unloadTimeout, models.*.ttl, models.*.unloadTimeout, models.*.placement.maxReplicas, models.*.placement.replicaMinSavingsSeconds, models.*.placement.replicaQueueThreshold, models.*.placement.replicaTTLSeconds, models.*.placement.replicaProactiveRequests, models.*.placement.replicaProactiveWindowSeconds]
+config_keys: [models.*.placement.splitMiB, models.*.placement.contextsInRAM, models.*.placement.savedContextsMiB, routing.router.settings.capacity.placement, routing.router.settings.capacity.placement.checkHostMemory, globalTTL, unloadTimeout, models.*.ttl, models.*.unloadTimeout, models.*.placement.maxReplicas, models.*.placement.replicaMinSavingsSeconds, models.*.placement.replicaQueueThreshold, models.*.placement.replicaTTLSeconds, models.*.placement.replicaProactiveRequests, models.*.placement.replicaProactiveWindowSeconds]
 updated: 2027-01-02
 ---
 
@@ -152,6 +152,39 @@ opened first can keep one out.
 
 Use production timing telemetry to choose the savings margin; no fixed GPU
 throughput assumptions are built into the scheduler.
+
+## Models that do not fit on one GPU
+
+`splitMiB` divides one process between GPUs. Its amounts are both the memory
+reserved on each GPU and the `--tensor-split` ratio, so they also decide how
+many layers each GPU gets:
+
+```yaml
+models:
+  large:
+    cmd: llama-server --port ${PORT} -m /models/large.gguf -c 32768 -np 2
+    placement:
+      splitMiB:
+        GPU-11111111-1111-1111-1111-111111111111: 17000
+        GPU-22222222-2222-2222-2222-222222222222: 16200
+```
+
+The model manager calculates these amounts from the GGUF file. It adds up the
+weights and KV cache of each layer, the buffers of each GPU and the projector on
+the first one, and looks for a cut that fits on two cards. It proposes them in
+**Settings → Router** for a model that does not fit on any GPU, and when you
+register one with **Divide between two GPUs**. It never divides a model, or
+lowers its context, on its own.
+
+It gives no amounts, and says why, when the command keeps layers, experts or the
+KV cache on the CPU, places tensors by hand, uses a split mode other than
+`layer` or loads a draft model. A model with a few layers much larger than the
+rest can also be refused: the memory reserved for them would bring more layers
+to the same GPU.
+
+A divided model is one process with one set of slots, and it cannot have a
+second copy. It needs room on both GPUs at the same time. Check the real use in
+**Models** after the first long request: these amounts are an estimate.
 
 ## Supported GPUs
 

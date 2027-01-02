@@ -103,6 +103,8 @@ type RegisterRequest struct {
 	// PlanSHA is the preview's planSha; apply refuses a different plan, as
 	// when the GGUF or a template default changed since.
 	PlanSHA string `json:"planSha"`
+	// Split divides the model between two GPUs when it does not fit on one.
+	Split bool `json:"split,omitempty"`
 }
 
 type registerAPIError struct {
@@ -125,6 +127,7 @@ type RegisterPlan struct {
 	CtxPerSlot          int              `json:"ctxPerSlot"`
 	Sequences           int              `json:"sequences"`
 	PlacementSingleMiB  int64            `json:"placementSingleMiB,omitempty"`
+	Split               *SplitPlan       `json:"split,omitempty"`
 	GPUModels           []GPUModelPlan   `json:"gpuModels,omitempty"`
 	GPUUUID             string           `json:"-"`
 	Capacities          map[string]int64 `json:"-"`
@@ -303,6 +306,9 @@ func (m *Manager) plan(cfg config.Config, raw []byte, req RegisterRequest) (*Reg
 	if placementActive && (req.GPU != "" || len(req.GPUPools) > 0 || len(req.GPUPoolUnits) > 0) {
 		return nil, errors.New("GPU and pool selections are not used in Automatic Fulcro placement; clear these selections before planning")
 	}
+	if req.Split && !placementActive {
+		return nil, errors.New("dividing a model between GPUs needs Automatic Fulcro placement")
+	}
 	tpl, ok := mm.Templates[req.Template]
 	if !ok {
 		return nil, fmt.Errorf("unknown template %q", req.Template)
@@ -400,9 +406,20 @@ func (m *Manager) plan(cfg config.Config, raw []byte, req RegisterRequest) (*Reg
 			return nil, fmt.Errorf("cannot read GGUF for registration: %w", err)
 		}
 	}
-	if req.CtxAuto {
-		ctx, err = m.chooseContext(cfg, mm, req.GPU, tpl.MaxCtx, parts, projSize, kv, tpl.Cmd+"\n"+strings.Join(req.Extra, " "), req.Policy, req.Reserve)
+	launch := tpl.Cmd + "\n" + strings.Join(req.Extra, " ")
+	_, ramLimit, _, _ := m.limits(mm)
+	if req.CtxAuto && req.Split {
+		ctx, err = chooseSplitContext(cfg, tpl.MaxCtx, parts, projSize, kv, ramLimit, launch)
 		if err != nil {
+			return nil, err
+		}
+	} else if req.CtxAuto {
+		ctx, err = m.chooseContext(cfg, mm, req.GPU, tpl.MaxCtx, parts, projSize, kv, launch, req.Policy, req.Reserve)
+		if err != nil {
+			if placementActive {
+				_, splitErr := chooseSplitContext(cfg, tpl.MaxCtx, parts, projSize, kv, ramLimit, launch)
+				err = offerSplit(err, splitErr)
+			}
 			return nil, err
 		}
 	}
@@ -417,7 +434,8 @@ func (m *Manager) plan(cfg config.Config, raw []byte, req RegisterRequest) (*Reg
 	}
 	args = append(args, req.Extra...)
 	var preview *Estimate
-	if req.Policy != "" && req.Policy != "manual" {
+	// Input tables moved with -ot would all go to the first GPU.
+	if req.Policy != "" && req.Policy != "manual" && !req.Split {
 		vram, ram, _, _ := m.limits(mm)
 		vram = placementVRAMBudget(cfg, req.GPU, vram)
 		var flags []string
@@ -463,8 +481,28 @@ func (m *Manager) plan(cfg config.Config, raw []byte, req RegisterRequest) (*Reg
 		if p.PlacementSingleMiB <= 0 {
 			return nil, errors.New("cannot calculate placement.singleMiB without a GPU memory estimate")
 		}
-		if usable := int64(placementVRAMBudget(cfg, req.GPU, 0) * 1024); usable > 0 && p.PlacementSingleMiB > usable {
-			return nil, fmt.Errorf("estimated model requirement including safety margin (%d MiB) exceeds usable GPU capacity (%d MiB)", p.PlacementSingleMiB, usable)
+		usable := int64(placementVRAMBudget(cfg, req.GPU, 0) * 1024)
+		fits := usable <= 0 || p.PlacementSingleMiB <= usable
+		switch {
+		case req.Split && fits:
+			return nil, registerAPIError{code: "split_not_needed", msg: "the model fits on one GPU: it does not need to be divided"}
+		case req.Split:
+			if p.Split, err = planSplit(preview, placementGPUs(cfg)); err != nil {
+				return nil, registerAPIError{code: "split_not_possible", msg: err.Error()}
+			}
+			p.PlacementSingleMiB = 0
+			// The estimate is compared with what the two GPUs hold together.
+			usable := float64(p.Split.GPUs[0].UsableMiB+p.Split.GPUs[1].UsableMiB) / 1024
+			if p.Estimate, err = estimate(parts, projSize, ctx, kv, usable, ram, launch); err != nil {
+				return nil, err
+			}
+		case !fits:
+			single := fmt.Errorf("estimated model requirement including safety margin (%d MiB) exceeds usable GPU capacity (%d MiB)", p.PlacementSingleMiB, usable)
+			plain, err := estimate(parts, projSize, ctx, kv, 0, ramLimit, launch)
+			if err == nil {
+				_, err = planSplit(plain, placementGPUs(cfg))
+			}
+			return nil, offerSplit(single, err)
 		}
 	}
 	if req.GPU != "" && req.GPU != "single" {
@@ -504,12 +542,7 @@ func (m *Manager) plan(cfg config.Config, raw []byte, req RegisterRequest) (*Reg
 }
 
 func (m *Manager) chooseContext(cfg config.Config, mm config.ModelManagerConfig, selectedGPU string, templateMax int, parts []*ggufHeader, projSize int64, kv, cmd, policy string, reserve int) (int, error) {
-	maxCtx := templateMax
-	if len(parts) > 0 {
-		if trained := metaInt(parts[0].Meta, parts[0].Arch+".context_length"); trained > 0 && trained < int64(maxCtx) {
-			maxCtx = int(trained)
-		}
-	}
+	maxCtx := contextLimit(parts, templateMax)
 	vram, ram, _, _ := m.limits(mm)
 	budget := placementVRAMBudget(cfg, selectedGPU, vram)
 	if cfg.Routing.Router.Use != "capacity" || cfg.Routing.Router.Settings.Capacity == nil || cfg.Routing.Router.Settings.Capacity.Placement == nil {
@@ -545,6 +578,15 @@ func (m *Manager) chooseContext(cfg config.Config, mm config.ModelManagerConfig,
 		return 0, registerAPIError{code: "gpu_capacity_insufficient", msg: "Model does not fit on one GPU with the minimum 8,192-token context"}
 	}
 	return best, nil
+}
+
+func contextLimit(parts []*ggufHeader, templateMax int) int {
+	if len(parts) > 0 {
+		if trained := metaInt(parts[0].Meta, parts[0].Arch+".context_length"); trained > 0 && trained < int64(templateMax) {
+			return int(trained)
+		}
+	}
+	return templateMax
 }
 
 func contextCandidates(maxPerRequest int, minimum ...int) []int {
@@ -711,6 +753,12 @@ func insertModel(raw []byte, p *RegisterPlan, note string) ([]byte, string, erro
 	if p.PlacementSingleMiB > 0 {
 		modelText += mi + "  placement:\n" + mi + "    singleMiB: " + strconv.FormatInt(p.PlacementSingleMiB, 10) + "\n"
 	}
+	if p.Split != nil {
+		modelText += mi + "  placement:\n" + mi + "    splitMiB:\n"
+		for _, gpu := range p.Split.GPUs {
+			modelText += mi + "      " + gpu.UUID + ": " + strconv.FormatInt(gpu.ReserveMiB, 10) + "\n"
+		}
+	}
 	if p.GPUUUID != "" {
 		modelText += mi + "  env: [" + quote(config.GPUSelector([]string{p.GPUUUID})) + "]\n"
 	}
@@ -795,6 +843,13 @@ func insertModel(raw []byte, p *RegisterPlan, note string) ([]byte, string, erro
 	}
 	if p.PlacementSingleMiB > 0 {
 		wantModel["placement"] = map[string]any{"singleMiB": int(p.PlacementSingleMiB)}
+	}
+	if p.Split != nil {
+		split := map[string]any{}
+		for uuid, mib := range p.Split.splitMiB() {
+			split[uuid] = int(mib)
+		}
+		wantModel["placement"] = map[string]any{"splitMiB": split}
 	}
 	if p.GPUUUID != "" {
 		wantModel["env"] = []any{config.GPUSelector([]string{p.GPUUUID})}

@@ -1,4 +1,5 @@
 import { t } from "$lib/i18n/index.svelte.js";
+import type { SplitPlan } from "./manager";
 import type { ReplicaSetting } from "./modelEditor";
 // Routing as llama-swap reads it: groups (who unloads or loads whom), per-model ttl,
 // and the router. The capacity router needs each model's memory in MiB; the
@@ -24,6 +25,8 @@ export type ModelCapacity = {
   replicaQueueThreshold?: number;
   placementSingleMiB?: number;
   suggestedSingleMiB?: number;
+  suggestedSplit?: SplitPlan;
+  splitNote?: string;
   files?: string[];
   assetBytes?: number;
   placementSplitMiB?: Record<string, number>;
@@ -64,6 +67,8 @@ export type ModelRow = {
   replicaQueueThreshold?: number;
   placementSingleMiB?: number;
   suggestedSingleMiB?: number;
+  suggestedSplit?: SplitPlan;
+  splitNote?: string;
   files?: string[];
   assetBytes?: number;
   placementSplitMiB?: Record<string, number>;
@@ -105,6 +110,8 @@ export function routingDraft(r: RoutingResponse) {
       replicaQueueThreshold: m.replicaQueueThreshold,
       placementSingleMiB: m.placementSingleMiB,
       suggestedSingleMiB: m.suggestedSingleMiB,
+      suggestedSplit: m.suggestedSplit,
+      splitNote: m.splitNote,
       files: m.files,
       assetBytes: m.assetBytes,
       placementSplitMiB: m.placementSplitMiB,

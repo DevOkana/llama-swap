@@ -22,12 +22,13 @@ import {
   type OrphanPart,
   type Placement,
   type Repo,
+  type SplitPlan,
   type Status,
   type Task,
 } from "./manager";
 
 type Action = "register" | "move" | "delete";
-type Plan = { estimate?: Estimate; diff: string; configSha: string; planSha: string; ctx: number; ctxPerSlot: number; sequences: number; placementSingleMiB?: number; gpuModels?: { id: string; uuid: string; pool: string; capacityMiB: number; fits: boolean }[] };
+type Plan = { estimate?: Estimate; diff: string; configSha: string; planSha: string; ctx: number; ctxPerSlot: number; sequences: number; placementSingleMiB?: number; split?: SplitPlan; gpuModels?: { id: string; uuid: string; pool: string; capacityMiB: number; fits: boolean }[] };
 type LocalModelInfo = { contextLength: number; reasoning: boolean; reasoningDefault: string; projectors: string[]; projectorDefault?: string; repo: string };
 type ModelProfile = { source: { repo?: string; tags?: string[] }; capabilities: CapabilityName[]; warning?: string };
 type MergePreview = { canonical: string; aliases: string[]; removed: string[]; diff: string; configSha: string; planSha: string; parallelSlots: number };
@@ -103,6 +104,8 @@ export class ManagerStore extends ManagerSession {
   private contextRequest = 0;
   kv = $state("q8_0");
   gpu = $state("");
+  split = $state(false);
+  contextSplit = $state<SplitPlan>();
   gpuPools = $state<Record<string,string>>({});
   gpuPoolUnits = $state<Record<string,string>>({});
   policy = $state<Placement["policy"]>("gpu");
@@ -175,6 +178,7 @@ export class ManagerStore extends ManagerSession {
       gpuPools: this.gpuPools[this.gpu] ? { [this.gpu]: this.gpuPools[this.gpu] } : {},
       gpuPoolUnits: this.gpuPoolUnits[this.gpu] ? { [this.gpu]: this.gpuPoolUnits[this.gpu] } : {},
     } : {}),
+    ...(this.split ? { split: true } : {}),
     name: this.name,
     aliases: this.aliases.split(",").map((name) => name.trim()).filter(Boolean),
     reasoningOffAliases: this.reasoningOffAliases.split(",").map((name) => name.trim()).filter(Boolean),
@@ -410,6 +414,8 @@ export class ManagerStore extends ManagerSession {
     this.contextSequences = 1;
     this.contextError = "";
     this.gpu = "";
+    this.split = false;
+    this.contextSplit = undefined;
     this.gpuPools = {};
     this.gpuPoolUnits = {};
     if (action === "register") void this.inspectRegistration();
@@ -481,13 +487,17 @@ export class ManagerStore extends ManagerSession {
       if (request === this.contextRequest && this.contextAutomatic && snapshot === JSON.stringify({ ...this.body, name: "" })) {
         this.ctx = plan.ctx;
         this.contextEstimate = plan.estimate;
+        this.contextSplit = plan.split;
         this.contextPerSlot = plan.ctxPerSlot;
         this.contextSequences = plan.sequences;
       }
       } catch (e) {
         if (request === this.contextRequest) {
-          this.contextError = e instanceof ManagerError && e.code === "gpu_capacity_insufficient"
+          const code = e instanceof ManagerError ? e.code : undefined;
+          this.contextError = code === "gpu_capacity_insufficient"
             ? t("managerstoresvelte.model_does_not_fit_on_the_selected_gpu_reduce_the_memory_requirement_or_cho")
+            : code === "split_available" ? t("managerstoresvelte.fits_divided")
+            : code === "split_not_needed" ? t("managerstoresvelte.fits_on_one")
             : e instanceof Error ? e.message : t("managerstoresvelte.could_not_calculate_context");
           this.fail(e);
         }
