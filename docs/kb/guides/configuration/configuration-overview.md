@@ -4,7 +4,7 @@ summary: Start with one small config.yaml, get the Docs agent running, then grow
 category: guides
 tags: [getting-started, configuration, minimal, docs-agent, cmd]
 config_keys: [models.*.cmd, models.*.capabilities]
-updated: 2026-12-12
+updated: 2027-01-02
 ---
 
 # Configuration overview
@@ -85,6 +85,30 @@ misspelled setting fails validation instead of being silently ignored:
 ```bash
 llama-swap -config config.yaml -validate
 ```
+
+## Reloading the configuration
+
+`-watch-config` reloads when a file changes, and `SIGHUP` reloads at any time:
+
+```bash
+kill -HUP "$(pgrep -x llama-swap)"
+```
+
+New requests wait while the ones in progress finish, for up to 30 seconds. A
+request that takes longer is cut.
+
+With GPU placement (`routing.router.use: capacity` with `placement`), a loaded
+model stays loaded when the new configuration would start it the same way: same
+command, port, environment, proxy, timeouts and GPUs. Changing its name, aliases,
+`ttl` or memory figures does not unload it. Adding or removing a model can move
+the automatic `${PORT}` of others, and those are unloaded. So are all of them
+when `placement.gpus` or the credentials in the configuration change. The log
+names the models that stay.
+
+Other routers unload every model on a reload.
+
+A reload does not notice that a model file or the server binary was replaced.
+Unload the model to start it again with the new one.
 
 ## Ask, don't grep
 

@@ -282,7 +282,7 @@ func (m *Manager) handleEdit(w http.ResponseWriter, r *http.Request, actor strin
 		return
 	}
 	t, err := m.queue.add("edit", req.ID, actor, func(ctx context.Context, t *Task) (any, error) {
-		releaseConfig, err := m.waitIdle(ctx, t)
+		releaseConfig, err := m.waitToChange(ctx, t, &wanted)
 		if err != nil {
 			return nil, err
 		}

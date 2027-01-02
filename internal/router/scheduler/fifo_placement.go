@@ -68,13 +68,16 @@ const placementDemandRetentionWindow = 60 * time.Second
 // canonical ID itself, or ReplicaKey for a second copy); Aliases maps client
 // request names to canonical IDs.
 type PlacementConfig struct {
-	Models            map[string]PlacementModel
-	Aliases           map[string]string
-	Clock             func() time.Time
-	GPUs              func() []GPU
-	InstanceMemory    func() map[string]map[string]int64
-	GPUStartBlocked   func(modelID, gpuUUID string) bool
-	EvictionPolicy    string
+	Models          map[string]PlacementModel
+	Aliases         map[string]string
+	Clock           func() time.Time
+	GPUs            func() []GPU
+	InstanceMemory  func() map[string]map[string]int64
+	GPUStartBlocked func(modelID, gpuUUID string) bool
+	EvictionPolicy  string
+	// Adopts says that some processes may already run, because AdoptResidents
+	// is about to account for them.
+	Adopts            bool
 	UtilizationMaxAge time.Duration
 	// QueueTimeout bounds how long an admitted request may wait, including
 	// its load time, before it is resolved with PlacementTimeoutError. Zero
@@ -348,7 +351,7 @@ func (s *FIFO) EnablePlacement(cfg PlacementConfig) error {
 	// every non-stopped process, even one whose ID maps to a configured model,
 	// instead of seeding a nil vector that would poison later plans.
 	for id, state := range s.physicalRunningModels() {
-		if stoppedProcess(state) {
+		if stoppedProcess(state) || cfg.Adopts {
 			continue
 		}
 		s.placement = nil
