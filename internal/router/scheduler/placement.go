@@ -220,6 +220,11 @@ func (p PhysicalPlanner) Plan(now time.Time, snapshot Snapshot, req Request) Dec
 
 	_, avail := placementResources(snapshot)
 	if decision, ok := negativeAvailabilityDecision(snapshot, avail, req); ok {
+		if decision.Reason == ReasonExternalPressure {
+			if relief, ok := p.relieveExternalPressure(snapshot, avail, req); ok {
+				return relief
+			}
+		}
 		return decision
 	}
 
@@ -252,6 +257,33 @@ func (p PhysicalPlanner) Plan(now time.Time, snapshot Snapshot, req Request) Dec
 	}
 
 	return noPlanDecision(snapshot, avail, req)
+}
+
+// relieveExternalPressure loads on the one GPU that other programs pushed over
+// capacity when stopping idle residents leaves room for both. Waiting would not
+// help: nothing else frees those residents.
+func (p PhysicalPlanner) relieveExternalPressure(snapshot Snapshot, avail []int64, req Request) (Decision, bool) {
+	over := -1
+	for i, available := range avail {
+		if available >= 0 {
+			continue
+		}
+		if over >= 0 {
+			return Decision{}, false
+		}
+		over = i
+	}
+	if over < 0 || req.Single <= 0 {
+		return Decision{}, false
+	}
+	plan, ok, _ := p.evictSingle(snapshot, avail, []int{over}, req)
+	if !ok {
+		return Decision{}, false
+	}
+	vector := make([]int64, len(snapshot.GPUs))
+	vector[over] = req.singleForGPU(over)
+	deficit := singleDeficit(snapshot, avail, over, vector[over])
+	return loadDecision(snapshot, vector, []int{over}, plan.victims, deficit, ReasonEvictSingle), true
 }
 
 // negativeAvailabilityDecision blocks new placements while any GPU is already
