@@ -28,7 +28,7 @@ it("lowers automatic default context when the maximum is lowered", () => {
 it("round-trips only editable fields without changing the saved snapshot", () => {
   const source = { ...settings, enabled: true, apiKeys: ["ignored"], auditLog: "ignored", hfTokenFile: "ignored" };
   const edit = draftFrom(source);
-  expect(settingsFrom(edit)).toEqual(settings);
+  expect(settingsFrom(edit)).toEqual({ ...settings, dirs: settings.dirs.map((dir) => ({ ...dir, kind: "gguf" })) });
   edit.templates[0].kvTypes.pop();
   edit.dirs[0].path = "/new";
   expect(settings.templates.p40.kvTypes).toHaveLength(2);
@@ -65,11 +65,12 @@ it("shows unknown detection separately from a manual limit", () => {
 });
 it("fills a new dir from a detected disk", () => {
   const mount = { path: "/models-cold", device: "/dev/sdd", fstype: "ext4", readOnly: false, kind: "hdd" as const, freeBytes: 1, totalBytes: 2 };
-  expect(dirFromMount(mount, [])).toEqual({ id: "models-cold", label: "HDD", path: "/models-cold" });
+  expect(dirFromMount(mount, [])).toEqual({ id: "models-cold", label: "HDD", path: "/models-cold", kind: "gguf" });
   expect(dirFromMount(mount, [{ id: "models-cold", label: "HDD", path: "/x" }])).toEqual({
     id: "models-cold-2",
     label: "HDD models-cold-2",
     path: "/models-cold",
+    kind: "gguf",
   });
   expect(dirFromMount({ ...mount, path: "/", kind: "" }, []).id).toBe("root");
 });
@@ -91,4 +92,12 @@ it("preserves only local changes after a concurrent settings save", async () => 
   const remote = { ...original, ramGiB: 16 };
   expect(mergeSettings(original, local, remote)).toMatchObject({ vramGiB: 24, ramGiB: 16 });
   expect(() => mergeSettings(original, local, { ...remote, vramGiB: 48 })).toThrow("Overlapping");
+});
+
+it("keeps the type of each disk", () => {
+  const dirs = [
+    { id: "a", label: "A", path: "/a", kind: "assets" as const },
+    { id: "b", label: "B", path: "/b" },
+  ];
+  expect(settingsFrom(draftFrom({ ...settings, dirs })).dirs.map((dir) => dir.kind)).toEqual(["assets", "gguf"]);
 });

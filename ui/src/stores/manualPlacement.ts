@@ -1,6 +1,6 @@
 import { t } from "$lib/i18n/index.svelte.js";
 import { writable } from "svelte/store";
-import type { ManualPlacementStatus } from "../lib/types";
+import type { ManualPlacementStatus, SavedContexts } from "../lib/types";
 import { apiFetch } from "../lib/uiAuth";
 
 export class PlacementAPIError extends Error {
@@ -92,6 +92,20 @@ export async function reassignPlacementRequest(
     body: JSON.stringify({ revision, model, mode, gpus }),
   });
   placementRevision.update((value) => value + 1);
+}
+
+export async function fetchSavedContexts(model: string): Promise<SavedContexts> {
+  const response = await request(`/api/placement/contexts?model=${encodeURIComponent(model)}`, { cache: "no-store" });
+  return await response.json() as SavedContexts;
+}
+
+/** Deletes one conversation from disk, or all of the model's when none is given. */
+export async function deleteSavedContexts(model: string, conversation?: string): Promise<void> {
+  await request("/api/placement/contexts", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(conversation ? { model, conversation } : { model, all: true }),
+  });
 }
 
 // pollPlacementWhileActive refreshes placement frequently while a load is in

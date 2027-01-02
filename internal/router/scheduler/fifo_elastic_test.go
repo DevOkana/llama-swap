@@ -864,19 +864,33 @@ func TestFIFO_Elastic_AutomaticThresholdStillUsesETA(t *testing.T) {
 	}
 }
 
-func TestFIFO_Elastic_AutomaticTTLWithoutMeasurement(t *testing.T) {
+func TestFIFO_Elastic_AutomaticTTLInheritsModelTTL(t *testing.T) {
 	s, _, _ := elasticFixture(t, 2, 1, 0)
 	m := s.placement.cfg.Models["m"]
-	m.ReplicaTTLAuto = true
 	m.TTL = 5 * time.Second
 	r := &placementResident{key: ReplicaKey("m"), logicalID: "m"}
 	if got := s.residentTTL(m, r); got != m.TTL {
 		t.Fatalf("pending TTL = %s, want %s", got, m.TTL)
 	}
 	s.placement.timings["m"] = replicaTiming{load: 10 * time.Second, loads: 1}
-	if got := s.residentTTL(m, r); got != 10*time.Second {
-		t.Fatalf("measured TTL = %s", got)
+	if got := s.residentTTL(m, r); got != m.TTL {
+		t.Fatalf("TTL after measurement = %s, want %s", got, m.TTL)
 	}
+	s.placement.cfg.Models["m"] = m
+	status, err := s.PlacementStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, model := range status.Models {
+		if model.Model == "m" {
+			ttl := model.ReplicaSettings["placement.replicaTTLSeconds"]
+			if ttl.Source != "automatic" || ttl.Value == nil || *ttl.Value != m.TTL.Seconds() {
+				t.Fatalf("automatic TTL: %+v", ttl)
+			}
+			return
+		}
+	}
+	t.Fatal("missing model status")
 }
 
 func TestFIFO_Elastic_AutomaticSavingsStatus(t *testing.T) {

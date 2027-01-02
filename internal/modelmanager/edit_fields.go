@@ -59,7 +59,6 @@ func newEditForm(id string, raw []byte, n *yaml.Node, cfg config.Config, groups 
 			v["aliases"] = strings.Join(aliases, ", ")
 		}
 	}
-	addLoadWithFields(&f, cfg)
 	var reasoningOff []string
 	for alias, params := range cfg.Models[id].Filters.SetParamsByID {
 		if thinkingOff(params) {
@@ -247,8 +246,6 @@ func (f editForm) patch(raw []byte, n *yaml.Node, cfg config.Config, groups map[
 			}
 			fields[k] = inlineJSON(list)
 			rewriteAliasFilters = true
-		case "loadWith", loadWithBoth:
-			// Both are written together below.
 		case "reasoningOffAliases":
 			aliases := strings.Split(f.Values["aliases"], ",")
 			if changed, ok := changes["aliases"]; ok {
@@ -429,16 +426,6 @@ func (f editForm) patch(raw []byte, n *yaml.Node, cfg config.Config, groups map[
 			filterValue["setParamsByID"] = set
 		}
 		fields["filters"] = inlineJSON(filterValue)
-	}
-	lists, err := f.loadWithEdits(cfg, changes)
-	if err != nil {
-		return nil, err
-	}
-	for id, list := range lists {
-		if id != f.ID {
-			req.fields[id] = map[string]string{}
-		}
-		req.fields[id]["loadWith"] = inlineJSON(list)
 	}
 	if cmd != original {
 		if tpl != "" {

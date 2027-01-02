@@ -10,7 +10,9 @@ GPU selectors are stable configured UUIDs, never CUDA indices.
 `GET /api/placement` returns:
 
 - `models`: each configured model's current desired `mode` and GPU UUID set,
-  plus `splitGPUs` when its memory vector supports a split policy.
+  plus `splitGPUs` when its memory vector supports a split policy and
+  `savesContexts` when it has `placement.savedContextsMiB`. `contextsInRAM`
+  is the value of that setting, absent for a backend that does not have it.
 - `gpus`: UUID, configured capacity, scheduler used bytes, claim/reservation
   bytes, effective remaining bytes, external memory, memory freshness and
   availability; utilization can be `null` when unknown.
@@ -44,6 +46,29 @@ are estimates; a missing or stale sample blocks new placement on the affected
 GPU. A compatible ready instance with a free slot is considered before new
 capacity admission, subject to request compatibility; only an offline GPU
 removes it from serving, a suspect GPU does not.
+
+## Saved contexts
+
+`GET /api/placement/contexts?model=ID` returns, for a model with
+`placement.savedContextsMiB`:
+
+- `limitBytes` and `usedBytes`: the configured disk space and what files use.
+- `restores` and `gainedMs`: contexts read back from disk and the estimated
+  reading time that avoided, less the time restoring took. Both restart with
+  the process and on a configuration reload.
+- `slots`: each slot of every loaded copy, with `instance`, `slot`, `tokens`,
+  `busy` and, when known, `conversation` and the User-Agent `client`.
+- `saved`: files on disk, latest first, with `conversation`, `client`,
+  `tokens`, `bytes` and `savedAt`.
+
+`conversation` is a fingerprint that means nothing to another process.
+
+`DELETE /api/placement/contexts` accepts `{"model":"...","conversation":"..."}`
+or `{"model":"...","all":true}` and returns 204. It deletes files only: a slot
+keeps its conversation, which can be saved again later.
+
+Both return 404 for a model that does not save contexts, and `DELETE` also for
+a conversation that is not on disk.
 
 ## Model policy
 
