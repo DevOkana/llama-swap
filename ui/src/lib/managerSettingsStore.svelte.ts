@@ -26,10 +26,11 @@ export class SettingsStore extends ManagerSession {
   waiting = $derived(!!this.task && active(this.task));
   private saved = $derived(this.response && JSON.stringify(settingsFrom(draftFrom(this.response.settings))));
   dirty = $derived(!!this.draft && JSON.stringify(settingsFrom(this.draft)) !== this.saved);
-  invalid = $derived(this.draft ? validationError(this.draft) : "");
+  invalid = $derived(this.draft ? validationError(this.draft, this.response?.settings.downloadLimitMBps !== undefined) : "");
   confirming = $state(false);
   routing = $state.raw<RoutingResponse>();
   routingDraft = $state<RoutingDraft>();
+  newGroupName = $state("");
   private routingSaved = $derived(this.routing && routingDraft(this.routing));
   dirtyPart = $derived({
     models: !!this.routingDraft && !!this.routingSaved && modelsDirty(this.routingDraft, this.routingSaved),
@@ -42,6 +43,7 @@ export class SettingsStore extends ManagerSession {
   confirmingPart = $state<Part | "">("");
   placementRuntime = $state.raw<RoutingResponse["placementRuntime"]>(null);
   placementRuntimeError = $state("");
+  hasGpuError = $derived(!!this.placementRuntimeError || this.placementRuntime?.gpus?.some((gpu) => gpu.unavailableReason));
   backups = $state<ConfigBackup[]>([]);
   backupsLoading = $state(false);
   backupsLoaded = $state(false);
@@ -53,20 +55,64 @@ export class SettingsStore extends ManagerSession {
   storageError = $state("");
   storageTask = $state<Task>();
   storageTaskAction = $state<"scan" | "delete">();
-  private storagePollTimer?: ReturnType<typeof setTimeout>;
+  storageOpen = false;
+  backupsConfirming = $state(false);
+  section = $state("general");
   private placementRuntimePollTimer?: ReturnType<typeof setInterval>;
   private placementRuntimePolling = false;
+  private lastPlacementPoll = -Infinity;
   // Which card shows the error or notice of the last save.
   scope = $state<"settings" | Part>("settings");
 
   mount() {
     this.restore(false);
-    return () => this.dispose();
+    return this.watchView((periodic) => void this.update(periodic));
+  }
+
+  openSection(section: string) {
+    this.section = section;
+    // Storage and backups load on mount. Router starts its own runtime poll.
+    if (section === "memory" || section === "advanced" || section === "models") void this.update();
+  }
+
+  update(periodic = false) {
+    const section = this.section;
+    if (!this.response || this.waiting || this.confirming || this.confirmingPart || section === "general") return;
+    if (section === "router") return periodic ? undefined : this.refreshPlacementRuntime();
+    if (section === "storage") return periodic || (this.storageTask && active(this.storageTask)) ? undefined : this.loadStorage(false);
+    if (section === "backups") return this.loadBackups();
+    return this.background(section, async () => {
+      const signal = this.signal;
+      const original = this.response;
+      if (this.section !== section) return;
+      const response = await this.api<SettingsResponse>("settings");
+      if (signal.aborted || this.loading || this.waiting || this.confirming || !original || original !== this.response) return;
+      if (section === "models") {
+        if (section !== this.section || response.configSha === this.routing?.configSha || this.dirtyPart.models || this.dirtyPart.router) return;
+        const routing = await this.api<RoutingResponse>("routing?suggest=gpu");
+        if (!signal.aborted && section === this.section && original === this.response) this.acceptRouting(routing);
+        return;
+      }
+      if (this.dirty) {
+        // Keep the draft paired with its original SHA until the user saves or discards it.
+        this.response = { ...this.response, detected: response.detected, mounts: response.mounts, startup: response.startup };
+      } else {
+        if (JSON.stringify(this.response.settings) !== JSON.stringify(response.settings)) this.draft = draftFrom(response.settings);
+        this.response = response;
+      }
+    });
+  }
+
+  private acceptRouting(routing: RoutingResponse) {
+    if (this.loading || this.waiting || this.confirmingPart || this.dirtyPart.models || this.dirtyPart.router) return;
+    if (JSON.stringify(this.routing) === JSON.stringify(routing)) return;
+    this.routing = routing;
+    this.routingDraft = routingDraft(routing);
   }
 
   startPlacementRuntimePolling() {
     if (this.placementRuntimePollTimer === undefined) {
-      void this.refreshPlacementRuntime();
+      if (Date.now() - this.lastPlacementPoll >= 5000) void this.refreshPlacementRuntime();
       this.placementRuntimePollTimer = setInterval(() => void this.refreshPlacementRuntime(), 5000);
     }
     return () => {
@@ -76,12 +122,15 @@ export class SettingsStore extends ManagerSession {
   }
 
   async refreshPlacementRuntime() {
-    if (!this.routing || this.placementRuntimePolling) return;
+    if (!this.routing || this.placementRuntimePolling || (typeof document !== "undefined" && document.hidden)) return;
     this.placementRuntimePolling = true;
+    this.lastPlacementPoll = Date.now();
     const signal = this.signal;
+    const original = this.routing;
     try {
       const routing = await this.api<RoutingResponse>("routing?suggest=gpu");
-      if (!signal.aborted) {
+      if (!signal.aborted && original === this.routing) {
+        this.acceptRouting(routing);
         this.placementRuntime = routing.placementRuntime ?? null;
         this.placementRuntimeError = "";
       }
@@ -97,21 +146,23 @@ export class SettingsStore extends ManagerSession {
 
   override lock() {
     super.lock();
-    clearTimeout(this.storagePollTimer);
-    this.storagePollTimer = undefined;
     clearInterval(this.placementRuntimePollTimer);
     this.placementRuntimePollTimer = undefined;
     this.response = this.draft = this.task = this.routing = this.routingDraft = undefined;
     this.placementRuntime = null;
+    this.lastPlacementPoll = -Infinity;
     this.placementRuntimeError = "";
     this.confirming = false;
     this.confirmingPart = "";
+    this.newGroupName = "";
+    this.backupsConfirming = false;
     this.backups = [];
     this.backupsLoaded = false;
     this.backupsError = "";
     this.storageDevices = [];
     this.storageItems = [];
     this.storageLoaded = false;
+    this.storageError = "";
     this.storageTask = undefined;
     this.storageTaskAction = undefined;
     this.login = false;
@@ -119,8 +170,6 @@ export class SettingsStore extends ManagerSession {
 
   override dispose() {
     super.dispose();
-    clearTimeout(this.storagePollTimer);
-    this.storagePollTimer = undefined;
     clearInterval(this.placementRuntimePollTimer);
     this.placementRuntimePollTimer = undefined;
   }
@@ -162,18 +211,22 @@ export class SettingsStore extends ManagerSession {
       this.placementRuntime = routing.placementRuntime ?? null;
     }
     this.conflict = settingsConflict || routingConflict;
-    void this.loadStorage();
+    if (saved && this.section === "backups") void this.loadBackups();
+    if (saved && this.storageOpen) void this.loadStorage(false);
   }
 
   async loadBackups() {
-    if (this.backupsLoading) return;
+    if (this.backupsLoading || this.backupsConfirming) return;
+    const signal = this.signal;
     this.backupsLoading = true;
     this.backupsError = "";
     try {
       const response = await this.api<{ backups: ConfigBackup[] }>("backups");
+      if (signal.aborted || this.backupsConfirming) return;
       this.backups = response.backups ?? [];
       this.backupsLoaded = true;
     } catch (error) {
+      if (signal.aborted) return;
       this.backupsError = t("backups.load_error");
       if (error instanceof ManagerError && [401, 403].includes(error.status)) this.fail(error);
     } finally { this.backupsLoading = false; }
@@ -190,23 +243,29 @@ export class SettingsStore extends ManagerSession {
       if (error instanceof ManagerError && [401, 403].includes(error.status)) this.fail(error);
       return false;
     } finally { this.backupsLoading = false; }
+    this.backupsConfirming = false;
     await this.loadBackups();
     return true;
   }
 
-  async loadStorage() {
-    if (this.storageLoading) return;
+  async loadStorage(includeItems = true) {
+    if (this.storageLoading || !this.storageOpen) return;
+    const signal = this.signal;
     this.storageLoading = true;
-    this.storageError = "";
+    if (includeItems) this.storageError = "";
     try {
       const [devices, items] = await Promise.all([
         this.api<{ devices: StorageDevice[] }>("storage"),
-        this.api<{ items: StorageItem[] }>("storage/leftovers"),
+        includeItems ? this.api<{ items: StorageItem[] }>("storage/leftovers") : undefined,
       ]);
+      if (signal.aborted) return;
       this.storageDevices = devices.devices ?? [];
-      this.storageItems = items.items ?? [];
-      this.storageLoaded = true;
+      if (items) {
+        this.storageItems = items.items ?? [];
+        this.storageLoaded = true;
+      }
     } catch (error) {
+      if (signal.aborted) return;
       this.storageError = error instanceof Error ? error.message : t("managersettingsstoresvelte.could_not_load_storage");
       if (error instanceof ManagerError && [401, 403].includes(error.status)) this.fail(error);
     } finally {
@@ -248,7 +307,7 @@ export class SettingsStore extends ManagerSession {
     if (!this.storageTask || !active(this.storageTask)) return;
     try {
       await this.api("tasks/" + encodeURIComponent(this.storageTask.id) + "/cancel", {});
-      await this.pollStorageTask();
+      await this.poll();
     } catch (error) {
       this.storageError = error instanceof Error ? error.message : t("managersettingsstoresvelte.could_not_cancel_task");
     }
@@ -257,33 +316,26 @@ export class SettingsStore extends ManagerSession {
   private trackStorageTask(task: Task, action: "scan" | "delete") {
     this.storageTask = task;
     this.storageTaskAction = action;
-    if (active(task)) this.scheduleStoragePoll();
+    if (active(task)) this.watchUpdates();
     else queueMicrotask(() => void this.loadStorage());
   }
 
-  private scheduleStoragePoll() {
-    clearTimeout(this.storagePollTimer);
-    this.storagePollTimer = setTimeout(() => void this.pollStorageTask(), 1000);
-  }
-
-  private async pollStorageTask() {
-    const task = this.storageTask;
-    if (!task || !active(task)) return;
-    try {
-      const tasks = await this.api<Task[]>("tasks");
-      const current = tasks.find((item) => item.id === task.id);
-      if (!current) {
-        this.storageError = t("managersettingsstoresvelte.the_storage_task_is_no_longer_available");
-        this.storageTask = undefined;
-        return;
-      }
-      this.storageTask = current;
-      if (active(current)) this.scheduleStoragePoll();
-      else await this.loadStorage();
-    } catch (error) {
-      this.storageError = error instanceof Error ? error.message : t("managersettingsstoresvelte.could_not_update_storage_task");
-      if (error instanceof ManagerError && [401, 403].includes(error.status)) this.fail(error);
-    }
+  private watchUpdates() {
+    this.watchTasks(
+      () => this.waiting || (!!this.storageTask && active(this.storageTask)),
+      async () => {
+        if (this.waiting) return this.run(() => this.poll());
+        const signal = this.signal;
+        const message = t("managersettingsstoresvelte.could_not_update_storage_task");
+        try {
+          await this.poll();
+          if (this.storageError === message) this.storageError = "";
+        } catch (error) {
+          if (error instanceof ManagerError && [401, 403].includes(error.status)) throw error;
+          if (!signal.aborted) this.storageError = message;
+        }
+      },
+    );
   }
 
   // Discarding one card keeps the other card's unsaved edits.
@@ -329,12 +381,23 @@ export class SettingsStore extends ManagerSession {
       this.error = t("managersettingsstoresvelte.the_configuration_changed_latest_settings_loaded_review_them_before_saving_");
       return;
     }
-    if (this.waiting) this.watchTasks(() => this.waiting, () => this.run(() => this.poll()));
+    if (this.waiting) this.watchUpdates();
     else await this.finish(this.task);
   }
 
   private async poll() {
+    const signal = this.signal;
+    const storage = this.storageTask;
+    const save = this.task;
     const list = await this.api<Task[]>("tasks");
+    if (signal.aborted) return;
+    if (storage && storage === this.storageTask && active(storage)) {
+      const current = list?.find((item) => item.id === storage.id);
+      this.storageTask = current;
+      if (!current) this.storageError = t("managersettingsstoresvelte.the_storage_task_is_no_longer_available");
+      else if (!active(current)) void this.loadStorage();
+    }
+    if (!this.waiting || this.task !== save) return;
     const task = list?.find((t) => t.id === this.task?.id);
     if (!task) {
       this.task = undefined;
@@ -352,8 +415,7 @@ export class SettingsStore extends ManagerSession {
       const models = current.running ?? [];
       if (!models.length) { this.error = t("managersettingsstoresvelte.no_loaded_models_are_blocking_the_config_update"); return; }
       await this.api("unload-models", { models });
-      this.routing = current;
-      this.routingDraft = routingDraft(current);
+      if (this.routing) this.routing = { ...this.routing, running: models };
       await this.poll();
     });
   }

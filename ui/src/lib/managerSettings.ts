@@ -102,14 +102,17 @@ export function settingsFrom(draft: Draft): Settings {
   };
 }
 
-export function validationError(d: Draft) {
+export function validationError(d: Draft, downloadRequired = false) {
   const ids = d.dirs.map((row) => row.id);
   if (ids.some((id) => !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(id)))
     return t("managersettings.disk_id_format");
   if (new Set(ids).size !== ids.length) return t("managersettings.each_disk_needs_a_unique_id");
   if (d.dirs.some((row) => !/^(?:\/|[A-Za-z]:[\\/]|\\\\[^\\]+\\[^\\]+)/.test(row.path))) return t("managersettings.enter_an_absolute_path_for_each_disk");
+  const limit = d.downloadLimitMBps;
+  if (limit == null ? downloadRequired : limit < 0 || limit > 10000 || !Number.isInteger(limit * 10))
+    return t("settings.download_error");
   if (
-    ![d.ramGiB, d.vramGiB, d.freeMarginPercent, d.downloadLimitMBps ?? 0].every((v) => Number.isFinite(v) && v >= 0) ||
+    ![d.ramGiB, d.vramGiB, d.freeMarginPercent].every((v) => Number.isFinite(v) && v >= 0) ||
     d.freeMarginPercent > 100
   )
     return t("managersettings.check_limits");

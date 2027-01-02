@@ -57,8 +57,13 @@ export class ManagerStore extends ManagerSession {
   pending = $derived(this.models.filter((f) => !f.registered?.length));
   registered = $derived(this.status?.registered ?? []);
   async loadMergeSuggestions() {
-    try { this.mergeSuggestions = await this.api<MergeSuggestion[]>("merge/suggestions"); }
-    catch { this.mergeSuggestions = []; }
+    const signal = this.signal;
+    try {
+      const suggestions = await this.api<MergeSuggestion[]>("merge/suggestions");
+      if (!signal.aborted) this.mergeSuggestions = suggestions ?? [];
+    } catch (error) {
+      if (!signal.aborted && error instanceof ManagerError && [401, 403].includes(error.status)) this.fail(error);
+    }
   }
   editor = $state<EditForm>();
   edit(id: string) {
@@ -198,16 +203,20 @@ export class ManagerStore extends ManagerSession {
   }
 
   private async poll() {
+    const signal = this.signal;
     const seen = this.tasks;
     const list = (await this.api<Task[]>("tasks")) ?? [];
-    if (this.loading || seen !== this.tasks) return;
-    if (list.some(active)) this.updateTasks(list);
-    else await this.refresh(list);
+    if (signal.aborted || this.loading || seen !== this.tasks) return;
+    const running = new Set(list.filter(active).map((task) => task.id));
+    if (this.running.some((task) => !running.has(task.id))) {
+      await this.refresh(list);
+      if (!signal.aborted && this.tab === "registered") await this.loadMergeSuggestions();
+    } else this.updateTasks(list);
   }
 
   mount() {
     this.restore(true);
-    return () => this.dispose();
+    return this.watchView(() => void this.update());
   }
 
   override lock() {
@@ -217,6 +226,7 @@ export class ManagerStore extends ManagerSession {
     this.close();
     this.status = this.repo = this.hits = undefined;
     this.tasks = [];
+    this.mergeSuggestions = [];
     this.files = [];
     this.estimates = {};
     this.tab = "search";
@@ -229,24 +239,39 @@ export class ManagerStore extends ManagerSession {
     this.kv = tpl?.kvTypes[0] ?? "q8_0";
   }
 
-  protected async refresh(knownTasks?: Task[]) {
+  protected async refresh(knownTasks?: Task[], background = false) {
+    const signal = this.signal;
     const seen = this.tasks;
+    const full = !background || this.running.length > 0;
+    const local = full || this.tab === "local";
+    const history = full || this.tab === "tasks";
     const [s, files, tasks, orphans] = await Promise.all([
       this.api<Status>("status"),
-      this.api<Local[]>("local"),
+      local ? this.api<Local[]>("local") : undefined,
       knownTasks ?? this.api<Task[]>("tasks"),
-      this.api<OrphanPart[]>("orphans"),
+      history ? this.api<OrphanPart[]>("orphans") : undefined,
     ]);
-    if (seen !== this.tasks) return;
-    this.status = s;
-    if (!s.dirs?.some((d) => d.id === this.dir)) this.dir = s.dirs?.find((d) => !d.error)?.id ?? "";
-    if (!s.templates?.some((t) => t.name === this.template)) this.defaults(s.templates?.[0]?.name ?? "");
-    this.files = files ?? [];
+    if (signal.aborted || seen !== this.tasks || (background && this.loading)) return;
+    // The registration dialog derives its profile and context requests from the disk and template objects.
+    if (!this.action) {
+      this.status = s;
+      if (!this.dir || (!background && !s.dirs?.some((d) => d.id === this.dir)))
+        this.dir = s.dirs?.find((d) => !d.error)?.id ?? "";
+      if (!this.template || (!background && !s.templates?.some((t) => t.name === this.template)))
+        this.defaults(s.templates?.[0]?.name ?? "");
+    }
+    if (local) this.files = files ?? [];
     this.updateTasks(tasks ?? []);
-    this.orphans = orphans ?? [];
+    if (history) this.orphans = orphans ?? [];
   }
   update() {
-    return this.run(() => this.refresh());
+    if (!this.status) return;
+    const tab = this.tab;
+    return this.background(tab, async () => {
+      const signal = this.signal;
+      await this.refresh(undefined, true);
+      if (!signal.aborted && this.tab === tab && tab === "registered") await this.loadMergeSuggestions();
+    });
   }
   search(text = this.query) {
     return this.run(async () => {
