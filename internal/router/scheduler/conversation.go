@@ -96,7 +96,9 @@ func (s *FIFO) conversationSlotOn(physical string, conversation uint64) (int, bo
 
 // keepConversation refines a reuse decision among the ready copies of a model:
 // a known conversation returns to the copy that holds its context, and a new
-// one goes where it overwrites nothing. It never starts, stops or evicts.
+// one goes where it overwrites nothing, unless sharing that copy would take
+// longer than reading again on a less busy one. It never starts, stops or
+// evicts.
 func (s *FIFO) keepConversation(req HandlerReq, canonical string, snapshot Snapshot, request Request, decision Decision, now time.Time) Decision {
 	if decision.Action != ActionReuse || req.Conversation == 0 {
 		return decision
@@ -112,12 +114,21 @@ func (s *FIFO) keepConversation(req HandlerReq, canonical string, snapshot Snaps
 		}
 		if inst.State == InstanceReady {
 			decision.Instance = inst.Key
+			tokens := s.placement.residents[inst.Key].slots[index].tokens
+			if quickest, ok := s.quickestCopy(req, canonical, snapshot, compatible, inst.Key, tokens); ok {
+				decision.Instance = quickest.Key
+			}
 			return decision
 		}
 		if inst.State == InstanceSaturated && s.worthWaiting(req, canonical, inst, index, now) {
 			s.armPlacementRetry(now)
 			return Decision{Action: ActionWait, Reason: ReasonConversationCopyBusy, Instance: inst.Key}
 		}
+		return decision
+	}
+
+	if inst, ok := s.quickestCopy(req, canonical, snapshot, compatible, "", 0); ok {
+		decision.Instance = inst.Key
 		return decision
 	}
 
@@ -144,6 +155,58 @@ func (s *FIFO) keepConversation(req HandlerReq, canonical string, snapshot Snaps
 		decision.Instance = inst.Key
 	}
 	return decision
+}
+
+// quickestCopy weighs the time lost by sharing a copy against the time to read
+// contexts again: the conversation's own tokens outside home, the copy that
+// holds them, and whatever it overwrites. ok is false until both were measured.
+func (s *FIFO) quickestCopy(req HandlerReq, canonical string, snapshot Snapshot, compatible []Instance, home string, tokens int) (Instance, bool) {
+	var service time.Duration
+	for _, inst := range compatible {
+		service = max(service, inst.ServiceTime)
+	}
+	if service <= 0 || s.placement.reads[canonical].tokens <= 0 {
+		return Instance{}, false
+	}
+	var best []Instance
+	quickest, cheapest := time.Duration(math.MaxInt64), math.Inf(1)
+	for _, inst := range compatible {
+		resident := s.placement.residents[inst.Key]
+		if resident == nil || inst.State != InstanceReady {
+			continue
+		}
+		lost, cost := 0.0, math.Inf(-1)
+		if inst.Key != home {
+			index := s.slotToOverwrite(resident, req.PromptFamily)
+			if index == NoSlot {
+				continue
+			}
+			cost = s.overwriteCost(canonical, resident.slots[index], req.PromptFamily)
+			lost = float64(tokens) + max(0, cost-s.placement.slotFloor[canonical])
+		}
+		took := time.Duration(inst.Active)*service + s.readingTime(canonical, lost)
+		if took > quickest || took == quickest && cost > cheapest {
+			continue
+		}
+		if took < quickest || cost < cheapest {
+			quickest, cheapest, best = took, cost, nil
+		}
+		best = append(best, inst)
+	}
+	return bestServingReady(snapshot, best)
+}
+
+// readingTime is how long the backend takes to read that much lost context,
+// from its own figures. It is zero until something was measured.
+func (s *FIFO) readingTime(canonical string, tokens float64) time.Duration {
+	reads := s.placement.reads[canonical]
+	if reads.tokens <= 0 {
+		return 0
+	}
+	if reads.expected > 0 {
+		tokens *= reads.kept / reads.expected
+	}
+	return time.Duration(tokens * reads.ms / reads.tokens * float64(time.Millisecond))
 }
 
 // overwriteCost is what a conversation of this family loses by taking a slot:
@@ -192,15 +255,10 @@ func (s *FIFO) learnFamily(canonical string, slot conversationSlot, read PromptR
 // again elsewhere, using only observed times. Time already waited counts, so a
 // request never waits longer than the reading would have taken.
 func (s *FIFO) worthWaiting(req HandlerReq, canonical string, inst Instance, index int, now time.Time) bool {
-	reads := s.placement.reads[canonical]
-	if reads.tokens <= 0 || inst.ServiceTime <= 0 {
+	if inst.ServiceTime <= 0 {
 		return false
 	}
-	tokens := float64(s.placement.residents[inst.Key].slots[index].tokens)
-	if reads.expected > 0 {
-		tokens *= reads.kept / reads.expected
-	}
-	reading := time.Duration(tokens * reads.ms / reads.tokens * float64(time.Millisecond))
+	reading := s.readingTime(canonical, float64(s.placement.residents[inst.Key].slots[index].tokens))
 
 	remaining := inst.ServiceTime
 	for _, start := range s.placement.serviceStarts {
