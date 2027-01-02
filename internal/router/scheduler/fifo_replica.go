@@ -127,7 +127,7 @@ func (s *FIFO) fanoutReplicaPlanForWaiters(primary, canonical string, waiters []
 			return Decision{}, false
 		}
 	}
-	return decision, true
+	return decision, s.hostPlan(HandlerReq{}, canonical, decision, Snapshot{}).Action == ActionLoad
 }
 
 // fanoutSpareGPU returns the lowest-ranked GPU that has no resident or

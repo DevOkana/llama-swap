@@ -2845,3 +2845,36 @@ func TestFIFO_PlacementServiceStartsPairByRequestID(t *testing.T) {
 		t.Fatalf("other request start was consumed: %+v/%v", start, ok)
 	}
 }
+
+// A retry can reach the scheduler before the cancellation of the caller it
+// replaces, which must not count against the limit any more.
+func TestFIFO_PlacementRetryBeforeOnCancel(t *testing.T) {
+	now := placementNow
+	f := newFakePlacementEffects(placementFreshGPUs(now))
+	s, _ := newReplicaFIFO(t, f, map[string]PlacementModel{"m": placementModel(4 * placementGiB)}, nil, 1)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	var waiting []HandlerReq
+	for range s.logicalLimit("m") {
+		waiter := reqCh("m")
+		waiter.Ctx = ctx
+		s.OnRequest(waiter)
+		assertAdmitted(t, waiter)
+		waiting = append(waiting, waiter)
+	}
+	cancel()
+
+	retry := reqCh("m")
+	s.OnRequest(retry)
+	assertAdmitted(t, retry)
+	for _, waiter := range waiting {
+		s.OnCancel(waiter)
+	}
+	if got := s.reserved["m"]; got != 1 {
+		t.Fatalf("reserved %d places, want 1", got)
+	}
+	completeReplicaLoad(t, s, f, "m")
+	if got := lastGrant(t, f); got.req.Respond != retry.Respond || got.err != nil {
+		t.Fatalf("the retry was not served: %+v", got)
+	}
+}

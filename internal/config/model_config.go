@@ -1,6 +1,8 @@
 package config
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"reflect"
@@ -300,10 +302,6 @@ type ModelConfig struct {
 	Capacities map[string]int64 `yaml:"capacities"`
 	EvictCost  int64            `yaml:"evict_cost"`
 
-	// LoadWith names models to load after this one becomes ready, each only
-	// while it fits without unloading anything.
-	LoadWith []string `yaml:"loadWith,omitempty"`
-
 	// Placement declares per-GPU MiB budgets for the placement capacity router.
 	Placement *ModelPlacement `yaml:"placement,omitempty"`
 
@@ -354,6 +352,34 @@ type ModelConfig struct {
 
 	childCredentials []string
 	allowedEnv       []string
+
+	// Cmd and Proxy with ${PORT} left unexpanded, for Hash. Both are empty
+	// when the model was not assigned a port.
+	portlessCmd   string
+	portlessProxy string
+}
+
+// Hash returns a short hash for use in cache keys. It covers only what decides
+// which upstream answers for the model: cmd, proxy and useModelName. Do not use
+// it to detect config changes, since edits to other fields leave it the same.
+//
+// An automatically assigned ${PORT} is left out because it shifts when other
+// models are added or removed.
+func (m ModelConfig) Hash() string {
+	cmd, proxy := m.Cmd, m.Proxy
+	if m.portlessCmd != "" {
+		cmd, proxy = m.portlessCmd, m.portlessProxy
+	}
+	sum := sha256.Sum256([]byte(cmd + "\x00" + proxy + "\x00" + m.UseModelName))
+	return hex.EncodeToString(sum[:4])
+}
+
+// WithCommand returns m with another cmd and proxy, forgetting the declared ones
+// so the two models compare equal when their commands do.
+func (m ModelConfig) WithCommand(cmd, proxy string) ModelConfig {
+	m.Cmd, m.Proxy = cmd, proxy
+	m.portlessCmd, m.portlessProxy = "", ""
+	return m
 }
 
 // UnmarshalYAML applies model defaults and checks capacity values before YAML

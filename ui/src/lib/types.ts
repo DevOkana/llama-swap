@@ -50,8 +50,8 @@ export interface Model {
   loadingProgress?: number;
   // the loading step the upstream last reported; only set while starting
   loadingMessage?: string;
-  // models that load after this one
-  loadWith?: string[];
+  // the other models of its group, when the group loads together
+  loadTogether?: string[];
   // the loaded model this one should have loaded with, when it did not fit
   noRoomWith?: string;
   // selector-only fields from the v1/models llamaswap metadata
@@ -245,6 +245,18 @@ export interface ManualModelPlacement {
   gpus: string[];
   splitGPUs: string[];
   replicaSettings?: Record<string, { value?: number; source: string }>;
+  savesContexts?: boolean;
+  contextsInRAM?: boolean;
+}
+
+export interface SavedContexts {
+  model: string;
+  limitBytes: number;
+  usedBytes: number;
+  restores: number;
+  gainedMs: number;
+  slots: { instance: string; slot: number; conversation?: string; client?: string; tokens: number; busy: boolean }[];
+  saved: { conversation: string; client?: string; tokens: number; bytes: number; savedAt: string }[];
 }
 
 export interface ManualPlacementGPU {

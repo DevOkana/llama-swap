@@ -146,6 +146,11 @@
                     },
                     "description": "Optional ordered GPU budgets. When omitted, GPUs and capacities are detected from the NVIDIA driver. Each UUID may appear only once."
                 },
+                "checkHostMemory": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Check learned host RAM peaks against available Linux memory and cgroup v2 limits before loading."
+                },
 				"evictionPolicy": {
 					"type": "string",
 					"enum": ["lru", "demand"],
@@ -244,7 +249,7 @@
                         { "const": "auto" }
                     ],
                     "default": "auto",
-                    "description": "Replica idle timeout. Automatic uses measured model load time, falling back to model TTL until measured. 0 inherits model TTL."
+                    "description": "Replica idle timeout. Omitted, auto and 0 inherit the model TTL. Positive seconds override it."
                 },
                 "maxContextTokens": {
                     "type": "integer",
@@ -252,6 +257,11 @@
                     "maximum": 2147483647,
                     "default": 0,
                     "description": "Maximum context tokens an authorized request may select with X-Llama-Swap-Context-Tokens. 0 (the default) disables overrides. The operator's GPU capacityMiB budgets must cover the KV cache for this maximum; llama-swap cannot verify that assumption. Overrides require a real credential and allowHeaderFlag: context-tokens."
+                },
+                "contextsInRAM": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Overrides llama-server command flags and environment at launch. False disables RAM and disk prompt caching and keeps one checkpoint. True removes settings that disable RAM or idle-slot caching or limit checkpoints to zero or one, preserving other sizes."
                 },
                 "savedContextsMiB": {
                     "type": "integer",
@@ -326,6 +336,11 @@
                         "type": "boolean",
                         "default": false,
                         "description": "Prevents other groups from unloading the models in this group. Does not affect individual model behaviour."
+                    },
+                    "loadTogether": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Once any member becomes ready, load the others too. Each loads only if it fits in free memory: it never unloads another model and never waits for memory. Requires swap: false. Applies with every router."
                     },
                     "members": {
                         "type": "array",
@@ -1286,14 +1301,6 @@
                         "maximum": 9223372036854775807,
                         "default": 0,
                         "description": "Manual cost of evicting this model in the capacity router. Higher costs favor retention. Minimize summed cost, then eviction count, then sorted model IDs; a bounded search may return a feasible nonoptimal plan."
-                    },
-                    "loadWith": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        },
-                        "default": [],
-                        "description": "Model IDs or aliases to load after this model becomes ready. Each loads only if it fits in free memory: it never unloads another model and never waits for memory. Works one way; list this model on the others for the reverse."
                     },
                     "placement": {
                         "$ref": "#/definitions/modelPlacement"

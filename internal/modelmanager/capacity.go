@@ -414,7 +414,7 @@ func placementForUI(cfg config.Config) any {
 	for _, gpu := range c.Placement.GPUs {
 		gpus = append(gpus, map[string]any{"uuid": gpu.UUID, "capacityMiB": gpu.CapacityMiB, "capacityAuto": gpu.AutoCapacity, "marginMiB": gpu.MarginMiB, "externalMiB": gpu.ExternalMiB})
 	}
-	return map[string]any{"gpus": gpus}
+	return map[string]any{"gpus": gpus, "checkHostMemory": c.Placement.CheckHostMemory}
 }
 
 // groupSpec is one group as the UI edits it; llama-swap's defaults apply
@@ -424,6 +424,8 @@ type groupSpec struct {
 	Exclusive  bool     `json:"exclusive"`
 	Persistent bool     `json:"persistent"`
 	Members    []string `json:"members"`
+
+	LoadTogether bool `json:"loadTogether"`
 }
 
 var groupNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
@@ -443,7 +445,7 @@ func fileGroupSpecs(raw []byte) map[string]groupSpec {
 	for i := 0; i+1 < len(gs.Content); i += 2 {
 		var g config.GroupConfig
 		if gs.Content[i+1].Decode(&g) == nil {
-			out[gs.Content[i].Value] = groupSpec{g.Swap, g.Exclusive, g.Persistent, g.Members}
+			out[gs.Content[i].Value] = groupSpec{g.Swap, g.Exclusive, g.Persistent, g.Members, g.LoadTogether}
 		}
 	}
 	return out
@@ -455,6 +457,9 @@ func groupsError(groups map[string]groupSpec, cfg config.Config) error {
 	for name, g := range groups {
 		if !groupNameRe.MatchString(name) {
 			return fmt.Errorf("group name %q: letters, digits, '.', '_' or '-', up to 64", name)
+		}
+		if g.LoadTogether && g.Swap {
+			return fmt.Errorf("group %s: load together and swap cannot both be on", name)
 		}
 		for _, id := range g.Members {
 			if _, ok := cfg.Models[id]; !ok {
@@ -475,6 +480,7 @@ func groupsError(groups map[string]groupSpec, cfg config.Config) error {
 }
 
 type routingRequest struct {
+	CheckHostMemory      *bool `json:"checkHostMemory,omitempty"`
 	commands             map[string]string
 	fields               map[string]map[string]string // internal, validated model edits only
 	ConfigSHA            string                       `json:"configSha"`
@@ -525,6 +531,10 @@ func (m *Manager) handleRoutingPost(w http.ResponseWriter, r *http.Request, acto
 		return
 	}
 	placementActive := snap.Routing.Router.Use == "capacity" && snap.Routing.Router.Settings.Capacity != nil && snap.Routing.Router.Settings.Capacity.Placement != nil
+	if req.CheckHostMemory != nil && (req.Use != "capacity" || snap.Routing.Router.Settings.Capacity == nil || snap.Routing.Router.Settings.Capacity.Placement == nil) {
+		writeErr(w, http.StatusConflict, errors.New("checkHostMemory requires active capacity placement"))
+		return
+	}
 	if placementActive && req.Use == "capacity" && (req.Pools != nil || req.Models != nil) {
 		writeErr(w, http.StatusConflict, errors.New("Automatic Fulcro GPU placement cannot be edited as shared capacity pools; no config was changed"))
 		return
@@ -695,7 +705,7 @@ func groupsMatch(a, b map[string]groupSpec) bool {
 	}
 	for k, g := range a {
 		h, ok := b[k]
-		if !ok || g.Swap != h.Swap || g.Exclusive != h.Exclusive || g.Persistent != h.Persistent || !slices.Equal(g.Members, h.Members) {
+		if !ok || g.Swap != h.Swap || g.Exclusive != h.Exclusive || g.Persistent != h.Persistent || g.LoadTogether != h.LoadTogether || !slices.Equal(g.Members, h.Members) {
 			return false
 		}
 	}
@@ -798,7 +808,7 @@ func setRouting(raw []byte, req routingRequest) ([]byte, error) {
 			end--
 		}
 		ind := strings.Repeat(" ", v.Content[0].Column-1)
-		for _, name := range []string{"capacities", "evict_cost", "ttl", "name", "description", "aliases", "filters", "env", "cmd", "capabilities", "unlisted", "concurrencyLimit", "loadWith", "placement", "metadata"} {
+		for _, name := range []string{"capacities", "evict_cost", "ttl", "name", "description", "aliases", "filters", "env", "cmd", "capabilities", "unlisted", "concurrencyLimit", "placement", "metadata"} {
 			if val := keys[name]; val != "" {
 				inserts[end] += ind + name + ": " + val + "\n"
 			}
@@ -833,6 +843,13 @@ func setRouting(raw []byte, req routingRequest) ([]byte, error) {
 			}
 		}
 		router := ensureMap(routing, "router")
+		if req.CheckHostMemory != nil {
+			placement := child(child(child(router, "settings"), "capacity"), "placement")
+			if placement == nil || placement.Kind != yaml.MappingNode {
+				return nil, errors.New("placement must be a mapping in the main config")
+			}
+			setKey(placement, "checkHostMemory", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!bool", Value: strconv.FormatBool(*req.CheckHostMemory)})
+		}
 		if req.Use != "" {
 			setKey(router, "use", &yaml.Node{Kind: yaml.ScalarNode, Value: req.Use})
 		}
@@ -1004,6 +1021,9 @@ func setGroups(gs *yaml.Node, groups map[string]groupSpec) {
 		setKey(n, "exclusive", boolNode(g.Exclusive))
 		if g.Persistent || child(n, "persistent") != nil {
 			setKey(n, "persistent", boolNode(g.Persistent))
+		}
+		if g.LoadTogether || child(n, "loadTogether") != nil {
+			setKey(n, "loadTogether", boolNode(g.LoadTogether))
 		}
 		members := &yaml.Node{Kind: yaml.SequenceNode}
 		for _, id := range g.Members {

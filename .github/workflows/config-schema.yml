@@ -6,10 +6,20 @@ on:
       - main
     paths:
       - "docs/config-schema.json"
-      - "config.example.yaml"
+      - "docs/config.example.yaml"
+      - ".github/workflows/config-schema.yml"
+  pull_request:
+    paths:
+      - "docs/config-schema.json"
+      - "docs/config.example.yaml"
       - ".github/workflows/config-schema.yml"
 
   workflow_dispatch:
+
+# a newer push to the same pull request cancels the run it replaces
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   validate-schema:

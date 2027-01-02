@@ -3,8 +3,8 @@ title: GPU capacity placement and elastic replicas
 summary: Place models within per-GPU memory budgets and configure measured, opportunistic replicas with graceful recovery.
 category: guides
 tags: [gpu, capacity, placement, replicas, vram, scheduling]
-config_keys: [models.*.placement.savedContextsMiB, routing.router.settings.capacity.placement, globalTTL, unloadTimeout, models.*.ttl, models.*.unloadTimeout, models.*.placement.maxReplicas, models.*.placement.replicaMinSavingsSeconds, models.*.placement.replicaQueueThreshold, models.*.placement.replicaTTLSeconds]
-updated: 2026-12-23
+config_keys: [models.*.placement.contextsInRAM, models.*.placement.savedContextsMiB, routing.router.settings.capacity.placement, routing.router.settings.capacity.placement.checkHostMemory, globalTTL, unloadTimeout, models.*.ttl, models.*.unloadTimeout, models.*.placement.maxReplicas, models.*.placement.replicaMinSavingsSeconds, models.*.placement.replicaQueueThreshold, models.*.placement.replicaTTLSeconds]
+updated: 2026-12-31
 ---
 
 # GPU capacity placement and elastic replicas
@@ -14,16 +14,30 @@ Enable `routing.router.use: capacity` and configure
 per-GPU budgets. Omitted GPU lists or individual capacities are resolved from
 NVIDIA driver detection at startup. An explicit `capacityMiB` is an operator
 budget; `marginMiB` and external usage reduce the space available for new
-loads. Failed or stale driver readings can block new loads on the affected GPU.
+loads. A device error or a stale reading blocks new loads on the affected GPU.
+When `nvidia-smi` is only slow, the last good reading is used for up to 27
+seconds, about three failed queries.
 GPU inventory tracks suspect and offline devices. A ready compatible instance
 with a free slot can serve without another memory reservation, subject to
 request compatibility. Only a GPU the inventory reports offline stops a ready
 instance from serving; a suspect GPU or a failed, stale or missing driver
 sample blocks new loads and replicas there but not a ready instance. A probe
-in which no GPU answers keeps them suspect instead of offline and does not
-count toward taking any one card offline, because it cannot tell a lost
-card from a broken monitor; a backend that really lost its GPU fails on
-its own. An offline GPU needs three good probes in a row to come back.
+in which every GPU returns an error keeps them suspect instead of offline and
+does not count toward taking any one card offline, because it cannot tell a
+lost card from a broken monitor; a backend that really lost its GPU fails on
+its own. A probe that only runs out of time changes nothing. An offline GPU
+needs three good probes in a row to come back.
+
+On Linux, `checkHostMemory` (off by default, also a switch in the router card)
+checks that a model fits in RAM before it is loaded, so a busy machine does not
+start to thrash. Free memory is what the system or a visible cgroup v2 limit
+leaves; swap never counts. What a model needs is measured while it runs: the
+memory it holds plus the code it executes. The first load of each command and
+context runs alone, and makes room as for the largest model measured so far. When a model does not fit,
+idle and unprotected models are unloaded, oldest first, only as many as needed.
+Otherwise it waits up to the queue timeout, and is rejected with `host-memory`
+only when it needs more than the machine has. Loaded models keep answering.
+A container usually sees its own limit, not what is left on its host.
 
 Each model declares `singleMiB` or a `splitMiB` vector. Driver process memory
 can raise a learned demand for the same GPU and effective process signature.
@@ -52,9 +66,7 @@ full primary, or indicates that a copy is not worthwhile at current speeds. Auto
 positive measured saving, including load time in the ETA.
 Service durations are measured per completed inference request. The model's
 `ttl` controls idle unloading for both primary and replica instances unless a
-positive `replicaTTLSeconds` overrides the replica. An omitted or `auto`
-replica TTL uses the measured model load duration, falling back to model TTL
-until measured. Explicit zero continues to inherit model TTL. An omitted model `ttl`
+positive `replicaTTLSeconds` overrides the replica. An omitted model `ttl`
 inherits `globalTTL`; `unloadTimeout` sets the graceful stop limit and defaults
 to the global `unloadTimeout`.
 
@@ -66,7 +78,7 @@ before the process is stopped and its exit is confirmed. An impossible request
 does not drain a replica, and protected models remain protected.
 
 `replicaTTLSeconds` optionally overrides the model's idle TTL for the secondary
-copy. If unset or zero, the replica inherits the model TTL. TTL unloads never
+copy. If unset, `auto` or zero, the replica inherits the model TTL. TTL unloads never
 stop an active inference. A failed replica load is settled once. Callers return
 to the primary queue only after the failed replica's stop is confirmed and the
 request remains eligible for retry. If process exit is unconfirmed, its memory
@@ -83,7 +95,8 @@ routing:
     use: capacity
     settings:
       capacity:
-        placement: {}
+        placement:
+          checkHostMemory: true
 models:
   large:
     cmd: llama-server --model /models/large.gguf --port ${PORT}
@@ -129,6 +142,22 @@ Per-request context changes use `X-Llama-Swap-Context-Tokens` and a positive
 
 A copy remembers as many conversations as it has slots. When more take turns,
 each overwrites another's context, which is then read again from the start.
+For placed llama-server processes, `placement.contextsInRAM` overrides command
+flags and environment variables at launch. The saved command stays unchanged.
+
+| Switch | What llama-swap starts |
+| --- | --- |
+| Off (default) | Removes RAM cache, checkpoint, idle-slot and disk cache options. Sets `LLAMA_ARG_CACHE_RAM=0` and `LLAMA_ARG_CTX_CHECKPOINTS=1`. |
+| On | Removes RAM cache size 0, checkpoint counts 0 or 1 and disabled idle-slot caching. Keeps other sizes and sets no defaults. |
+
+Disk prompt caching requires the RAM cache. One checkpoint lets hybrid models
+continue a conversation without rereading the whole prompt. Builds that ignore
+these variables may still use several GB of RAM even with full GPU offload.
+Continuing a conversation costs the same either way. Going back to a point
+before the last checkpoint reads the whole prompt again when this is off. On one
+4B hybrid model each checkpoint took 50 MB, so the 32 llama-server allows per
+slot reached 1.6 GB.
+
 `placement.savedContextsMiB` saves a context before it is overwritten and
 restores it when its conversation returns. It is off by default:
 
@@ -138,6 +167,7 @@ models:
     cmd: llama-server --port ${PORT} -m /models/chat.gguf
     placement:
       singleMiB: 22000
+      contextsInRAM: false
       savedContextsMiB: 20480 # disk space these files may use
 ```
 
@@ -149,6 +179,18 @@ use another disk, put `--slot-save-path` with an existing directory in `cmd`.
 Only conversations that came back at least once are saved, and only when saving
 and restoring takes less time than reading again. Both are measured on your
 hardware. When the limit is reached, the oldest file is deleted.
+
+The model's page says whether its contexts are kept in RAM and on disk, and
+**Change** there opens both switches. They are also in the Model Manager, under
+Registered, Edit, GPU and memory.
+
+With this setting on, the model's page has a **Conversations** tab. It shows
+which conversation each slot holds, which ones are on disk and how large they
+are, and how much reading they saved. You can delete one or all of them from
+disk. A conversation still in a slot stays there and can be saved again; any
+other is read from the start when it continues. Conversations are identified by a code, the
+client's User-Agent and their size, never by their text. Clients behind a proxy
+such as LiteLLM share its User-Agent.
 
 What goes wrong:
 

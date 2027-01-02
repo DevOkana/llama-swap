@@ -49,7 +49,7 @@
           </button>
         {:else}<p class="text-xs">{t("settingsdisks.no_local_mounts_reported")}</p>{/each}
       </div>
-      <Button variant="ghost" size="sm" onclick={() => add({ id: "", label: "", path: "" })}>{t("settingsdisks.enter_path_manually")}</Button>
+      <Button variant="ghost" size="sm" onclick={() => add({ id: "", label: "", path: "", kind: "gguf" })}>{t("settingsdisks.enter_path_manually")}</Button>
     </div>
   {/if}
   {#if dirs.length}
@@ -60,8 +60,8 @@
             <th class="py-1 font-normal">ID</th>
             <th class="hidden px-2 font-normal sm:table-cell">{t("settingsdisks.label")}</th>
             <th class="px-2 font-normal">{t("settingsdisks.directory")}</th>
-            <th class="px-2 font-normal">{t("settingsdisks.type")}</th>
             <th class="hidden px-2 font-normal sm:table-cell">{t("settingsdisks.free")}</th>
+            <th class="px-2 font-normal">{t("settingsdisks.type")}</th>
             <th><span class="sr-only">{t("settingsdisks.remove")}</span></th>
           </tr>
         </thead>

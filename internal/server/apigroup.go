@@ -55,8 +55,8 @@ type apiModel struct {
 	// the UI's Model.modalities so the SSE feed and the OpenAI listing agree.
 	// Nil for peers and models without declared or discovered modalities.
 	Modalities *apiModalities `json:"modalities,omitempty"`
-	// LoadWith lists the models that load after this one.
-	LoadWith []string `json:"loadWith,omitempty"`
+	// LoadTogether lists the other members of this model's loadTogether group.
+	LoadTogether []string `json:"loadTogether,omitempty"`
 	// NoRoomWith is the loaded model this one should have loaded with, when
 	// it did not fit in free memory.
 	NoRoomWith string `json:"noRoomWith,omitempty"`
@@ -194,7 +194,7 @@ func (s *Server) modelStatus() []apiModel {
 			UptimeMs:        uptimeMs,
 			LoadingProgress: loading.Progress,
 			LoadingMessage:  loading.Message,
-			LoadWith:        mc.LoadWith,
+			LoadTogether:    s.companionsOf(id),
 			NoRoomWith:      s.companions.noRoomWith(id, running),
 		})
 	}

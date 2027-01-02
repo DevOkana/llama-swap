@@ -29,6 +29,7 @@ export function mergeRouting(previous: RoutingDraft, draft: RoutingDraft, latest
   const router = saved !== "router";
   if (models) latest.groups = changed(previous.groups, draft.groups, latest.groups);
   if (router) latest.use = changed(previous.use, draft.use, latest.use);
+  if (router && latest.placement) latest.placement.checkHostMemory = changed(previous.placement?.checkHostMemory, draft.placement?.checkHostMemory, latest.placement.checkHostMemory);
   const old = new Map(previous.rows.map((r) => [r.id, r]));
   const rows = new Map(latest.rows.map((r) => [r.id, r]));
   for (const local of draft.rows) {
