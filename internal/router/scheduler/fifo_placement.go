@@ -924,6 +924,12 @@ func (s *FIFO) placementVictimizes(instanceKey string) bool {
 // copy; per-process limits are enforced when a request is granted.
 func (s *FIFO) admitCanonical(req HandlerReq, canonical string) bool {
 	if s.reserved[canonical] >= s.logicalLimit(canonical) {
+		// A retry can arrive before OnCancel frees the place of the caller that left.
+		for _, gone := range s.cancelledWaiters(canonical) {
+			s.onCancelPlacement(gone)
+		}
+	}
+	if s.reserved[canonical] >= s.logicalLimit(canonical) {
 		s.rejectAdmission(req, swaputil.ConcurrencyLimitError{})
 		return false
 	}
@@ -932,6 +938,24 @@ func (s *FIFO) admitCanonical(req HandlerReq, canonical string) bool {
 	}
 	s.reserved[canonical]++
 	return true
+}
+
+// cancelledWaiters lists the disconnected callers still holding an admission
+// for canonical, whether queued or waiting for a load.
+func (s *FIFO) cancelledWaiters(canonical string) []HandlerReq {
+	var gone []HandlerReq
+	collect := func(waiters []HandlerReq) {
+		for _, req := range waiters {
+			if reqCancelled(req) && s.placement.canonical(req.Model) == canonical {
+				gone = append(gone, req)
+			}
+		}
+	}
+	collect(s.queued)
+	for _, sw := range s.active {
+		collect(sw.waiters)
+	}
+	return gone
 }
 
 // instanceCapacity is physical execution capacity; physical is reserved for
