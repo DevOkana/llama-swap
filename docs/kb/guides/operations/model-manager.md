@@ -162,8 +162,11 @@ changes when local GGUF headers are available and both cache types match.
 Check manual capacity reservations in Settings after changing startup flags.
 An estimate does not guarantee that the model will load.
 
-**Save when idle** queues the edit. The task waits for all models to unload
-and all requests to finish. You can cancel it in **Tasks** while waiting.
+**Save when idle** queues the edit. The task waits for the models it affects to
+unload and all requests to finish. With GPU placement the other loaded models
+stay loaded, see
+[what a reload keeps](../configuration/configuration-overview.md#reloading-the-configuration);
+with other routers it waits for every model. You can cancel it in **Tasks** while waiting.
 The manager rejects stale previews, backs up the configuration before writing,
 and requests a reload. The task shows the backup path on success. If the
 file changes, reopen the editor and review the current values.
@@ -184,7 +187,7 @@ them only to override detection.
 commands and `allowedFlags` in the configuration file. A manager key cannot
 add new commands or extend the list of permitted flags. The manager
 offers only local disks as new dirs, refuses to drop a dir that still holds
-registered models, and saves once no model is loaded, with a backup and a
+registered models, and saves once the models it affects are unloaded, with a backup and a
 reload. Keys, `enabled`, `auditLog` and `hfTokenFile` are edited in the file.
 Dirs, template defaults and KV types that come from a `-config-dir` file
 are read-only here: edit them in that file.
@@ -262,7 +265,8 @@ while timing samples are pending. It displays the equivalent waiting queue
 for a full primary. Automatic idle timeout uses measured load time, and
 automatic minimum saving accepts any positive estimated saving. Existing
 configurations with two copies and no threshold now use this automatic policy.
-This change is applied once no model is loaded and no requests are active.
+This change is applied once the models it affects are unloaded and no requests
+are active.
 Unload the running models to apply it now.
 
 To serialize inference for a GPU-bound model in llama-swap, set

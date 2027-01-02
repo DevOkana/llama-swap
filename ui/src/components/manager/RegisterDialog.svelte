@@ -11,7 +11,7 @@
   import EstimateCard from "./EstimateCard.svelte";
   import EstimateSettings from "./EstimateSettings.svelte";
   const m = useManager();
-  let busy = $derived(!!m.status?.running?.length || !!m.running.length);
+  let busy = $derived(!!m.running.length);
   $effect(() => {
     if (m.action === "register" && m.contextAutomatic && m.registration && m.tpl) {
       m.template; m.kv; m.projector; m.policy; m.reserve; m.gpu;

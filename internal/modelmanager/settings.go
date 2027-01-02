@@ -184,10 +184,10 @@ func (m *Manager) handleSettingsPost(w http.ResponseWriter, r *http.Request, act
 		return
 	}
 	newRaw, err := replaceSettings(raw, written)
+	var next config.Config
 	if err == nil {
-		var c config.Config
-		if c, err = m.loadCandidate(m.configPath, newRaw); err == nil {
-			err = check(c)
+		if next, err = m.loadCandidate(m.configPath, newRaw); err == nil {
+			err = check(next)
 		}
 	}
 	if err != nil {
@@ -195,7 +195,7 @@ func (m *Manager) handleSettingsPost(w http.ResponseWriter, r *http.Request, act
 		return
 	}
 	t, err := m.queue.add("settings", "model manager settings", actor, func(ctx context.Context, t *Task) (any, error) {
-		releaseConfig, err := m.waitIdle(ctx, t)
+		releaseConfig, err := m.waitToChange(ctx, t, &next)
 		if err != nil {
 			return nil, err
 		}
