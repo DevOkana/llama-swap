@@ -13,11 +13,12 @@ on:
       - "cmd/kubeswap/**"
       - "go.mod"
       - "go.sum"
-      # docs/docs-agent-prompt.md is copied into docs/ by go generate;
-      # TestDocs_GeneratedFilesAreCurrent. docs/config-schema.json is canonical.
+      # files the Go tests read: the guides, the schema and example config, the
+      # docs agent prompt copied from the UI, and test data
       - "ui/src/lib/prompts/docsAgent.ts"
-      - "docs/config-schema.json"
-      - "docs/docs-agent-prompt.md"
+      - "docs/**"
+      - "evals/docs-agent/**"
+      - "**/testdata/**"
       - "Makefile"
       - ".github/workflows/go-ci.yml"
   pull_request:
@@ -28,8 +29,9 @@ on:
       - "go.mod"
       - "go.sum"
       - "ui/src/lib/prompts/docsAgent.ts"
-      - "docs/config-schema.json"
-      - "docs/docs-agent-prompt.md"
+      - "docs/**"
+      - "evals/docs-agent/**"
+      - "**/testdata/**"
       - "Makefile"
       - ".github/workflows/go-ci.yml"
 

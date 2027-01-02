@@ -6,12 +6,12 @@ on:
       - main
     paths:
       - "docs/config-schema.json"
-      - "config.example.yaml"
+      - "docs/config.example.yaml"
       - ".github/workflows/config-schema.yml"
   pull_request:
     paths:
       - "docs/config-schema.json"
-      - "config.example.yaml"
+      - "docs/config.example.yaml"
       - ".github/workflows/config-schema.yml"
 
   workflow_dispatch:
