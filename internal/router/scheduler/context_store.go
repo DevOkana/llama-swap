@@ -10,6 +10,7 @@ type SavedContext struct {
 	Model        string
 	Conversation uint64
 	Tokens       int
+	Client       string
 }
 
 // ContextMove tells whoever serves a request what to do with the slot first:
@@ -42,6 +43,9 @@ type contextStore struct {
 
 	saveMs, saveTokens       float64
 	restoreMs, restoreTokens float64
+
+	restores int
+	gainedMs float64 // reading avoided by restores, less the time they took
 }
 
 // contextStoreMemory bounds the conversations remembered per model. Forgetting
@@ -102,7 +106,7 @@ func (s *FIFO) planContextMove(canonical string, conversation uint64, slot int, 
 		// What an older copy already covers does not need saving again.
 		gain := float64(tokens-min(tokens, store.saved[previous.conversation])) * reading
 		if gain > float64(tokens)*(saving+restoring) {
-			move.Save = &SavedContext{Model: canonical, Conversation: previous.conversation, Tokens: tokens}
+			move.Save = &SavedContext{Model: canonical, Conversation: previous.conversation, Tokens: tokens, Client: previous.client}
 		}
 	}
 	if tokens := store.saved[conversation]; conversation != 0 && tokens > 0 && restoring < reading {
@@ -128,6 +132,9 @@ func (s *FIFO) OnContextMoved(moved ContextMoved) {
 		if moved.Restore {
 			store.restoreMs = store.restoreMs*promptReadDecay + ms
 			store.restoreTokens = store.restoreTokens*promptReadDecay + tokens
+			store.restores++
+			reads := s.placement.reads[moved.Context.Model]
+			store.gainedMs += tokens*perToken(reads.ms, reads.tokens) - ms
 		} else {
 			store.saveMs = store.saveMs*promptReadDecay + ms
 			store.saveTokens = store.saveTokens*promptReadDecay + tokens

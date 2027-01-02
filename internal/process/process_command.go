@@ -644,6 +644,9 @@ func (p *ProcessCommand) doStart(startCtx context.Context, healthCheckTimeout ti
 	cmd.Stdout = p.processLogger
 	inherited := p.config.ChildEnvironment(cmd.Environ())
 	if placement != nil {
+		if p.config.Placement != nil && config.CanSaveContexts(p.config) {
+			inherited = config.FilterContextEnv(inherited, p.config.Placement.ContextsInRAM)
+		}
 		cmd.Env = buildPlacedEnv(inherited, p.config.Env, placement)
 	} else {
 		cmd.Env = append(inherited, p.config.Env...)

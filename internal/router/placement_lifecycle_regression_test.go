@@ -663,3 +663,21 @@ func TestRouterPlacement_VRAMAccountingStaysWithinBudgetAndClearsAfterUnload(t *
 	require.Zero(t, *status.GPUs[0].Used)
 	require.Zero(t, *status.GPUs[0].Reserved)
 }
+
+// Without process IDs from the driver, as in a container, a model that is
+// still loading must already be expected or its memory counts as external.
+func TestRouterPlacement_LoadingModelMemoryIsExpected(t *testing.T) {
+	r, fakes := newControlledPlacementCapacity(t, map[string]config.ModelConfig{"model": {}}, 1, testPlacementCapacityMiB)
+	expected := make(chan int64, 1)
+	fakes["model"].autoReady = true
+	fakes["model"].beforeLoad = func(context.Context, process.GPUPlacement) error {
+		r.placementMu.Lock()
+		defer r.placementMu.Unlock()
+		expected <- r.placementMemory["model"][testGPU0]
+		return nil
+	}
+
+	done := servePlacementAsync(r, newRequest("model"))
+	require.Equal(t, http.StatusOK, (<-done).code)
+	require.Equal(t, int64(testPlacementDemandMiB)<<20, <-expected)
+}

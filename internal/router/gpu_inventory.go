@@ -44,6 +44,9 @@ func probeConfiguredNvidiaDetailed(ctx context.Context, uuids []string) (map[str
 	}
 	globalCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	present, err := hw.DetectNvidiaGPUUUIDs(globalCtx)
+	// A command stopped by its deadline returns "signal: killed", not
+	// DeadlineExceeded, so the context tells whether it ran out of time.
+	timedOut := err != nil && errors.Is(globalCtx.Err(), context.DeadlineExceeded)
 	cancel()
 	if err == nil {
 		found := make(map[string]gpuProbeStatus, len(uuids))
@@ -63,7 +66,7 @@ func probeConfiguredNvidiaDetailed(ctx context.Context, uuids []string) (map[str
 	if hw.IsNvidiaSMIUnavailable(err) {
 		return nil, false, nil
 	}
-	if errors.Is(err, context.DeadlineExceeded) {
+	if timedOut {
 		return nil, false, context.DeadlineExceeded
 	}
 	type result struct {
@@ -79,7 +82,7 @@ func probeConfiguredNvidiaDetailed(ctx context.Context, uuids []string) (map[str
 			status := gpuProbeOnline
 			if probeErr != nil {
 				status = gpuProbeExplicitError
-				if errors.Is(probeErr, context.DeadlineExceeded) {
+				if errors.Is(probeCtx.Err(), context.DeadlineExceeded) {
 					status = gpuProbeTimeout
 				}
 			}
@@ -126,8 +129,9 @@ func (m *gpuInventoryMonitor) Poll(ctx context.Context) (bool, error) {
 		m.everAvailable = true
 	}
 	// A poll in which no GPU answers cannot tell a lost card from a broken
-	// monitor: the GPUs turn suspect (no new loads) but the poll is not counted
-	// as evidence against any one card, so ready instances keep serving.
+	// monitor: on an error the GPUs turn suspect (no new loads) but the poll is
+	// not counted as evidence against any one card, so ready instances keep
+	// serving.
 	monitorFailed := true
 	for _, uuid := range m.uuids {
 		if status, ok := detailed[uuid]; ok && !timedOut && status == gpuProbeOnline {
@@ -135,9 +139,20 @@ func (m *gpuInventoryMonitor) Poll(ctx context.Context) (bool, error) {
 			break
 		}
 	}
+	// A monitor that only ran out of time says nothing about the cards. Known
+	// GPUs keep their state; the age of the last memory reading limits loads.
+	onlySlow := monitorFailed
+	for _, uuid := range m.uuids {
+		if !timedOut && detailed[uuid] != gpuProbeTimeout {
+			onlySlow = false
+		}
+	}
 	changed := false
 	for _, uuid := range m.uuids {
 		state := m.states[uuid]
+		if onlySlow && state.known {
+			continue
+		}
 		status, hasStatus := detailed[uuid]
 		if !hasStatus {
 			status = gpuProbeExplicitError

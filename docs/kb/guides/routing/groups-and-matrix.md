@@ -2,9 +2,9 @@
 title: Running several models at once with groups, matrix and capacity
 summary: Choosing between group, matrix and capacity routers, and how each decides what gets unloaded.
 category: guides
-tags: [routing, groups, matrix, capacity, concurrency, swap, vram, memory]
-config_keys: [routing, routing.router.use, routing.router.settings.groups, routing.router.settings.matrix, routing.router.settings.capacity.pools, models.*.capacities, models.*.evict_cost, routing.scheduler.settings.fifo.priority]
-updated: 2026-12-07
+tags: [routing, groups, matrix, capacity, load together, concurrency, swap, vram, memory]
+config_keys: [routing, routing.router.use, routing.router.settings.groups, routing.router.settings.groups.*.loadTogether, routing.router.settings.matrix, routing.router.settings.capacity.pools, models.*.capacities, models.*.evict_cost, routing.scheduler.settings.fifo.priority]
+updated: 2026-12-25
 ---
 
 # Running several models at once: groups, matrix and capacity
@@ -20,7 +20,7 @@ routing:
 
 ## `group` — the default, simpler
 
-You define named groups of models and set two flags per group.
+You define named groups of models and set flags per group.
 
 ```yaml
 routing:
@@ -48,19 +48,54 @@ routing:
           members: [always-on-embeddings]
 ```
 
-The three flags:
+The flags:
 
 - **`swap`** (default `true`) — how members behave among *themselves*. `true`
   means one at a time; `false` means they all coexist.
 - **`exclusive`** (default `true`) — how the group affects *other* groups.
   `true` means loading a member unloads everything else.
 - **`persistent`** (default `false`) — other groups can never unload this one.
+- **`loadTogether`** (default `false`) — loading any member loads the others
+  too. See below.
 
 **A model can belong to only one group**, and every member must be a real model
 ID.
 
 The classic setup is one exclusive group for the big LLMs and one non-exclusive
 group for small always-useful models like embeddings and rerankers.
+
+### Load a group together
+
+With `loadTogether: true`, once any member is ready the others load too, so the
+first request to each of them does not wait. It works with every router; the
+`capacity` and `matrix` routers ignore the other flags of the group.
+
+```yaml
+routing:
+  router:
+    use: capacity
+    settings:
+      capacity:
+        pools: {vram: 24000}
+      groups:
+        voice:
+          swap: false          # required: swap runs one member at a time
+          loadTogether: true
+          members: [assistant, whisper, tts]
+```
+
+The requested model answers first. The others load one at a time, in the order
+listed, and only into free memory: they never unload a model, never go ahead of
+a waiting request and never wait for memory. One that does not fit is skipped,
+the log and the model list say so, and it loads on its first request as usual.
+
+- It happens when a member loads for a request. A member that unloads later, by
+  `ttl` or by hand, comes back on its next request or the next time another
+  member loads.
+- The router decides what fits. With `matrix`, a set must allow the members to
+  run at once.
+- The group uses memory that a second copy of a model could need. Leave models
+  with `maxReplicas: 2` out of it if the copy matters more.
 
 ## `matrix` — more work, far more flexible
 

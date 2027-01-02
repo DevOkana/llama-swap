@@ -75,6 +75,10 @@
       {#if d.placement}
         <section class="space-y-3 rounded-md border p-3" aria-label={t("routercard.automatic_fulcro_gpu_placement")}>
           <h5 class="font-medium">{t("routercard.automatic_fulcro")}</h5>
+          <label class="flex items-center gap-2 text-sm">
+            <input type="checkbox" bind:checked={d.placement.checkHostMemory} />
+            {t("routercard.check_host_memory")}
+          </label>
           <p class="text-xs text-muted-foreground">{t("routercard.capacity_is_per_gpu_a_complete_model_must_fit_on_one_card_the_combined")}</p>
           <div class="grid gap-2 sm:grid-cols-2">
             {#each d.placement.gpus as budget (budget.uuid)}

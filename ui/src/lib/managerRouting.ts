@@ -1,6 +1,6 @@
 import { t } from "$lib/i18n/index.svelte.js";
 import type { ReplicaSetting } from "./modelEditor";
-// Routing as llama-swap reads it: groups (who unloads whom), per-model ttl,
+// Routing as llama-swap reads it: groups (who unloads or loads whom), per-model ttl,
 // and the router. The capacity router needs each model's memory in MiB; the
 // manager fills it from the same estimate it shows before a download.
 
@@ -28,7 +28,7 @@ export type ModelCapacity = {
   assetBytes?: number;
   placementSplitMiB?: Record<string, number>;
 };
-export type GroupFlags = { swap: boolean; exclusive: boolean; persistent: boolean };
+export type GroupFlags = { swap: boolean; exclusive: boolean; persistent: boolean; loadTogether: boolean };
 export type GroupSpec = GroupFlags & { members: string[] | null };
 export type GroupRow = GroupFlags & { name: string; members: string[] };
 export type RoutingResponse = {
@@ -39,7 +39,7 @@ export type RoutingResponse = {
   models: ModelCapacity[] | null;
   groups: Record<string, GroupSpec> | null;
   globalTTL: number;
-  placement?: { gpus: { uuid: string; capacityMiB: number; capacityAuto?: boolean; marginMiB: number; externalMiB: number }[] } | null;
+  placement?: { checkHostMemory?: boolean; gpus: { uuid: string; capacityMiB: number; capacityAuto?: boolean; marginMiB: number; externalMiB: number }[] } | null;
   detectedGPUs?: { index: number; uuid: string; name: string; vramMiB: number }[];
   running?: string[];
   placementRuntime?: {
@@ -74,7 +74,7 @@ export function routingDraft(r: RoutingResponse) {
   const pools = { vram: r.pools?.vram ?? r.proposedPools.vram, ram: r.pools?.ram ?? r.proposedPools.ram };
   return {
     use: r.use === "capacity" ? "capacity" : "group",
-    placement: r.placement ?? null,
+    placement: r.placement ? { ...r.placement } : null,
     detectedGPUs: r.detectedGPUs ?? [],
     running: r.running ?? [],
     placementRuntime: r.placementRuntime ?? null,
@@ -84,6 +84,7 @@ export function routingDraft(r: RoutingResponse) {
       swap: g.swap,
       exclusive: g.exclusive,
       persistent: g.persistent,
+      loadTogether: g.loadTogether,
       members: g.members ?? [],
     })),
     rows: models.map((m): ModelRow => ({
@@ -138,7 +139,7 @@ export function groupSpecs(d: RoutingDraft): Record<string, GroupSpec> {
       const current = assigned.get(g.name);
       const members = current ? g.members.filter((id) => current.delete(id)) : [];
       if (current) members.push(...current);
-      return [g.name, { swap: g.swap, exclusive: g.exclusive, persistent: g.persistent, members }];
+      return [g.name, { swap: g.swap, exclusive: g.exclusive, persistent: g.persistent, loadTogether: g.loadTogether, members }];
     }),
   );
 }
@@ -146,7 +147,10 @@ export function groupSpecs(d: RoutingDraft): Record<string, GroupSpec> {
 export function restoreRoutingPart(d: RoutingDraft, saved: RoutingDraft, part: "models" | "router") {
   const rows = new Map(saved.rows.map((r) => [r.id, r]));
   if (part === "models") d.groups = saved.groups.map((g) => ({ ...g, members: [...g.members] }));
-  else d.use = saved.use;
+  else {
+    d.use = saved.use;
+    if (d.placement) d.placement.checkHostMemory = saved.placement?.checkHostMemory;
+  }
   for (const row of d.rows) {
     const original = rows.get(row.id);
     if (!original) continue;
@@ -167,7 +171,7 @@ export function modelsDirty(d: RoutingDraft, saved: RoutingDraft) {
   return d.groups.length !== saved.groups.length || d.rows.length !== saved.rows.length ||
     d.groups.some((g, i) => {
       const old = saved.groups[i];
-      return g.name !== old.name || g.swap !== old.swap || g.exclusive !== old.exclusive || g.persistent !== old.persistent;
+      return g.name !== old.name || g.swap !== old.swap || g.exclusive !== old.exclusive || g.persistent !== old.persistent || g.loadTogether !== old.loadTogether;
     }) ||
     d.rows.some((r, i) => {
       const old = saved.rows[i];
@@ -176,7 +180,7 @@ export function modelsDirty(d: RoutingDraft, saved: RoutingDraft) {
 }
 
 export function routerDirty(d: RoutingDraft, saved: RoutingDraft) {
-  return d.use !== saved.use || d.rows.length !== saved.rows.length ||
+  return d.use !== saved.use || !!d.placement?.checkHostMemory !== !!saved.placement?.checkHostMemory || d.rows.length !== saved.rows.length ||
     d.rows.some((r, i) => !r.estimated && r.vram !== saved.rows[i].vram);
 }
 
@@ -192,7 +196,7 @@ export function modelsPayload(d: RoutingDraft, configSha: string, saved: Routing
 // The router; pools and capacities only with the capacity router.
 export function routerPayload(d: RoutingDraft, configSha: string) {
   if (d.use !== "capacity") return { configSha, use: d.use, pools: {}, models: {}, ...(d.placement ? { confirmPlacementExit: true } : {}) };
-  if (d.placement) return { configSha, use: d.use };
+  if (d.placement) return { configSha, use: d.use, checkHostMemory: d.placement.checkHostMemory };
   const pool = (vram: number, ram: number) => (d.usesRam ? { vram, ram } : { vram });
   return {
     configSha,
@@ -203,7 +207,18 @@ export function routerPayload(d: RoutingDraft, configSha: string) {
 }
 
 export function addGroup(d: RoutingDraft, name: string) {
-  d.groups.push({ name, swap: true, exclusive: true, persistent: false, members: [] });
+  d.groups.push({ name, swap: true, exclusive: true, persistent: false, loadTogether: false, members: [] });
+}
+
+// Swap runs one member at a time, so it excludes loading them together.
+export function setGroupFlag(g: GroupRow, flag: keyof GroupFlags, on: boolean) {
+  g[flag] = on;
+  if (on && flag === "swap") g.loadTogether = false;
+  if (on && flag === "loadTogether") g.swap = false;
+}
+
+export function toggleMember(row: ModelRow, group: string) {
+  row.group = row.group === group ? "" : group;
 }
 
 export function removeGroup(d: RoutingDraft, name: string) {
@@ -223,7 +238,7 @@ export function modelsError(d: RoutingDraft) {
 }
 
 export function routerError(d: RoutingDraft) {
-  if (d.use !== "capacity") return "";
+  if (d.use !== "capacity" || d.placement) return "";
   for (const r of d.rows) {
     if (!Number.isInteger(r.vram) || r.vram < 0) return t("managerrouting.whole_mib", { model: r.id });
     if (r.vram > d.pools.vram) return t("managerrouting.vram_exceeded", { model: r.id });

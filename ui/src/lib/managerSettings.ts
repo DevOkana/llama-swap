@@ -23,7 +23,7 @@ export function dirFromMount(mount: Mount, dirs: Directory[]): Directory {
   for (let n = 2; dirs.some((d) => d.id === id); n++) id = base + "-" + n;
   const kind = mount.kind.toUpperCase();
   const label = kind && !dirs.some((d) => d.label === kind) ? kind : kind ? kind + " " + id : id;
-  return { id, label, path: mount.path };
+  return { id, label, path: mount.path, kind: "gguf" };
 }
 type Command = Omit<Template, "name"> & { cmd: string; ttl: number };
 export type Settings = {
@@ -61,7 +61,7 @@ export type Startup = {
 
 export function draftFrom(settings: WireSettings) {
   return {
-    dirs: (settings.dirs ?? []).map(({ id, label, path }) => ({ id, label, path })),
+    dirs: (settings.dirs ?? []).map(({ id, label, path, kind }) => ({ id, label, path, kind: kind || "gguf" })),
     ramGiB: settings.ramGiB,
     vramGiB: settings.vramGiB,
     freeMarginPercent: settings.freeMarginPercent,
