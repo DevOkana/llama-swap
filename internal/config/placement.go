@@ -30,6 +30,9 @@ var (
 	maxPlacementDurationSeconds = int64(math.MaxInt64) / int64(time.Second)
 )
 
+// maxProactiveRequests bounds the request times kept in memory per model.
+const maxProactiveRequests = 1000
+
 // PlacementConfig describes ordered GPU budgets for the placement capacity
 // router. GPU identities are stable UUIDs rather than positional indices.
 type PlacementConfig struct {
@@ -64,6 +67,11 @@ type ModelPlacement struct {
 	ReplicaTTLExplicitZero     bool                   `yaml:"-" json:"-"`
 	ReplicaSavingsExplicitZero bool                   `yaml:"-" json:"-"`
 	ReplicaTTLSeconds          int                    `yaml:"replicaTTLSeconds,omitempty"`
+	// ReplicaProactiveRequests opens the second copy before a request has to
+	// wait: once the first copy is full and the model got this many requests
+	// within ReplicaProactiveWindowSeconds. Zero, the default, disables it.
+	ReplicaProactiveRequests      int `yaml:"replicaProactiveRequests,omitempty"`
+	ReplicaProactiveWindowSeconds int `yaml:"replicaProactiveWindowSeconds,omitempty"`
 	// MaxContextTokens caps authorized per-request context overrides; 0
 	// disables them. The operator's GPU budgets must cover this context.
 	MaxContextTokens int `yaml:"maxContextTokens,omitempty"`
@@ -236,7 +244,7 @@ func (m *ModelPlacement) UnmarshalYAML(node *yaml.Node) error {
 			if err := requirePlacementInteger(value, "model placement "+key.Value); err != nil {
 				return err
 			}
-		case "maxContextTokens", "savedContextsMiB":
+		case "maxContextTokens", "savedContextsMiB", "replicaProactiveRequests", "replicaProactiveWindowSeconds":
 			if err := requirePlacementInteger(value, "model placement "+key.Value); err != nil {
 				return err
 			}
@@ -655,6 +663,21 @@ func validateModelPlacement(id string, p *ModelPlacement, budgets map[string]int
 	}
 	if p.MaxReplicas < 2 && (p.ReplicaMinSavingsSeconds > 0 || p.ReplicaQueueThreshold > 0 || p.ReplicaTTLSeconds > 0) {
 		return fmt.Errorf("model %q: replica policy settings require placement.maxReplicas: 2", id)
+	}
+	if p.ReplicaProactiveRequests < 0 || p.ReplicaProactiveRequests > maxProactiveRequests {
+		return fmt.Errorf("model %q: placement.replicaProactiveRequests must be between 0 and %d", id, maxProactiveRequests)
+	}
+	if p.ReplicaProactiveWindowSeconds < 0 || int64(p.ReplicaProactiveWindowSeconds) > maxPlacementDurationSeconds {
+		return fmt.Errorf("model %q: placement.replicaProactiveWindowSeconds must be nonnegative and fit in time.Duration", id)
+	}
+	if (p.ReplicaProactiveRequests > 0) != (p.ReplicaProactiveWindowSeconds > 0) {
+		return fmt.Errorf("model %q: placement.replicaProactiveRequests and placement.replicaProactiveWindowSeconds must be set together", id)
+	}
+	if p.ReplicaProactiveRequests > 0 && p.MaxReplicas < 2 {
+		return fmt.Errorf("model %q: placement.replicaProactiveRequests requires placement.maxReplicas: 2", id)
+	}
+	if p.ReplicaProactiveRequests > 0 && p.Protected {
+		return fmt.Errorf("model %q: placement.replicaProactiveRequests cannot be used with placement.protected, since a protected copy never makes room for other models", id)
 	}
 	if p.MaxContextTokens < 0 || p.MaxContextTokens > maxPlacementContextTokens {
 		return fmt.Errorf("model %q: placement.maxContextTokens must be between 0 and %d", id, maxPlacementContextTokens)

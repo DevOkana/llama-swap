@@ -245,6 +245,7 @@ export interface ManualModelPlacement {
   gpus: string[];
   splitGPUs: string[];
   replicaSettings?: Record<string, { value?: number; source: string }>;
+  replicaProactive?: { recentRequests: number; requests: number; windowSeconds: number; cooldownSeconds?: number; started: number; unused: number };
   savesContexts?: boolean;
   contextsInRAM?: boolean;
 }
@@ -273,6 +274,7 @@ export interface ManualPlacementGPU {
 }
 
 export interface ManualPlacementInstance {
+  reasonCode?: string;
   model: string;
   id: string;
   role: "primary" | "replica" | "split";

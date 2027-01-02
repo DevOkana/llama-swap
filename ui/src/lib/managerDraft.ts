@@ -21,6 +21,7 @@ export function mergeSettings(previous: Draft, draft: Draft, latest: Draft): Dra
     vramGiB: changed(previous.vramGiB, draft.vramGiB, latest.vramGiB),
     ramGiB: changed(previous.ramGiB, draft.ramGiB, latest.ramGiB),
     freeMarginPercent: changed(previous.freeMarginPercent, draft.freeMarginPercent, latest.freeMarginPercent),
+    downloadLimitMBps: changed(previous.downloadLimitMBps, draft.downloadLimitMBps, latest.downloadLimitMBps),
   };
 }
 

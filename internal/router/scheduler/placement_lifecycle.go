@@ -140,6 +140,7 @@ func (s *FIFO) OnPlacementTimer() {
 	s.expirePlacementTTL(now)
 	s.reconcileResidents(now)
 	s.drainQueuePlacement()
+	s.startProactiveReplicas()
 }
 
 // recordPlacementDeadline starts the one deadline an admitted request ever

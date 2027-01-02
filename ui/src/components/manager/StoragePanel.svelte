@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ScrollRegion from "./ScrollRegion.svelte";
+  import ListCard from "./ListCard.svelte";
   import { stateLabel } from "$lib/i18n/states.js";
   import { t } from "$lib/i18n/index.svelte.js";
   import { HardDrive, LoaderCircle, Search, Trash2 } from "@lucide/svelte";
@@ -6,8 +8,10 @@
   import * as Dialog from "$lib/components/ui/dialog";
   import { bytes, type StorageItem } from "$lib/manager";
   import type { SettingsStore } from "$lib/managerSettingsStore.svelte";
-
-  let { m }: { m: SettingsStore } = $props();
+  import { untrack } from "svelte";
+  import SettingsSearch from "./SettingsSearch.svelte";
+  let query = $state("");
+  let { m, standalone = true }: { m: SettingsStore; standalone?: boolean } = $props();
   let selected = $state<string[]>([]);
   let confirmOpen = $state(false);
 
@@ -20,13 +24,21 @@
     }
     return [...grouped].map(([key, files]) => ({ key, items: files.sort((a, b) => a.path.localeCompare(b.path)) }));
   }
-  let leftoverRows = $derived(rows(m.storageItems.filter((item) => item.kind !== "unused_model")));
-  let unusedRows = $derived(rows(m.storageItems.filter((item) => item.kind === "unused_model")));
+  const leftovers = $derived(rows(m.storageItems.filter((item) => item.kind !== "unused_model")));
+  const unused = $derived(rows(m.storageItems.filter((item) => item.kind === "unused_model")));
+  const searchable = $derived(leftovers.length + unused.length > 8);
+  const filter = $derived(searchable ? query.trim().toLowerCase() : "");
+  function matches(row: Row) {
+    return !filter || rowName(row).toLowerCase().includes(filter) || row.items.some((item) => item.path.toLowerCase().includes(filter));
+  }
+  const leftoverRows = $derived(leftovers.filter(matches));
+  const unusedRows = $derived(unused.filter(matches));
   let leftoverKinds = $derived([...new Set(leftoverRows.map((row) => row.items[0].kind))].sort());
-  let selectedItems = $derived(m.storageItems.filter((item) => selected.includes(item.identity)));
-  let selectedBytes = $derived(selectedItems.reduce((sum, item) => sum + item.size, 0));
-  let selectedRows = $derived([...leftoverRows, ...unusedRows].filter((row) => row.items.some((item) => selected.includes(item.identity))).length);
-  let selectedUnusedRows = $derived(unusedRows.filter((row) => row.items.some((item) => selected.includes(item.identity))));
+  const selectedUnusedRows = $derived(unusedRows.filter(rowChecked));
+  const selectedRows = $derived([...leftoverRows.filter(rowChecked), ...selectedUnusedRows]);
+  const selectedItems = $derived(selectedRows.flatMap((row) => row.items));
+  const fileCount = $derived(t(selectedItems.length === 1 ? "storagepanel.file_count" : "storagepanel.files_count", { count: selectedItems.length }));
+  const selectedBytes = $derived(selectedItems.reduce((sum, item) => sum + item.size, 0));
 
   const kindLabels: Record<string, string> = $derived({
     duplicate: t("storagepanel.duplicate_model_file"),
@@ -73,24 +85,25 @@
   }
 
   async function removeSelected() {
-    const identities = [...selected];
+    const identities = selectedItems.map((item) => item.identity);
     if (await m.deleteStorage(identities)) {
       selected = [];
       confirmOpen = false;
     }
   }
 
+  const connected = $derived(!!m.response);
   $effect(() => {
-    if (m.response && !m.storageLoaded) void m.loadStorage();
+    if (!connected) return;
+    m.storageOpen = true;
+    untrack(() => void m.loadStorage());
+    return () => { m.storageOpen = false; };
   });
 </script>
 
-<section class="min-w-0 space-y-4 rounded-lg border p-4 text-sm" aria-labelledby="storage-title">
-  <header class="flex flex-wrap items-center justify-between gap-3">
-    <div>
-      <h4 id="storage-title" class="font-semibold">{t("storagepanel.storage")}</h4>
-      <p class="text-xs text-muted-foreground">{t("storagepanel.disk_usage_and_files_that_may_be_safe_to_remove")}</p>
-    </div>
+<div class="min-w-0 space-y-3 text-sm">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    {#if standalone}<h4 class="pb-0 text-sm font-semibold">{t("storagepanel.storage")}</h4>{/if}
     {#if m.response}
       <div class="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" disabled={m.storageLoading} onclick={() => m.loadStorage()}>
@@ -102,7 +115,7 @@
         </Button>
       </div>
     {/if}
-  </header>
+  </div>
 
   {#if !m.response}
     <p class="text-muted-foreground">{t("storagepanel.sign_in_to_model_manager_to_inspect_storage")}</p>
@@ -162,92 +175,103 @@
         {#if m.storageTaskAction === "delete" && m.storageTask.result?.entries}
           {@const removed = m.storageTask.result.entries.filter((entry) => entry.status === "deleted").length}
           <p>{t(removed === 1 ? "storagepanel.file_removed" : "storagepanel.files_removed", { count: removed })}</p>
-          {#each m.storageTask.result.entries.filter((entry) => entry.status === "skipped") as entry (entry.identity)}
-            <p class="break-all text-amber-700 dark:text-amber-400"><code>{entry.path}</code> — {skipReasons[entry.code ?? ""] ?? t("storagepanel.the_file_was_kept_because_it_could_not_be_verified")}</p>
-          {/each}
+          {#if m.storageTask.result.entries.some((entry) => entry.status === "skipped")}
+            <ScrollRegion label={t("storagepanel.storage_deletion")} height="20dvh">
+              {#each m.storageTask.result.entries.filter((entry) => entry.status === "skipped") as entry (entry.identity)}
+                <p class="break-all text-amber-700 dark:text-amber-400"><code>{entry.path}</code> — {skipReasons[entry.code ?? ""] ?? t("storagepanel.the_file_was_kept_because_it_could_not_be_verified")}</p>
+              {/each}
+            </ScrollRegion>
+          {/if}
         {/if}
       </div>
     {/if}
 
     {#if m.storageItems.length}
+      {#if searchable}<SettingsSearch bind:query files />{/if}
       <div class="flex flex-wrap items-center gap-2 border-b pb-3">
         <Button size="sm" variant="outline" disabled={!leftoverRows.length || m.storageLoading} onclick={selectAllLeftovers}>{t("storagepanel.select_all_leftovers")}</Button>
-        <Button size="sm" variant="ghost" disabled={!selected.length || m.storageLoading} onclick={() => (selected = [])}>{t("storagepanel.clear_selection")}</Button>
-        <span class="ml-auto text-xs text-muted-foreground">{t("storagepanel.selection_count", { rows: selectedRows, files: selectedItems.length, size: bytes(selectedBytes) })}</span>
-        <Button size="sm" variant="destructive" disabled={!selected.length || m.storageLoading} onclick={() => (confirmOpen = true)}><Trash2 class="size-4" />{t("storagepanel.delete_selected")}</Button>
+        <Button size="sm" variant="ghost" disabled={!selectedItems.length || m.storageLoading} onclick={() => (selected = [])}>{t("storagepanel.clear_selection")}</Button>
+        <span role="status" class="ml-auto text-xs text-muted-foreground">{t(selectedRows.length === 1 ? "storagepanel.selection_one" : "storagepanel.selection_count", { rows: selectedRows.length, files: fileCount, size: bytes(selectedBytes) })}</span>
+        <Button size="sm" variant="destructive" disabled={!selectedItems.length || m.storageLoading} onclick={() => (confirmOpen = true)}><Trash2 class="size-4" />{t("storagepanel.delete_selected")}</Button>
       </div>
 
-      {#if leftoverRows.length}
-        <section class="space-y-2" aria-labelledby="leftovers-heading">
-          <h5 id="leftovers-heading" class="font-medium">{t("storagepanel.leftovers_2")}</h5>
-          {#each leftoverKinds as kind (kind)}
-            <section class="space-y-2" aria-label={kindLabels[kind] ?? kind}>
-              <h6 class="pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{kindLabels[kind] ?? kind}</h6>
-              {#each leftoverRows.filter((row) => row.items[0].kind === kind) as row (row.key)}
-                <article class="min-w-0 space-y-2 rounded-md border p-3">
+      <div class="grid min-w-0 items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr))]">
+        {#if leftoverRows.length}
+          <ListCard label={t("storagepanel.leftovers_2")} count={leftoverRows.length} height="38dvh" fill={!unusedRows.length} rowsClass="px-3">
+            {#each leftoverKinds as kind (kind)}
+              <section class="space-y-1" aria-label={kindLabels[kind] ?? kind}>
+                <h6 class="sticky top-0 z-1 bg-background py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{kindLabels[kind] ?? kind}</h6>
+                {#each leftoverRows.filter((row) => row.items[0].kind === kind) as row (row.key)}
+                  <article class="min-w-0 border-b py-1.5">
+                    <div class="flex min-w-0 items-start gap-3">
+                      <input type="checkbox" aria-label={t("storagepanel.select_row", { name: rowName(row) })} checked={rowChecked(row)} onchange={(event) => toggleRow(row, event.currentTarget.checked)} />
+                      <div class="min-w-0 flex-1">
+                        <p class="font-medium">{rowName(row)}</p>
+                        {#if row.items.length > 1}<p class="text-xs text-muted-foreground">{t("storagepanel.row_files", { count: row.items.length, size: bytes(row.items.reduce((sum, item) => sum + item.size, 0)) })}</p>{/if}
+                        {#each row.items as item (item.identity)}
+                          <p class="mt-1 break-all text-xs"><code>{item.path}</code><span class="ml-2 text-muted-foreground">{bytes(item.size)}</span></p>
+                          {#if item.duplicateOf}<p class="break-all text-xs text-muted-foreground">{t("storagepanel.duplicate_of")} <code>{item.duplicateOf}</code></p>{/if}
+                          {#if item.role === "vision_file"}<p class="text-xs text-muted-foreground">{t("storagepanel.vision_file")}</p>{/if}
+                          {#if item.role === "draft_model"}<p class="text-xs text-muted-foreground">{t("storagepanel.draft_model")}</p>{/if}
+                          {#if item.folderModelInUse}<p class="text-xs text-muted-foreground">{t("storagepanel.another_model_in_this_folder_is_in_use")}</p>{/if}
+                        {/each}
+                      </div>
+                    </div>
+                  </article>
+                {/each}
+              </section>
+            {/each}
+          </ListCard>
+        {/if}
+
+        {#if !filter || unusedRows.length}
+          <ListCard label={t("storagepanel.unused_models_2")} count={unusedRows.length} height="38dvh" fill={!leftoverRows.length} rowsClass="px-3 py-2">
+            {#if unusedRows.length}
+              <p class="text-xs text-muted-foreground">{t("storagepanel.these_models_are_not_selected_by_default_select_them_individually_or_b")}</p>
+              {#each unusedRows as row (row.key)}
+                {@const first = row.items[0]}
+                <article class="min-w-0 border-b py-1.5">
                   <div class="flex min-w-0 items-start gap-3">
-                    <input type="checkbox" aria-label={t("storagepanel.select_row", { name: rowName(row) })} checked={rowChecked(row)} onchange={(event) => toggleRow(row, event.currentTarget.checked)} />
+                    <input type="checkbox" aria-label={t("storagepanel.select_unused_model", { name: rowName(row) })} checked={rowChecked(row)} onchange={(event) => toggleRow(row, event.currentTarget.checked)} />
                     <div class="min-w-0 flex-1">
-                      <p class="font-medium">{rowName(row)}</p>
-                      {#if row.items.length > 1}<p class="text-xs text-muted-foreground">{t("storagepanel.row_files", { count: row.items.length, size: bytes(row.items.reduce((sum, item) => sum + item.size, 0)) })}</p>{/if}
+                      <p class="font-medium">{first.role === "vision_file" ? t("storagepanel.vision_file") : first.role === "draft_model" ? t("storagepanel.draft_model") : t("storagepanel.unused_model_alt")} · {rowName(row)}</p>
                       {#each row.items as item (item.identity)}
                         <p class="mt-1 break-all text-xs"><code>{item.path}</code><span class="ml-2 text-muted-foreground">{bytes(item.size)}</span></p>
-                        {#if item.duplicateOf}<p class="break-all text-xs text-muted-foreground">{t("storagepanel.duplicate_of")} <code>{item.duplicateOf}</code></p>{/if}
-                        {#if item.role === "vision_file"}<p class="text-xs text-muted-foreground">{t("storagepanel.vision_file")}</p>{/if}
-                        {#if item.role === "draft_model"}<p class="text-xs text-muted-foreground">{t("storagepanel.draft_model")}</p>{/if}
                         {#if item.folderModelInUse}<p class="text-xs text-muted-foreground">{t("storagepanel.another_model_in_this_folder_is_in_use")}</p>{/if}
+                        {#if item.duplicateOf}<p class="break-all text-xs text-muted-foreground">{t("storagepanel.duplicate_of")} <code>{item.duplicateOf}</code></p>{/if}
                       {/each}
                     </div>
                   </div>
                 </article>
               {/each}
-            </section>
-          {/each}
-        </section>
-      {/if}
-
-      <section class="space-y-2" aria-labelledby="unused-heading">
-        <h5 id="unused-heading" class="font-medium">{t("storagepanel.unused_models_2")}</h5>
-        {#if unusedRows.length}
-          <p class="text-xs text-muted-foreground">{t("storagepanel.these_models_are_not_selected_by_default_select_them_individually_or_b")}</p>
-          {#each unusedRows as row (row.key)}
-            {@const first = row.items[0]}
-            <article class="min-w-0 rounded-md border p-3">
-              <div class="flex min-w-0 items-start gap-3">
-                <input type="checkbox" aria-label={t("storagepanel.select_unused_model", { name: rowName(row) })} checked={rowChecked(row)} onchange={(event) => toggleRow(row, event.currentTarget.checked)} />
-                <div class="min-w-0 flex-1">
-                  <p class="font-medium">{first.role === "vision_file" ? t("storagepanel.vision_file") : first.role === "draft_model" ? t("storagepanel.draft_model") : t("storagepanel.unused_model_alt")} · {rowName(row)}</p>
-                  {#each row.items as item (item.identity)}
-                    <p class="mt-1 break-all text-xs"><code>{item.path}</code><span class="ml-2 text-muted-foreground">{bytes(item.size)}</span></p>
-                    {#if item.folderModelInUse}<p class="text-xs text-muted-foreground">{t("storagepanel.another_model_in_this_folder_is_in_use")}</p>{/if}
-                    {#if item.duplicateOf}<p class="break-all text-xs text-muted-foreground">{t("storagepanel.duplicate_of")} <code>{item.duplicateOf}</code></p>{/if}
-                  {/each}
-                </div>
-              </div>
-            </article>
-          {/each}
-        {:else}<p class="text-muted-foreground">{t("storagepanel.no_unused_models_found")}</p>{/if}
-      </section>
+            {:else}<p class="text-muted-foreground">{t("storagepanel.no_unused_models_found")}</p>{/if}
+          </ListCard>
+        {:else if !leftoverRows.length}
+          <p class="text-muted-foreground">{t("settings.no_matches")}</p>
+        {/if}
+      </div>
     {:else if m.storageLoaded}
       <p class="text-muted-foreground">{t("storagepanel.no_storage_leftovers_found")}</p>
     {/if}
   {/if}
-</section>
+</div>
 
 <Dialog.Root bind:open={confirmOpen}>
-  <Dialog.Content>
+  <Dialog.Content class="max-h-[90dvh] overflow-auto wrap-anywhere">
     <Dialog.Header>
       <Dialog.Title>{t("storagepanel.delete_selected_files")}</Dialog.Title>
-      <Dialog.Description>
-        {t("storagepanel.selection_warning", { items: t(selectedRows === 1 ? "storagepanel.item_count" : "storagepanel.items_count", { count: selectedRows }), files: t(selectedItems.length === 1 ? "storagepanel.file_count" : "storagepanel.files_count", { count: selectedItems.length }), size: bytes(selectedBytes) })}
-        {#if selectedUnusedRows.length}
-          {t(selectedUnusedRows.length === 1 ? "storagepanel.includes_one_model" : "storagepanel.includes_models", { count: selectedUnusedRows.length, names: selectedUnusedRows.map(rowName).join(", ") })}
-        {:else}{t("storagepanel.it_includes_no_unused_models")}{/if}
-      </Dialog.Description>
+      <ScrollRegion label={t("storagepanel.storage_deletion")} height="36dvh">
+        <Dialog.Description>
+          {t("storagepanel.selection_warning", { items: t(selectedRows.length === 1 ? "storagepanel.item_count" : "storagepanel.items_count", { count: selectedRows.length }), files: fileCount, size: bytes(selectedBytes) })}
+          {#if selectedUnusedRows.length}
+            {t(selectedUnusedRows.length === 1 ? "storagepanel.includes_one_model" : "storagepanel.includes_models", { count: selectedUnusedRows.length, names: selectedUnusedRows.map(rowName).join(", ") })}
+          {:else}{t("storagepanel.it_includes_no_unused_models")}{/if}
+        </Dialog.Description>
+      </ScrollRegion>
     </Dialog.Header>
     <Dialog.Footer>
       <Button variant="outline" disabled={m.storageLoading} onclick={() => (confirmOpen = false)}>{t("storagepanel.cancel")}</Button>
-      <Button variant="destructive" disabled={m.storageLoading || !selected.length} onclick={removeSelected}>{t("storagepanel.delete_files")}</Button>
+      <Button variant="destructive" disabled={m.storageLoading || !selectedItems.length} onclick={removeSelected}>{t("storagepanel.delete_files")}</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

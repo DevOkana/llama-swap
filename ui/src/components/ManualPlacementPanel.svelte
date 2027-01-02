@@ -86,6 +86,7 @@
     "replica-insufficient-savings": t("manualplacementpanel.waiting_because_the_estimated_time_savings_are_too_small_to_start_a_second_"),
     "replica-no-empty-gpu": t("manualplacementpanel.waiting_for_an_empty_eligible_gpu_for_a_second_copy"),
     "replica-queue-threshold": t("manualplacementpanel.the_queue_threshold_permits_a_second_copy"),
+    "replica-proactive-threshold": t("manualplacementpanel.recent_requests_opened_a_second_copy_early"),
     "replica-eta-savings": t("manualplacementpanel.estimated_time_savings_permit_a_second_copy"),
     "compatible-committed": t("manualplacementpanel.waiting_for_the_selected_model_to_finish_loading"),
     "compatible-loading": t("manualplacementpanel.waiting_for_the_selected_model_to_finish_loading"),
@@ -350,7 +351,7 @@
                           <li class="space-y-1.5">
                             <div class="flex items-start gap-2">
                               <a class="min-w-0 flex-1 font-medium break-all hover:underline" href={"#/models/" + encodeURIComponent(instance.model)}>{instance.model}</a>
-                              {#if instance.role === "replica"}<Tag class="bg-primary/15 text-foreground shrink-0">{t("manualplacementpanel.second_copy")}</Tag>{/if}
+                              {#if instance.role === "replica"}<span class="shrink-0" title={waitTexts[instance.reasonCode ?? ""]}><Tag class="bg-primary/15 text-foreground">{t("manualplacementpanel.second_copy")}</Tag></span>{/if}
                             </div>
                             <div class="flex items-center gap-2">
                               {#if instance.slots > 0 && instance.slots <= 16}
@@ -429,6 +430,11 @@
                     <a class="hover:bg-muted -mx-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1" href={"#/manager?edit=" + encodeURIComponent(model.model)} aria-label={t("manualplacementpanel.configure_second_copy", { model: model.model })} title={t("manualplacementpanel.configure_second_copy", { model: model.model })}>
                       <Copy class={`size-3.5 shrink-0 ${hasCopies(model) ? "text-primary" : "text-muted-foreground"}`} aria-hidden="true" /><span class="underline decoration-dotted underline-offset-4">{copyLabel(model)}</span>
                     </a>
+                    {#if model.replicaProactive}
+                      {@const early = model.replicaProactive}
+                      <span class="text-muted-foreground block text-xs">{early.cooldownSeconds ? t("manualplacementpanel.early_copy_cooldown", { seconds: early.cooldownSeconds }) : t("manualplacementpanel.early_copy", { recent: early.recentRequests, requests: early.requests, seconds: early.windowSeconds })}</span>
+                      {#if early.started}<span class="text-muted-foreground block text-xs">{t("manualplacementpanel.early_copy_history", { started: early.started, unused: early.unused })}</span>{/if}
+                    {/if}
                   </div>
                   <div role="cell" class="flex flex-wrap items-center gap-2"><span class="w-full text-xs text-muted-foreground sm:hidden">{t("manualplacementpanel.move")}</span>
                     {#if model.mode !== "auto" && model.gpus.length}<Button variant="outline" size="sm" disabled={busy !== ""} onclick={() => previewMove(model)}>{t("manualplacementpanel.preview_move")}</Button>{:else}<span class="text-xs text-muted-foreground">{t("manualplacementpanel.auto_placement")}</span>{/if}

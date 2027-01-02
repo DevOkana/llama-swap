@@ -244,7 +244,11 @@ test("the Models page shows who runs where and how each second copy opens", asyn
   await mockStatus(page, () => ({
     ...state,
     models: [
-      { ...state.models[0], replicaSettings: { "placement.replicaQueueThreshold": { value: 2, source: "manual" } } },
+      {
+        ...state.models[0],
+        replicaSettings: { "placement.replicaQueueThreshold": { value: 2, source: "manual" } },
+        replicaProactive: { recentRequests: 3, requests: 5, windowSeconds: 120, started: 4, unused: 1 },
+      },
       state.models[1],
     ],
     instances: [{ ...state.instances[0], active: 1 }],
@@ -256,4 +260,6 @@ test("the Models page shows who runs where and how each second copy opens", asyn
   const setup = page.getByRole("link", { name: "Set up the second copy of m" });
   await expect(setup).toHaveText("With 2 waiting");
   await expect(setup).toHaveAttribute("href", "#/manager?edit=m");
+  await expect(page.getByText("Early: 3 of 5 requests in 120 s")).toBeVisible();
+  await expect(page.getByText("Opened early 4 times, 1 without being used.")).toBeVisible();
 });

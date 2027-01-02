@@ -251,6 +251,20 @@
                     "default": "auto",
                     "description": "Replica idle timeout. Omitted, auto and 0 inherit the model TTL. Positive seconds override it."
                 },
+                "replicaProactiveRequests": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "default": 0,
+                    "description": "Open the second copy before a request has to wait, once the first copy is full and the model got this many requests within replicaProactiveWindowSeconds. 0 disables it. Requires maxReplicas: 2 and an empty, unused GPU; cannot be used with protected."
+                },
+                "replicaProactiveWindowSeconds": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9223372036,
+                    "default": 0,
+                    "description": "Period in which replicaProactiveRequests are counted, and the wait before another early copy after one ends. Set together with replicaProactiveRequests."
+                },
                 "maxContextTokens": {
                     "type": "integer",
                     "minimum": 0,
@@ -530,6 +544,21 @@
             "minimum": 15,
             "default": 120,
             "description": "Number of seconds to wait for a model to be ready to serve requests. When the health check reports loading progress, the countdown restarts each time the progress value changes."
+        },
+        "extraListen": {
+            "type": "array",
+            "default": [],
+            "uniqueItems": true,
+            "items": {
+                "type": "string",
+                "pattern": "^\\S*:[0-9]{1,5}$"
+            },
+            "description": "TCP addresses (host:port) served in addition to -listen, with the same TLS certificate. Changing them does not restart llama-swap or stop models. An address that cannot be opened is reported and skipped."
+        },
+        "watchConfig": {
+            "type": "boolean",
+            "default": false,
+            "description": "Reload the configuration when its files change, as the -watch-config flag does. The flag keeps it on regardless of this value."
         },
         "globalTTL": {
             "type": "integer",

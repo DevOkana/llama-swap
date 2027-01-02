@@ -42,6 +42,11 @@ type PlacementModel struct {
 	ReplicaQueueAuto           bool
 	ReplicaQueueThreshold      int
 	ReplicaTTL                 time.Duration
+	// ProactiveRequests opens the second copy before any request waits, once
+	// the primary is full and granted this many inferences within
+	// ProactiveWindow. Zero disables it.
+	ProactiveRequests int
+	ProactiveWindow   time.Duration
 	// TTL is the idle time after the last completed request before this
 	// model's instance may be unloaded automatically. Zero disables it and a
 	// protected model is never unloaded by TTL.
@@ -200,6 +205,7 @@ type placementState struct {
 	moves              map[string]PlacementPolicy
 	manualRequests     map[string]ManualRequestStatus
 	manualRequestOrder []string
+	proactive          map[string]*proactiveDemand
 }
 
 type learnedMemoryKey struct {
@@ -343,6 +349,7 @@ func (s *FIFO) EnablePlacement(cfg PlacementConfig) error {
 		contexts:           make(map[string]*contextStore),
 		moves:              make(map[string]PlacementPolicy),
 		manualRequests:     make(map[string]ManualRequestStatus),
+		proactive:          make(map[string]*proactiveDemand),
 	}
 	s.placement = p
 
@@ -823,6 +830,7 @@ func (s *FIFO) OnPlacementInventoryChanged() {
 	if s.placement == nil {
 		return
 	}
+	defer s.startProactiveReplicas()
 	offline := make(map[string]bool)
 	for _, gpu := range s.placement.cfg.GPUs() {
 		if gpu.Offline {
@@ -1012,6 +1020,7 @@ func (s *FIFO) OnInstanceCapacity(modelID string, generation uint64, slots int) 
 	if s.instanceCapacity(resident.logicalID, modelID) > before {
 		s.drainQueuePlacement()
 	}
+	s.startProactiveReplicas()
 }
 
 func (s *FIFO) setVerifiedSlots(resident *placementResident, slots int) {
@@ -1156,6 +1165,7 @@ func (s *FIFO) grantPhysical(req HandlerReq, physical, canonical string) {
 		s.inFlight[physical]++
 		if req.Inference {
 			s.placement.serviceStarts[req.RequestID] = placementServiceStart{physical: physical, at: s.placement.cfg.Clock()}
+			s.recordProactiveGrant(canonical, physical)
 		}
 		s.placement.logicalByPhysical[physical] = canonical
 		s.updateManualRequest(req, "active", physical, "dispatched")
@@ -1406,7 +1416,7 @@ func (s *FIFO) onSwapDonePlacement(ev SwapDone) {
 		}
 		live = append(live, waiter)
 	}
-	if ready && placementHasInferenceWaiter(live) {
+	if ready && (placementHasInferenceWaiter(live) || sw.placement.ReplicaReason == ReasonReplicaProactive) {
 		if resident := s.placement.residents[ev.ModelID]; resident != nil {
 			if elapsed := now.Sub(resident.loadStarted); elapsed > 0 {
 				s.observeReplicaLoad(logical, elapsed)

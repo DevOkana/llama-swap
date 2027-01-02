@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ScrollRegion from "./ScrollRegion.svelte";
+  import ListCard from "./ListCard.svelte";
   import { gpuName } from "$lib/gpuNames";
   import { t, intlLocale } from "$lib/i18n/index.svelte.js";
   import { secondCopyLabel } from "$lib/managerRouting";
@@ -11,7 +13,11 @@
   import { useManager, type ManagerStore } from "$lib/managerStore.svelte";
   import { placement } from "$lib/modelEditor";
   import RoutingPartCard from "./RoutingPartCard.svelte";
+  import SettingsSearch from "./SettingsSearch.svelte";
+  let query = $state("");
   let { m }: { m: SettingsStore } = $props();
+  const filter = $derived((m.routingDraft?.rows.length ?? 0) > 8 ? query.trim().toLowerCase() : "");
+  const rows = $derived(m.routingDraft?.rows.filter((row) => row.id.toLowerCase().includes(filter)) ?? []);
   // The Settings page renders this card without the Model Manager context;
   // there the suggested value is shown instead of the edit shortcut.
   const manager: ManagerStore | undefined = (() => {
@@ -31,7 +37,7 @@
     if (input.value !== "capacity") return;
     await tick();
     // Only scroll the settings pane. Scrolling its ancestors can hide the app header.
-    const pane = input.closest("main");
+    const pane = input.closest('[role="region"]');
     const card = input.closest("section");
     if (pane && card) pane.scrollBy({ top: card.getBoundingClientRect().top - pane.getBoundingClientRect().top - 12 });
   }
@@ -39,7 +45,7 @@
   const declarationMismatch = (declared: number | undefined, estimate: number) =>
     declared != null && estimate > 0 && Math.abs(declared - estimate) / estimate > 0.15;
   const from = (r: { estimated: boolean; estimate: string; fallback: boolean; vram: number }, pool: number) =>
-    r.estimated ? "Estimate · " + r.estimate : r.fallback && r.vram === pool ? t("routercard.whole_pool_reserved") : t("routercard.manual_reservation");
+    r.estimated ? t("routercard.estimate") + " · " + r.estimate : r.fallback && r.vram === pool ? t("routercard.whole_pool_reserved") : t("routercard.manual_reservation");
 </script>
 
 <RoutingPartCard
@@ -47,7 +53,6 @@
   part="router"
   title={t("routercard.router")}
   confirm={t("routercard.the_router_choice_is_written_to_the_config")}
-  wide
 >
   {#if m.routingDraft}
     {@const d = m.routingDraft}
@@ -74,18 +79,18 @@
     {#if d.use === "capacity"}
       {#if d.placement}
         <section class="space-y-3 rounded-md border p-3" aria-label={t("routercard.automatic_fulcro_gpu_placement")}>
-          <h5 class="font-medium">{t("routercard.automatic_fulcro")}</h5>
+          <h5 class="pb-0 font-medium">{t("routercard.automatic_fulcro")}</h5>
           <label class="flex items-center gap-2 text-sm">
             <input type="checkbox" bind:checked={d.placement.checkHostMemory} />
             {t("routercard.check_host_memory")}
           </label>
           <p class="text-xs text-muted-foreground">{t("routercard.capacity_is_per_gpu_a_complete_model_must_fit_on_one_card_the_combined")}</p>
-          <div class="grid gap-2 sm:grid-cols-2">
+          <div class="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))]">
             {#each d.placement.gpus as budget (budget.uuid)}
               {@const detected = d.detectedGPUs.find((gpu) => gpu.uuid === budget.uuid)}
               {@const actual = m.placementRuntime?.gpus?.find((gpu) => gpu.uuid === budget.uuid)}
               {@const externalMiB = actual?.externalBytes != null ? Math.ceil(actual.externalBytes / 1048576) : budget.externalMiB}
-              {@const loaded = d.placementRuntime?.instances?.filter((instance) => instance.gpus.includes(budget.uuid)) ?? []}
+              {@const loaded = m.placementRuntime?.instances?.filter((instance) => instance.gpus.includes(budget.uuid)) ?? []}
               <div class="rounded border p-2 text-xs" title={budget.uuid}>
                 <strong>{detected ? `GPU ${detected.index}` : gpuName(budget.uuid, d.placement.gpus)}{detected ? ` · ${detected.name}` : ""}</strong>
                 <p>{t("routercard.capacity")} {budget.capacityAuto ? t("routercard.auto_driver", { value: mib(budget.capacityMiB) }) : mib(budget.capacityMiB)} {t("routercard.margin")} {mib(budget.marginMiB)} {t("routercard.external")} {mib(externalMiB)}</p>
@@ -93,18 +98,24 @@
                 <p>{t("routercard.measured_use")} {actual?.usedBytes != null ? mib(Math.ceil(actual.usedBytes / 1048576)) : t("routercard.unavailable_alt")}</p>
                 {#if actual?.unavailableReason}<p role="status" class="text-destructive">{t("routercard.unavailable")} {actual.unavailableReason}</p>{/if}
                 {#if actual?.memoryFresh === false && actual.unavailableReason}<p role="status" class="text-destructive">{t("routercard.driver_memory_sample_is_stale_or_unavailable_new_loads_are_blocked")}</p>{/if}
-                <p class="text-muted-foreground">{t("routercard.loaded_models")} {loaded.length ? loaded.map((instance) => instance.model).join(", ") : t("routercard.none_reported")}</p>
+                {#if loaded.length > 4}
+                  <ScrollRegion label={t("routercard.loaded_models")} height="20dvh" rowsClass="text-muted-foreground">
+                    {t("routercard.loaded_models")} {loaded.map((instance) => instance.model).join(", ")}
+                  </ScrollRegion>
+                {:else}
+                  <p class="text-muted-foreground">{t("routercard.loaded_models")} {loaded.length ? loaded.map((instance) => instance.model).join(", ") : t("routercard.none_reported")}</p>
+                {/if}
               </div>
             {/each}
           </div>
-          {#if m.placementRuntimeError}<p role="status" class="text-destructive">{t("routercard.could_not_refresh_runtime_gpu_status")} {m.placementRuntimeError}</p>{/if}
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead class="text-muted-foreground"><tr><th class="py-1">{t("routercard.model")}</th><th>{t("routercard.singlemib")}</th><th>{t("routercard.estimate")}</th><th>{t("routercard.second_copy")}</th></tr></thead>
-              <tbody class="divide-y">
-                {#each d.rows as row (row.id)}
-                  <tr>
-                    <td class="py-2 font-mono">{row.id}
+          <ListCard label={t("modelscard.models")} count={rows.length} height="45dvh" fill rowsClass="@container @lg:scroll-pt-12">
+            {#snippet controls()}{#if d.rows.length > 8}<SettingsSearch bind:query />{/if}{/snippet}
+            <table class="block w-full text-left text-xs @lg:table">
+              <thead class="sticky top-0 z-1 hidden bg-background whitespace-nowrap text-muted-foreground @lg:table-header-group [&_th]:px-2"><tr><th class="py-1">{t("routercard.model")}</th><th>{t("routercard.singlemib")}</th><th>{t("routercard.estimate")}</th><th>{t("routercard.second_copy")}</th></tr></thead>
+              <tbody class="block divide-y @lg:table-row-group [&_td]:px-2 [&_td]:py-1">
+                {#each rows as row (row.id)}
+                  <tr class="grid grid-cols-3 @lg:table-row">
+                    <td class="col-span-3 font-mono wrap-anywhere">{row.id}
                       {#if row.estimated && declarationMismatch(row.placementSingleMiB, row.vram)}
                         <div role="status" class="mt-1 max-w-lg whitespace-normal rounded border border-amber-500/40 bg-amber-500/5 p-2 font-sans text-amber-800 dark:text-amber-200">
                           {t("routercard.declared_memory_differs_from_the_estimate_by_more_than_15")}
@@ -121,16 +132,16 @@
                         </div>
                       {/if}
                     </td>
-                    <td>{row.placementSingleMiB ? mib(row.placementSingleMiB) : t("routercard.not_set")}</td>
-                    <td>{row.estimated ? mib(row.vram) : t("routercard.unavailable_alt")}</td>
-                    <td>{secondCopyLabel(row, m.placementRuntime)}
+                    <td><span class="block font-sans text-muted-foreground @lg:hidden">{t("routercard.singlemib")}</span>{row.placementSingleMiB ? mib(row.placementSingleMiB) : t("routercard.not_set")}</td>
+                    <td><span class="block font-sans text-muted-foreground @lg:hidden">{t("routercard.estimate")}</span>{row.estimated ? mib(row.vram) : t("routercard.unavailable_alt")}</td>
+                    <td><span class="block font-sans text-muted-foreground @lg:hidden">{t("routercard.second_copy")}</span>{secondCopyLabel(row, m.placementRuntime)}
                       {#if manager}{@const mm = manager}<Button size="sm" variant="outline" disabled={mm.loading} onclick={() => mm.edit(row.id)}>{t("routercard.edit_model")}</Button>{/if}
                     </td>
                   </tr>
-                {:else}<tr><td colspan="4" class="py-2 text-muted-foreground">{t("routercard.no_models_configured")}</td></tr>{/each}
+                {:else}<tr><td colspan="4" class="py-2 text-muted-foreground">{t(filter ? "settings.no_matches" : "routercard.no_models_configured")}</td></tr>{/each}
               </tbody>
             </table>
-          </div>
+          </ListCard>
         </section>
       {:else}
       <div role="note" class="space-y-1.5 rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-xs">
@@ -149,9 +160,10 @@
       <p class="text-xs text-muted-foreground">
         {t("routercard.capacity_reserves_memory_for_scheduling_runtime_memory_stays_in_ram_ev")}
       </p>
-      <div class="@container overflow-x-auto">
+      <ListCard label={t("modelscard.models")} count={rows.length} height="45dvh" fill rowsClass="@container scroll-pt-12">
+        {#snippet controls()}{#if d.rows.length > 8}<SettingsSearch bind:query />{/if}{/snippet}
         <table class="w-full text-left text-xs">
-          <thead class="text-muted-foreground">
+          <thead class="sticky top-0 z-1 bg-background text-muted-foreground">
             <tr>
               <th class="py-1 font-normal">{t("routercard.model")}</th>
               <th class="px-2 font-normal">VRAM</th>
@@ -159,10 +171,10 @@
               <th class="hidden px-2 font-normal @lg:table-cell">{t("routercard.from")}</th>
             </tr>
           </thead>
-          <tbody class="divide-y">
-            {#each d.rows as row (row.id)}
+          <tbody class="divide-y [&_td]:py-1">
+            {#each rows as row (row.id)}
               <tr>
-                <td class="py-2 wrap-anywhere">
+                <td class="wrap-anywhere">
                   <span class="font-mono">{row.id}</span>
                   {#if row.files?.length}
                     <details class="mt-1 text-muted-foreground">
@@ -190,7 +202,7 @@
                       type="number"
                       min="0"
                       step="1"
-                      aria-label={"VRAM MiB for " + row.id}
+                      aria-label={t("routercard.vram_for", { model: row.id })}
                       bind:value={row.vram}
                     />
                   {/if}
@@ -204,11 +216,11 @@
                 <td class="hidden px-2 whitespace-nowrap text-muted-foreground @lg:table-cell" title={row.estimate}>{from(row, d.pools.vram)}</td>
               </tr>
             {:else}
-              <tr><td class="py-3 text-muted-foreground" colspan={d.usesRam ? 4 : 3}>{t("routercard.no_models_configured")}</td></tr>
+              <tr><td class="py-3 text-muted-foreground" colspan={d.usesRam ? 4 : 3}>{t(filter ? "settings.no_matches" : "routercard.no_models_configured")}</td></tr>
             {/each}
           </tbody>
         </table>
-      </div>
+      </ListCard>
       {/if}
     {/if}
   {/if}

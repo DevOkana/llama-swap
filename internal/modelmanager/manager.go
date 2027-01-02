@@ -75,7 +75,9 @@ type Manager struct {
 
 	hardware *hw.HardwareSnapshot
 	startup  Startup
-	memTotal uint64 // bytes the OS reports as total memory
+	// extraListeners reports the extraListen addresses; set once at start.
+	extraListeners func() []ListenStatus
+	memTotal       uint64 // bytes the OS reports as total memory
 }
 
 type OrphanPart struct {
@@ -716,6 +718,8 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.handleSettingsGet(w, cfg)
 	case r.Method == http.MethodPost && path == "/settings":
 		m.handleSettingsPost(w, r, actor)
+	case r.Method == http.MethodPost && path == "/startup":
+		m.handleStartupPost(w, r, actor)
 	case r.Method == http.MethodPost && path == "/unload-models":
 		m.handleUnloadModels(w, r)
 	case r.Method == http.MethodGet && path == "/tasks":
@@ -1450,13 +1454,16 @@ func (m *Manager) idle() string { return m.busy(nil) }
 // count. A nil next counts every loaded model.
 func (m *Manager) busy(next *config.Config) string {
 	m.mu.RLock()
-	rt, retiring := m.runtime, m.retiring != nil
+	rt, retiring, cfg := m.runtime, m.retiring != nil, m.cfg
 	m.mu.RUnlock()
 	if retiring {
 		return "previous server still shutting down"
 	}
 	if rt == nil {
 		return "server not ready"
+	}
+	if next != nil && config.OnlyLiveOptionsDiffer(cfg, *next) {
+		return ""
 	}
 	if running := blockingModels(rt, next); len(running) > 0 {
 		return "models are loaded: " + strings.Join(running, ", ")

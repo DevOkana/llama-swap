@@ -1,4 +1,4 @@
 <script lang="ts">
-  import SettingsCard from "../src/components/manager/SettingsCard.svelte";
+  import Settings from "../src/routes/Settings.svelte";
 </script>
-<SettingsCard />
+<div class="h-dvh"><Settings /></div>

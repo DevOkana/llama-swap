@@ -416,6 +416,7 @@ func main() {
 	// activeSrv is swapped atomically during hot reload.
 	var activeMu sync.RWMutex
 	activeSrv := initialSrv
+	activeCfg := cfg // only reload changes it
 	activeStore := initialStore
 	activeStorePaths := initialStorePaths
 	requestGate := newRequestDrainGate()
@@ -462,20 +463,20 @@ func main() {
 		proxyLog.Infof("Tailcat listening on virtual TCP port 80: %s", activeTailcat.Address())
 	}
 
-	httpServer := &http.Server{
-		Addr: listenAddr,
-		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			release, err := requestGate.enter(r.Context())
-			if err != nil {
-				return
-			}
-			defer release()
-			activeMu.RLock()
-			srv := activeSrv
-			activeMu.RUnlock()
-			srv.ServeHTTP(w, r.WithContext(modelmanager.WithReloadRelease(r.Context(), release)))
-		}),
-	}
+	httpHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		release, err := requestGate.enter(r.Context())
+		if err != nil {
+			return
+		}
+		defer release()
+		activeMu.RLock()
+		srv := activeSrv
+		activeMu.RUnlock()
+		srv.ServeHTTP(w, r.WithContext(modelmanager.WithReloadRelease(r.Context(), release)))
+	})
+	httpServer := &http.Server{Addr: listenAddr, Handler: httpHandler}
+	extra := &extraListeners{handler: httpHandler, closeTimeout: shutdownTimeout, warnf: proxyLog.Warnf}
+	modelManager.SetExtraListeners(extra.Status)
 
 	// reload guards against overlapping reloads triggered by concurrent signals
 	// or file-watcher callbacks.
@@ -486,6 +487,7 @@ func main() {
 	// listener and started preloading, so a reload never preloads first.
 	startupDone := make(chan struct{})
 
+	var watchConfig func(on bool)
 	reload := func(force bool) {
 		<-startupDone
 		reloadMu.Lock()
@@ -510,6 +512,16 @@ func main() {
 		}
 		if err := configureTailcatListener(&newCfg, *flagListenTailcat); err != nil {
 			proxyLog.Warnf("failed to reload config: %v", err)
+			return
+		}
+
+		if config.OnlyLiveOptionsDiffer(activeCfg, newCfg) {
+			extra.Apply(newCfg.ExtraListen)
+			watchConfig(newCfg.WatchConfig)
+			activeCfg.ExtraListen, activeCfg.WatchConfig = newCfg.ExtraListen, newCfg.WatchConfig
+			modelManager.Attach(activeCfg, activeSrv)
+			reloadHashes.markApplied(configHash)
+			proxyLog.Info("configuration applied without a reload")
 			return
 		}
 
@@ -560,6 +572,8 @@ func main() {
 		}
 
 		newSrv.TakeOver(retiring)
+		extra.Apply(newCfg.ExtraListen)
+		watchConfig(newCfg.WatchConfig)
 
 		activeMu.Lock()
 		old := activeSrv
@@ -570,6 +584,7 @@ func main() {
 		activeStore = newStore
 		activeStorePaths = newStorePaths
 		activeMu.Unlock()
+		activeCfg = newCfg
 
 		applyLogSettings(newCfg)
 		perfMon.UpdateConfig(newCfg.Performance)
@@ -607,39 +622,50 @@ func main() {
 		}
 	}()
 
-	if *flagWatchConfig {
-		proxyLog.Info("watching configuration for changes (poll-based, 2s interval)")
-
-		if *flagConfig != "" {
-			absConfigPath, err := filepath.Abs(*flagConfig)
-			if err != nil {
-				slog.Error("watch-config: failed to resolve config path", "error", err)
-				os.Exit(1)
-			}
-			go func() {
-				(&configwatcher.Watcher{
-					Path:     absConfigPath,
-					Interval: configwatcher.DefaultInterval,
-					OnChange: func() { reload(false) },
-				}).Run(watcherCtx)
-			}()
+	var watchPaths []interface{ Run(context.Context) }
+	if *flagConfig != "" {
+		absConfigPath, err := filepath.Abs(*flagConfig)
+		if err != nil {
+			slog.Error("watch-config: failed to resolve config path", "error", err)
+			os.Exit(1)
 		}
-
-		if *flagConfigDir != "" {
-			absConfigDir, err := filepath.Abs(*flagConfigDir)
-			if err != nil {
-				slog.Error("watch-config: failed to resolve config-dir path", "error", err)
-				os.Exit(1)
+		watchPaths = append(watchPaths, &configwatcher.Watcher{
+			Path:     absConfigPath,
+			Interval: configwatcher.DefaultInterval,
+			OnChange: func() { reload(false) },
+		})
+	}
+	if *flagConfigDir != "" {
+		absConfigDir, err := filepath.Abs(*flagConfigDir)
+		if err != nil {
+			slog.Error("watch-config: failed to resolve config-dir path", "error", err)
+			os.Exit(1)
+		}
+		watchPaths = append(watchPaths, &configwatcher.DirWatcher{
+			Path:     absConfigDir,
+			Interval: configwatcher.DefaultInterval,
+			OnChange: func() { reload(false) },
+		})
+	}
+	// Called at startup and then only while holding reloadMu.
+	var stopWatching context.CancelFunc
+	watchConfig = func(on bool) {
+		on = on || *flagWatchConfig
+		switch {
+		case on && stopWatching == nil:
+			proxyLog.Info("watching configuration for changes (poll-based, 2s interval)")
+			var ctx context.Context
+			ctx, stopWatching = context.WithCancel(watcherCtx)
+			for _, w := range watchPaths {
+				go w.Run(ctx)
 			}
-			go func() {
-				(&configwatcher.DirWatcher{
-					Path:     absConfigDir,
-					Interval: configwatcher.DefaultInterval,
-					OnChange: func() { reload(false) },
-				}).Run(watcherCtx)
-			}()
+		case !on && stopWatching != nil:
+			proxyLog.Info("no longer watching configuration for changes")
+			stopWatching()
+			stopWatching = nil
 		}
 	}
+	watchConfig(cfg.WatchConfig)
 
 	// Termination has its own channel so a SIGHUP queued during startup
 	// cannot crowd out a later SIGTERM.
@@ -662,6 +688,8 @@ func main() {
 		os.Exit(1)
 	}
 	defer httpListener.Close()
+	extra.cert = httpCert
+	extra.Apply(cfg.ExtraListen)
 	socketPath, useUnix := strings.CutPrefix(listenAddr, "unix://")
 	switch {
 	case useUnix:
@@ -748,6 +776,7 @@ func main() {
 				if err := httpServer.Shutdown(shutdownCtx); err != nil {
 					proxyLog.Warnf("http server shutdown error: %v", err)
 				}
+				extra.Shutdown(shutdownCtx)
 				if tailcatRuntime != nil {
 					if err := tailcatRuntime.Close(shutdownCtx); err != nil {
 						proxyLog.Warnf("Tailcat server shutdown error: %v", err)

@@ -131,6 +131,28 @@ test("a number of waiting requests is saved for the second copy", async ({ page 
   expect(changes["placement.replicaQueueThreshold"]).toBe("2");
 });
 
+test("the second copy can open before anyone waits", async ({ page }) => {
+  await page.goto("/browser-tests/model-placement.html");
+  const early = page.getByRole("switch", { name: "Open it before anyone has to wait" });
+  const review = page.getByRole("button", { name: /Review changes/ });
+  await expect(early).toHaveCount(0);
+  await page.getByRole("switch", { name: /Open a second copy/ }).click();
+  await expect(early).not.toBeChecked();
+  await early.click();
+  await expect(review).toBeDisabled();
+  await page.getByLabel("Recent requests to open the copy early").fill("5");
+  await expect(review).toBeDisabled();
+  await page.getByLabel("Period for counting those requests (seconds)").fill("120");
+  await page.getByLabel("Recent requests to open the copy early").fill("0");
+  await expect(early).toBeChecked();
+  await expect(review).toBeDisabled();
+  await page.getByLabel("Recent requests to open the copy early").fill("5");
+  await review.click();
+  const changes = JSON.parse((await page.getByTestId("changes").textContent()) ?? "{}");
+  expect(changes["placement.replicaProactiveRequests"]).toBe("5");
+  expect(changes["placement.replicaProactiveWindowSeconds"]).toBe("120");
+});
+
 test("a model's abilities come from its repository and from asking it", async ({ page }) => {
   const asked: string[] = [];
   await page.route("**/v1/chat/completions", async (route) => {

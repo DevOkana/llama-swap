@@ -30,20 +30,23 @@ test("two-GPU settings show per-card budgets and Automatic Fulcro placement", as
         suggestedSplit: { gpus: placement.gpus.map((gpu) => ({ uuid: gpu.uuid, layers: 20, needMiB: 15800, reserveMiB: 16000, usableMiB: 22500 })) } },
       { id: "giant", group: "large", vramMiB: 90000, ramMiB: 1000, cpuMiB: 0, current: null, ttl: 600, ctx: 32768, kvType: "q8_0", estimated: true, splitNote: "the model is too large" }],
   } }));
-  await page.goto("/browser-tests/settings-placement.html");
+  await page.goto("/browser-tests/settings-placement.html#/settings?section=memory");
+  await expect(page.getByText("Total: 48.0 GiB")).toBeVisible();
+  await expect(page.getByText(/A 0% free-space margin/)).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Settings" });
+  await nav.getByRole("link", { name: "Models" }).click();
+  await expect(page.getByRole("columnheader", { name: "Group" })).toBeVisible();
+  await expect(page.getByText("Does not fit on one GPU, but fits divided: GPU 0: 16,000 MiB · GPU 1: 16,000 MiB.")).toBeVisible();
+  await expect(page.getByText("Does not fit on any GPU: the model is too large")).toBeVisible();
+  await nav.getByRole("link", { name: "Router and GPUs" }).click();
   const placementView = page.getByRole("region", { name: "Automatic Fulcro GPU placement" });
   await expect(placementView.getByText("GPU 0 · Tesla P40")).toBeVisible();
   await expect(placementView.getByText("GPU 1 · Tesla P40")).toBeVisible();
-  await expect(page.getByText("Total: 48.0 GiB")).toBeVisible();
   await expect(page.getByText(/complete model must fit on one card/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Automatic (Fulcro)" })).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Group" })).toBeVisible();
   await expect(page.getByText("8,000 MiB")).toBeVisible();
   await expect(placementView.getByText("Loaded models: qwen")).toBeVisible();
   await expect(placementView.getByText("Measured use: 7,000 MiB")).toBeVisible();
-  await expect(page.getByText("Does not fit on one GPU, but fits divided: GPU 0: 16,000 MiB · GPU 1: 16,000 MiB.")).toBeVisible();
-  await expect(page.getByText("Does not fit on any GPU: the model is too large")).toBeVisible();
-  await expect(page.getByText(/A 0% free-space margin/)).toBeVisible();
   const captureDir = fileURLToPath(new URL("../../handoff/capturas/", import.meta.url));
   await mkdir(captureDir, { recursive: true });
   await page.screenshot({ path: new URL("../../handoff/capturas/settings-two-gpu.png", import.meta.url).pathname, fullPage: true });

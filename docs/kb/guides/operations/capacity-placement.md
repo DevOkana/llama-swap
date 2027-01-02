@@ -3,7 +3,7 @@ title: GPU capacity placement and elastic replicas
 summary: Place models within per-GPU memory budgets and configure measured, opportunistic replicas with graceful recovery.
 category: guides
 tags: [gpu, capacity, placement, replicas, vram, scheduling]
-config_keys: [models.*.placement.splitMiB, models.*.placement.contextsInRAM, models.*.placement.savedContextsMiB, routing.router.settings.capacity.placement, routing.router.settings.capacity.placement.checkHostMemory, globalTTL, unloadTimeout, models.*.ttl, models.*.unloadTimeout, models.*.placement.maxReplicas, models.*.placement.replicaMinSavingsSeconds, models.*.placement.replicaQueueThreshold, models.*.placement.replicaTTLSeconds]
+config_keys: [models.*.placement.splitMiB, models.*.placement.contextsInRAM, models.*.placement.savedContextsMiB, routing.router.settings.capacity.placement, routing.router.settings.capacity.placement.checkHostMemory, globalTTL, unloadTimeout, models.*.ttl, models.*.unloadTimeout, models.*.placement.maxReplicas, models.*.placement.replicaMinSavingsSeconds, models.*.placement.replicaQueueThreshold, models.*.placement.replicaTTLSeconds, models.*.placement.replicaProactiveRequests, models.*.placement.replicaProactiveWindowSeconds]
 updated: 2027-01-02
 ---
 
@@ -115,6 +115,41 @@ a copy even if measured savings are small. Placement status exposes
 and waiting requests (`replica-no-empty-gpu`, `replica-below-threshold` or
 `replica-insufficient-savings`). The idle TTL keeps the copy available for
 subsequent bursts.
+### Open the copy before anyone waits
+
+The rules above need a request in the queue. To open the copy earlier, set both:
+
+```yaml
+    placement:
+      singleMiB: 18000
+      maxReplicas: 2
+      replicaProactiveRequests: 5
+      replicaProactiveWindowSeconds: 120
+      replicaTTLSeconds: 300
+```
+
+The copy opens when every slot of the first copy is in use and the model was
+given 5 requests in the last 120 seconds. Only inference requests that reached a
+backend count. In the web it is the switch "Open it before anyone has to wait"
+of the model editor, and the Models page shows the current count.
+
+It needs a server that reports its slots, such as llama-server, and a GPU with a
+fresh reading, no model and no work from other programs. It never unloads a
+model and waits while anything is queued, loading or being moved. When another
+model needs the GPU, the copy takes no new requests, finishes the ones it has
+and leaves. If it is still loading, that load finishes first, so the other model
+can wait for one load.
+
+Once the copy ends, for any reason, it does not open early again until the same
+period has passed and the requests are reached anew. The queue rules keep
+working meanwhile. Without `replicaTTLSeconds` or a model `ttl`, an unused copy
+stays until another model needs its GPU.
+
+The configuration is refused when only one of the two is set, when `maxReplicas`
+is not 2, or when the model is `protected`, since its copy would never leave.
+Members of a `loadTogether` group only load into free memory, so a copy that
+opened first can keep one out.
+
 Use production timing telemetry to choose the savings margin; no fixed GPU
 throughput assumptions are built into the scheduler.
 

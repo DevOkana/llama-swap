@@ -35,7 +35,8 @@ func samePlacement(a, b *config.ModelPlacement) bool {
 	}
 	return a.SingleMiB == b.SingleMiB && a.MaxReplicas == b.MaxReplicas &&
 		a.ReplicaQueueThreshold == b.ReplicaQueueThreshold && a.ReplicaTTLSeconds == b.ReplicaTTLSeconds &&
-		a.ReplicaMinSavingsSeconds == b.ReplicaMinSavingsSeconds && a.ReplicaQueueExplicitZero == b.ReplicaQueueExplicitZero &&
+		a.ReplicaMinSavingsSeconds == b.ReplicaMinSavingsSeconds &&
+		a.ReplicaProactiveRequests == b.ReplicaProactiveRequests && a.ReplicaProactiveWindowSeconds == b.ReplicaProactiveWindowSeconds && a.ReplicaQueueExplicitZero == b.ReplicaQueueExplicitZero &&
 		a.ReplicaTTLExplicitZero == b.ReplicaTTLExplicitZero && a.ReplicaSavingsExplicitZero == b.ReplicaSavingsExplicitZero &&
 		a.MaxContextTokens == b.MaxContextTokens && a.ContextsInRAM == b.ContextsInRAM && a.SavedContextsMiB == b.SavedContextsMiB && a.Protected == b.Protected && maps.Equal(a.SplitMiB, b.SplitMiB) && sameManualPolicy(a.Policy, b.Policy)
 }
@@ -103,6 +104,8 @@ func addPlacementFields(f *editForm, id string, n *yaml.Node, cfg config.Config)
 		}
 		f.Values[placementPrefix+setting.name] = value
 	}
+	f.Values[placementPrefix+"replicaProactiveRequests"] = strconv.Itoa(p.ReplicaProactiveRequests)
+	f.Values[placementPrefix+"replicaProactiveWindowSeconds"] = strconv.Itoa(p.ReplicaProactiveWindowSeconds)
 	if model := cfg.Models[id]; config.CanSaveContexts(model) {
 		f.Values[placementPrefix+"contextsInRAM"] = strconv.FormatBool(p.ContextsInRAM)
 		args, _ := model.SanitizedCommand()
@@ -190,6 +193,13 @@ func placementChange(cfg config.Config, key, value string) error {
 				return fmt.Errorf("%s exceeds the maximum representable duration", key)
 			}
 		}
+	case rest == "replicaProactiveRequests" || rest == "replicaProactiveWindowSeconds":
+		// The configuration checks the upper limits.
+		n, err := amount(key)
+		if err == nil && int64(int(n)) != n {
+			return fmt.Errorf("%s is too large", key)
+		}
+		return err
 	case rest == "protected" || rest == "contextsInRAM":
 		if value != "false" && value != "true" {
 			return fmt.Errorf("%s must be false or true", key)
@@ -284,7 +294,7 @@ func editPlacement(raw []byte, id string, cfg config.Config, changes map[string]
 	}
 
 	for _, field := range []struct{ key, tag string }{
-		{"singleMiB", "!!int"}, {"savedContextsMiB", "!!int"}, {"maxReplicas", "!!int"}, {"protected", "!!bool"}, {"contextsInRAM", "!!bool"},
+		{"singleMiB", "!!int"}, {"savedContextsMiB", "!!int"}, {"maxReplicas", "!!int"}, {"replicaProactiveRequests", "!!int"}, {"replicaProactiveWindowSeconds", "!!int"}, {"protected", "!!bool"}, {"contextsInRAM", "!!bool"},
 	} {
 		value, ok := changes[placementPrefix+field.key]
 		if !ok {
@@ -310,7 +320,7 @@ func editPlacement(raw []byte, id string, cfg config.Config, changes map[string]
 		}
 	}
 	if replicas, changed := changes[placementPrefix+"maxReplicas"]; changed && replicas != "2" {
-		for _, name := range []string{"replicaTTLSeconds", "replicaMinSavingsSeconds", "replicaQueueThreshold"} {
+		for _, name := range []string{"replicaTTLSeconds", "replicaMinSavingsSeconds", "replicaQueueThreshold", "replicaProactiveRequests", "replicaProactiveWindowSeconds"} {
 			drop(node, name)
 		}
 	}

@@ -25,6 +25,7 @@ type Reason string
 const (
 	ReasonReplicaQueueThreshold      Reason = "replica-queue-threshold"
 	ReasonReplicaETASavings          Reason = "replica-eta-savings"
+	ReasonReplicaProactive           Reason = "replica-proactive-threshold"
 	ReasonReplicaBelowThreshold      Reason = "replica-below-threshold"
 	ReasonReplicaInsufficientSavings Reason = "replica-insufficient-savings"
 	ReasonReplicaNoEmptyGPU          Reason = "replica-no-empty-gpu"

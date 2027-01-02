@@ -1,5 +1,7 @@
 <script lang="ts">
+  import ListCard from "./ListCard.svelte";
   import { t } from "$lib/i18n/index.svelte.js";
+  import HelpTip from "./HelpTip.svelte";
   import { Input } from "$lib/components/ui/input";
   import { Textarea } from "$lib/components/ui/textarea";
   import { ChevronRight } from "@lucide/svelte";
@@ -8,23 +10,21 @@
   let sortedTemplates = $derived([...templates].sort((a, b) => a.name.localeCompare(b.name)));
 </script>
 
-<section class="min-w-0 space-y-3">
-  <h5 class="font-medium">{t("settingstemplates.templates")}</h5>
-  <p class="text-xs text-muted-foreground">{t("settingstemplates.purpose")}</p>
-  {#each sortedTemplates as template (template)}
-    <details class="group min-w-0 rounded-lg border">
-      <summary class="flex min-w-0 cursor-pointer flex-wrap items-center gap-2 p-3 text-sm">
+<ListCard label={t("settingstemplates.templates")} count={templates.length} height="45dvh">
+  {#snippet controls()}<HelpTip text={t("settingstemplates.purpose")} />{/snippet}
+  {#each sortedTemplates as template (template.name)}
+    <details class="group min-w-0">
+      <summary class="flex min-w-0 cursor-pointer flex-wrap items-center gap-2 px-3 py-2 text-sm">
         <ChevronRight class="size-4 shrink-0 group-open:rotate-90" />
         <strong class="min-w-0 font-medium wrap-anywhere">{template.name || t("settingstemplates.new_template")}</strong>
         <span class="min-w-0 text-xs text-muted-foreground wrap-anywhere sm:ml-auto">{t("settingstemplates.automatic_context")}{!capacity ? ` · ${template.group}` : ""}</span>
       </summary>
       <div class="grid min-w-0 gap-4 border-t p-3">
         <fieldset class="grid min-w-0 gap-3">
-          <legend class="mb-2 text-sm font-medium">{t("settingstemplates.identity_group")}</legend>
-          <label>{t("settingstemplates.template_name")}<Input readonly maxlength={32} bind:value={template.name} /><span class="text-muted-foreground">{t("settingstemplates.name_help")}</span></label>
+          <legend class="mb-2 text-sm font-medium">{t("settingstemplates.identity_group")} <HelpTip text={t("settingstemplates.name_help") + " " + t("settingstemplates.command_help")} /></legend>
+          <label>{t("settingstemplates.template_name")}<Input readonly maxlength={32} bind:value={template.name} /></label>
           <label>
             {t("settingstemplates.command_cmd")}<Textarea class="min-w-0 font-mono text-xs md:text-xs" rows={3} readonly required spellcheck={false} bind:value={template.cmd} />
-            <span class="text-muted-foreground">{t("settingstemplates.command_help")}</span>
           </label>
         </fieldset>
         <fieldset class="grid min-w-0 gap-3 border-t pt-3 sm:grid-cols-2">
@@ -57,7 +57,7 @@
       </div>
     </details>
   {/each}
-</section>
+</ListCard>
 
 <style>
   label:not(.flex) {
