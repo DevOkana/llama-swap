@@ -366,6 +366,23 @@ test("the model list follows the window height and stays clear of the help butto
   await expect.poll(height).toBeGreaterThanOrEqual(250);
 });
 
+test("scrollbars follow the light and dark modes", async ({ page }) => {
+  await mockSettings(page);
+  await page.goto("/#/settings?section=models");
+  const style = () => page.getByRole("region", { name: "Models", exact: true }).last().evaluate((node) => {
+    const { colorScheme, scrollbarColor, scrollbarWidth } = getComputedStyle(node);
+    return { colorScheme, scrollbarColor, scrollbarWidth };
+  });
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect.poll(async () => (await style()).colorScheme).toBe("light");
+  const light = await style();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(async () => (await style()).colorScheme).toBe("dark");
+  const dark = await style();
+  expect(dark.scrollbarWidth).toBe("thin");
+  expect(dark.scrollbarColor).not.toBe(light.scrollbarColor);
+});
+
 test("disk paths stay readable on a tablet", async ({ page }) => {
   await mockSettings(page);
   await page.setViewportSize({ width: 820, height: 1180 });

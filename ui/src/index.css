@@ -876,6 +876,17 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+  }
+
+  /* Without color-scheme the browser draws scrollbars, selects and checkboxes
+     for a light page, even in dark mode. */
+  :root {
+    color-scheme: light;
+    scrollbar-color: color-mix(in oklab, var(--muted-foreground) 50%, transparent) transparent;
+  }
+  :root.dark {
+    color-scheme: dark;
   }
 
   body {
