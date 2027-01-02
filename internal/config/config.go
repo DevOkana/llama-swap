@@ -116,6 +116,10 @@ type GroupConfig struct {
 	Exclusive  bool     `yaml:"exclusive"`
 	Persistent bool     `yaml:"persistent"`
 	Members    []string `yaml:"members"`
+
+	// LoadTogether loads the other members, each only into free memory, once
+	// any member becomes ready. Every router applies it.
+	LoadTogether bool `yaml:"loadTogether"`
 }
 
 // set default values for GroupConfig
@@ -256,7 +260,12 @@ type Config struct {
 	// legacy top-level `groups:`/`matrix:` keys. They are normalized into
 	// Routing by LoadConfigFromReader. New code must not read them directly.
 	Groups map[string]GroupConfig `yaml:"groups"` /* key is group ID */
-	Matrix *MatrixConfig          `yaml:"matrix"`
+
+	// LoadTogether maps each member of a loadTogether group to all its
+	// members. It is resolved here because the matrix and capacity routers do
+	// not keep the groups.
+	LoadTogether map[string][]string `yaml:"-"`
+	Matrix       *MatrixConfig       `yaml:"matrix"`
 
 	// for key/value replacements in model's cmd, cmdStop, proxy, checkEndPoint
 	Macros MacroList `yaml:"macros"`

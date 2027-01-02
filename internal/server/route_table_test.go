@@ -81,6 +81,8 @@ func TestServer_RouteAccess(t *testing.T) {
 		"GET /api/version":                   operator,
 		"GET /api/hardware":                  operator,
 		"GET /api/placement":                 operator,
+		"GET /api/placement/contexts":        operator,
+		"DELETE /api/placement/contexts":     operator,
 		"PUT /api/placement/policy":          operator,
 		"POST /api/placement/move/preview":   operator,
 		"POST /api/placement/move":           operator,

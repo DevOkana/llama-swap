@@ -19,14 +19,16 @@
   const m = provideManager(new ManagerStore());
   onMount(() => m.mount());
 
-  let linked = $state("");
-  // "#/manager?edit=<model>" opens that model's settings once signed in.
+  let linked = $state({ id: "", at: "" });
+  // "#/manager?edit=<model>" opens that model's settings once signed in, at the
+  // second copy or, with "&at=contexts", at the saved contexts.
   $effect(() => {
-    const id = new URLSearchParams($querystring).get("edit");
+    const query = new URLSearchParams($querystring);
+    const id = query.get("edit");
     if (!id || !m.status || m.loading) return;
     untrack(() => {
       m.tab = "registered";
-      linked = id;
+      linked = { id, at: query.get("at") === "contexts" ? "ram-contexts-switch" : "second-copy-switch" };
       void replace("/manager");
       void m.edit(id);
     });
@@ -76,4 +78,4 @@
   {/if}
 </div>
 {#if m.login}<LoginDialog />{/if}
-{#if m.editor}{#key m.editor}<ModelEditor form={m.editor} startAtCopies={linked === m.editor.id} />{/key}{/if}
+{#if m.editor}{#key m.editor}<ModelEditor form={m.editor} startAt={linked.id === m.editor.id ? linked.at : ""} />{/key}{/if}

@@ -114,7 +114,7 @@ func TestContextFiles_CreatesItsOwnDirectory(t *testing.T) {
 		"m": {Cmd: "llama-server --port 1 # last", Placement: &config.ModelPlacement{SavedContextsMiB: 1}},
 		"n": {Cmd: "llama-server --port 2", Placement: &config.ModelPlacement{}},
 	}
-	out, err := config.WithSlotSavePaths(models, store)
+	out, err := config.WithContextDefaults(models, store)
 	require.NoError(t, err)
 	require.Equal(t, filepath.ToSlash(store.ContextsPath()), config.SlotSavePath(out["m"]))
 	require.Equal(t, models["n"].Cmd, out["n"].Cmd)
@@ -125,6 +125,6 @@ func TestContextFiles_CreatesItsOwnDirectory(t *testing.T) {
 	require.NotNil(t, files)
 	require.DirExists(t, store.ContextsPath())
 
-	_, err = config.WithSlotSavePaths(models, nil)
+	_, err = config.WithContextDefaults(models, nil)
 	require.ErrorContains(t, err, "store.path")
 }

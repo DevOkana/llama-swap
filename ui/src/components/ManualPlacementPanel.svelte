@@ -97,6 +97,7 @@
     "retained-by-demand": t("manualplacementpanel.waiting_while_another_model_with_queued_requests_keeps_its_gpu"),
   });
   const requestExplanation = (request: { reason?: string; reasonCode?: string }) =>
+    request.reasonCode === "host-memory" ? `${t("manualplacementpanel.waiting_for_host_memory")} ${request.reason?.replace(/^host-memory: /, "") ?? ""}` :
     (request.reasonCode && waitTexts[request.reasonCode]) || request.reason || t("manualplacementpanel.waiting_for_a_gpu_placement_decision");
 
   async function load() {

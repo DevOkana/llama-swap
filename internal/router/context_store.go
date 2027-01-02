@@ -38,6 +38,9 @@ type contextFiles struct {
 type contextFile struct {
 	conversation uint64
 	bytes        int64
+	tokens       int
+	client       string
+	savedAt      time.Time
 }
 
 const contextFileSuffix = ".context"
@@ -144,13 +147,13 @@ func (c *contextFiles) makeRoom(conversation uint64, tokens int) (dropped []uint
 	return dropped, nil
 }
 
-func (c *contextFiles) saved(conversation uint64, tokens int, bytes int64) (dropped []uint64) {
+func (c *contextFiles) saved(kept scheduler.SavedContext, bytes int64) (dropped []uint64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.files = append(c.files, contextFile{conversation, bytes})
+	c.files = append(c.files, contextFile{kept.Conversation, bytes, kept.Tokens, kept.Client, time.Now()})
 	c.used += bytes
 	c.written += float64(bytes)
-	c.tokens += float64(tokens)
+	c.tokens += float64(kept.Tokens)
 	return c.shrink(0)
 }
 
@@ -190,7 +193,7 @@ func (b *baseRouter) moveContexts(ctx context.Context, server http.Handler, move
 			size, moved.Err = slotAction(ctx, server, move.Slot, "save", files.name(save.Conversation))
 			moved.Took = time.Since(start)
 			if moved.Err == nil {
-				dropped := files.saved(save.Conversation, save.Tokens, size)
+				dropped := files.saved(*save, size)
 				// The earlier copy was replaced, not lost.
 				moved.Dropped = append(moved.Dropped[:len(moved.Dropped)-1], dropped...)
 			} else {

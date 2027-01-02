@@ -18,12 +18,12 @@
     type EditReview,
   } from "$lib/modelEditor";
   import { placementStatus } from "../../stores/manualPlacement";
-  import LoadWithFields from "./LoadWithFields.svelte";
   import CapabilityFields from "./CapabilityFields.svelte";
   import Message from "./Message.svelte";
   import PlacementFields from "./PlacementFields.svelte";
 
-  let { form, startAtCopies = false }: { form: EditForm; startAtCopies?: boolean } = $props();
+  // startAt is the id of the switch to open at.
+  let { form, startAt = "" }: { form: EditForm; startAt?: string } = $props();
   const m = useManager();
   // Same order as the buttons in PlacementFields.
   const cards = $derived($placementStatus?.gpus ?? placementGpus(form.values).map((uuid) => ({ uuid })));
@@ -35,13 +35,13 @@
   const savedInvalid = $derived(placement.saved in draft && !/^(0|[1-9][0-9]*)$/.test(draft[placement.saved]));
   let confirmDivergent = $state(false);
   // The fields stay disabled until the form has loaded, so focus waits for that.
-  let focusPending = $state(untrack(() => startAtCopies));
+  let focusPending = $state(untrack(() => !!startAt));
   $effect(() => {
     if (!focusPending || m.loading) return;
     focusPending = false;
-    const copies = document.getElementById("second-copy-switch");
-    copies?.focus({ preventScroll: true });
-    copies?.closest("fieldset")?.scrollIntoView({ block: "center" });
+    const target = document.getElementById(startAt);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "center" });
   });
   function close() {
     if (!m.loading && (!count || confirm(t("modeleditor.discard_unsaved_changes")))) {
@@ -52,7 +52,7 @@
 </script>
 
 <Dialog.Root open={true} onOpenChange={(open) => { if (!open) close(); }}>
-  <Dialog.Content onOpenAutoFocus={(event) => { if (startAtCopies) event.preventDefault(); }} class="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-2xl">
+  <Dialog.Content onOpenAutoFocus={(event) => { if (startAt) event.preventDefault(); }} class="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-2xl">
     <Dialog.Header class="pr-6">
       <Dialog.Title>{review ? t("modeleditor.review_changes_alt") : t("modeleditor.edit_model")}</Dialog.Title>
       <Dialog.Description class="font-mono wrap-anywhere">{form.id}</Dialog.Description>
@@ -128,9 +128,6 @@
             {/if}
           </fieldset>
         {/each}
-        {#if "loadWith" in form.values}
-          <LoadWithFields id={form.id} bind:draft disabled={m.loading} />
-        {/if}
         {#if "capabilities.tools" in form.values}
           <CapabilityFields id={form.id} bind:draft disabled={m.loading} />
         {/if}

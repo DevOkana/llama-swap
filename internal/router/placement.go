@@ -313,6 +313,10 @@ func newPlacementConfig(conf config.Config, gpus []scheduler.GPU) (scheduler.Pla
 		if err != nil {
 			return scheduler.PlacementConfig{}, fmt.Errorf("model %q: %w", id, err)
 		}
+		var contextsInRAM *bool
+		if config.CanSaveContexts(model) {
+			contextsInRAM = &model.Placement.ContextsInRAM
+		}
 		models[id] = scheduler.PlacementModel{
 			Request: scheduler.Request{
 				LogicalID: id,
@@ -324,6 +328,7 @@ func newPlacementConfig(conf config.Config, gpus []scheduler.GPU) (scheduler.Pla
 			Slots:                      placementSlots(model),
 			LlamaServer:                placementIsLlamaServer(model),
 			SavesContexts:              model.Placement.SavedContextsMiB > 0,
+			ContextsInRAM:              contextsInRAM,
 			AwaitBackend:               placementIsLlamaServer(model) && strings.TrimSpace(model.CheckEndpoint) == "none",
 			Policy:                     schedulerPolicy(model.Placement.Policy),
 			MaxReplicas:                model.Placement.MaxReplicas,
@@ -331,7 +336,6 @@ func newPlacementConfig(conf config.Config, gpus []scheduler.GPU) (scheduler.Pla
 			ReplicaMinSavings:          time.Duration(model.Placement.ReplicaMinSavingsSeconds) * time.Second,
 			ReplicaQueueThreshold:      model.Placement.ReplicaQueueThreshold,
 			ReplicaQueueAuto:           !model.Placement.ReplicaQueueExplicitZero && model.Placement.ReplicaQueueThreshold == 0,
-			ReplicaTTLAuto:             !model.Placement.ReplicaTTLExplicitZero && model.Placement.ReplicaTTLSeconds == 0,
 			ReplicaTTL:                 time.Duration(model.Placement.ReplicaTTLSeconds) * time.Second,
 			TTL:                        time.Duration(model.UnloadAfter) * time.Second,
 			UnloadTimeout:              time.Duration(model.UnloadTimeout) * time.Second,
@@ -528,9 +532,9 @@ func (b *baseRouter) doPlacement(ctx context.Context, modelID string, generation
 	}
 
 	placement.Generation = generation
+	b.recordPlacementMemory(modelID, plan.Vector)
 	err = starter.EnsureReadyPlaced(ctx, b.healthCheckTimeout(), placement)
 	if err == nil {
-		b.recordPlacementMemory(modelID, plan.Vector)
 		status := target.Status()
 		slots := 0
 		if status.SlotsGeneration == generation {
@@ -542,7 +546,6 @@ func (b *baseRouter) doPlacement(ctx context.Context, modelID string, generation
 		}
 		return nil
 	}
-	b.clearPlacementMemory(modelID)
 	// A failed start can still own a live child: cancellation may have
 	// returned to us while the process loop was starting it, and a ready
 	// process with a different placement is not settled either. Stop joins
@@ -550,6 +553,7 @@ func (b *baseRouter) doPlacement(ctx context.Context, modelID string, generation
 	if state := target.State(); state != process.StateStopped && state != process.StateShutdown {
 		b.stopPlacement(target, modelID)
 	}
+	b.clearPlacementMemory(modelID)
 	if ctx.Err() != nil {
 		b.reportSwapDone(ctx, modelID, generation, ctx.Err())
 		return ctx.Err()

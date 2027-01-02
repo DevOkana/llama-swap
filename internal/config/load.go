@@ -75,7 +75,10 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 	}
 	config.Macros = macroConfig.Macros
 	for modelID, modelConfig := range config.Models {
-		modelConfig.Macros = macroConfig.Models[modelID].Macros
+		declared := macroConfig.Models[modelID]
+		modelConfig.Macros = declared.Macros
+		modelConfig.portlessCmd = declared.portlessCmd
+		modelConfig.portlessProxy = declared.portlessProxy
 		config.Models[modelID] = modelConfig
 	}
 
@@ -169,6 +172,9 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 	for _, modelId := range modelIds {
 		modelConfig := config.Models[modelId]
 		modelConfig.HealthCheckTimeout = config.HealthCheckTimeout
+		if modelConfig.ConcurrencyLimit < 0 {
+			return Config{}, fmt.Errorf("model %s: invalid concurrencyLimit value %d", modelId, modelConfig.ConcurrencyLimit)
+		}
 		if modelId == ComfyUIModelID {
 			if modelConfig.ConcurrencyLimit < comfyUIConcurrencyLimit {
 				modelConfig.ConcurrencyLimit = comfyUIConcurrencyLimit
@@ -277,7 +283,7 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 				return Config{}, fmt.Errorf("routing.router.settings.capacity: %w", err)
 			}
 			if rs.Capacity != nil && rs.Capacity.Placement != nil {
-				if _, err := WithSlotSavePaths(config.Models, config.Store); err != nil {
+				if _, err := WithContextDefaults(config.Models, config.Store); err != nil {
 					return Config{}, err
 				}
 			}
@@ -299,6 +305,11 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 	}
 
 	if config.Matrix != nil {
+		declarations := macroConfig.Matrix
+		if !hasTopLevel {
+			declarations = macroConfig.Routing.Router.Settings.Matrix
+		}
+		config.Matrix.Sets.restoreOrder(declarations)
 		if err := ValidateMatrix(config.Matrix, config.Models); err != nil {
 			return Config{}, fmt.Errorf("matrix: %w", err)
 		}
@@ -331,6 +342,14 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 				memberUsage[member] = groupID
 			}
 		}
+	}
+
+	groups := config.Groups
+	if groups == nil {
+		groups = rtr.Settings.Groups
+	}
+	if err := config.resolveLoadTogether(groups); err != nil {
+		return Config{}, err
 	}
 
 	// Build the canonical Config.Routing from the effective result. Both legacy
@@ -382,10 +401,6 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 			toPreload = append(toPreload, real)
 		}
 		config.Hooks.OnStartup.Preload = toPreload
-	}
-
-	if err := config.resolveLoadWith(); err != nil {
-		return Config{}, err
 	}
 
 	// Validate API keys (env macros already substituted at string level)
