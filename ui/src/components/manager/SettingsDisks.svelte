@@ -53,14 +53,14 @@
     </div>
   {/if}
   {#if dirs.length}
-    <div class="overflow-x-auto">
+    <div class="@container overflow-x-auto">
       <table class="w-full text-left text-xs">
         <thead class="text-muted-foreground">
           <tr>
             <th class="py-1 font-normal">ID</th>
-            <th class="hidden px-2 font-normal sm:table-cell">{t("settingsdisks.label")}</th>
+            <th class="hidden px-2 font-normal @2xl:table-cell">{t("settingsdisks.label")}</th>
             <th class="px-2 font-normal">{t("settingsdisks.directory")}</th>
-            <th class="hidden px-2 font-normal sm:table-cell">{t("settingsdisks.free")}</th>
+            <th class="hidden px-2 font-normal @2xl:table-cell">{t("settingsdisks.free")}</th>
             <th class="px-2 font-normal">{t("settingsdisks.type")}</th>
             <th><span class="sr-only">{t("settingsdisks.remove")}</span></th>
           </tr>
@@ -69,11 +69,11 @@
           {#each dirs as dir, i (dir)}
             {@const mount = mountOf(dir.path)}
             <tr>
-              <td class="w-16 py-1 align-top sm:w-24 sm:align-middle"
+              <td class="w-20 py-1 align-top @2xl:w-24 @2xl:align-middle"
                 ><Input class="h-7 text-xs" required maxlength={32} placeholder={t("settingsdisks.hdd")} aria-label={t("settingsdisks.disk_id")} bind:value={dir.id} />
-                <Input class="mt-1 h-7 text-xs sm:hidden" placeholder={t("settingsdisks.hdd_2")} aria-label={t("settingsdisks.disk_label")} bind:value={dir.label} /></td
+                <Input class="mt-1 h-7 text-xs @2xl:hidden" placeholder={t("settingsdisks.hdd_2")} aria-label={t("settingsdisks.disk_label")} bind:value={dir.label} /></td
               >
-              <td class="hidden w-28 px-2 sm:table-cell"
+              <td class="hidden w-28 px-2 @2xl:table-cell"
                 ><Input class="h-7 text-xs" placeholder={t("settingsdisks.hdd_2")} aria-label={t("settingsdisks.disk_label")} bind:value={dir.label} /></td
               >
               <td class="px-2"
@@ -84,11 +84,11 @@
                   aria-label={t("settingsdisks.directory_path")}
                   bind:value={dir.path}
                 />
-                <span class="mt-1 block sm:hidden">
+                <span class="mt-1 block @2xl:hidden">
                   {#if mount}<StorageMeter freeBytes={mount.freeBytes} totalBytes={mount.totalBytes} />{/if}
                 </span></td
               >
-              <td class="hidden w-32 px-2 sm:table-cell">
+              <td class="hidden w-32 px-2 @2xl:table-cell">
                 {#if mount}<StorageMeter freeBytes={mount.freeBytes} totalBytes={mount.totalBytes} />{:else}<span
                     class="text-muted-foreground">—</span
                   >{/if}

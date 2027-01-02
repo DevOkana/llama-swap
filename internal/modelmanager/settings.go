@@ -60,6 +60,7 @@ func (m *Manager) handleSettingsGet(w http.ResponseWriter, cfg config.Config) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"configSha": sha(raw), "settings": st, "detected": m.detected(),
 		"groups": groups, "mounts": hw.LocalStorage(), "startup": m.startupFlags(),
+		"startupOptions": startupOptionsOf(cfg), "extraListeners": m.extraListenStatus(),
 	})
 }
 

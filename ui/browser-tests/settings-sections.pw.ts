@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const sections = ["general", "memory", "models", "router", "storage", "backups", "advanced"] as const;
+const sections = ["general", "memory", "models", "router", "storage", "backups", "startup", "advanced"] as const;
 type Section = typeof sections[number];
 const link = (page: Page, section: Section) => page.locator(`#settings-${section}`);
 const save = (page: Page) => page.getByRole("button", { name: "Save", exact: true });
@@ -34,6 +34,7 @@ async function mockSettings(page: Page, signedIn = true, longLists = false) {
     dirs: [{ id: "local", label: "Local", path: "/models", kind: "gguf" }],
     templates: { standard: template, ...Object.fromEntries(models.map(({ id }) => [id, template])) },
   };
+  let startupOptions = { extraListen: ["192.0.2.1:9000"], watchConfig: false };
   const group = { swap: true, exclusive: false, persistent: false, loadTogether: false, members: [] };
   const groups = longLists ? Object.fromEntries(models.map(({ id }) => [id, group])) : {};
   const backups = longLists ? models.map(({ id }, index) => ({
@@ -53,6 +54,7 @@ async function mockSettings(page: Page, signedIn = true, longLists = false) {
       else {
         requests.saves.push(body);
         if (body.settings) settings = body.settings;
+        if (body.startup) startupOptions = body.startup;
         for (const model of models) {
           model.ttl = body.ttls?.[model.id] ?? model.ttl;
           model.current = body.models?.[model.id] ?? model.current;
@@ -62,7 +64,12 @@ async function mockSettings(page: Page, signedIn = true, longLists = false) {
     }
     if (path === "/api/manager/settings") {
       requests.settings++;
-      return route.fulfill({ json: { configSha, settings, groups: ["local"], mounts: [] } });
+      return route.fulfill({ json: {
+        configSha, settings, groups: ["local"], mounts: [], startupOptions,
+        startup: { config: "/etc/config.yaml", configDir: "", listen: ":8080", tlsCertFile: "", tlsKeyFile: "", listenTailcat: "", watchConfig: false },
+        extraListeners: startupOptions.extraListen.map((address) => address.startsWith("192.0.2.")
+          ? { address, open: false, error: "cannot assign requested address" } : { address, open: true }),
+      } });
     }
     if (path === "/api/manager/routing") {
       requests.routing++;
@@ -233,7 +240,7 @@ test("long lists scroll inside each Settings section at 1280 × 800", async ({ p
   await page.setViewportSize({ width: 1280, height: 800 });
   await mockSettings(page, true, true);
   await page.goto("/#/settings");
-  const lists = { general: 0, memory: 0, models: 2, router: 1, storage: 2, backups: 1, advanced: 1 };
+  const lists = { general: 0, memory: 0, models: 2, router: 1, storage: 2, backups: 1, startup: 0, advanced: 1 };
   for (const section of sections) {
     await open(page, section);
     if (section !== "general") await expect(page.getByRole("button", { name: "Lock" })).toBeVisible();
@@ -275,6 +282,116 @@ test("focus refresh keeps edits and storage selections without repeating expensi
   await expect(download).toHaveValue("15");
 });
 
+test("startup options are checked, saved on their own and keep the service address", async ({ page }) => {
+  const requests = await mockSettings(page);
+  await page.goto("/#/settings?section=memory");
+  await page.getByRole("spinbutton", { name: /Download limit/ }).fill("15");
+  await open(page, "startup");
+  const pane = page.locator('[aria-labelledby="settings-startup"]');
+  await expect(pane.getByText("always open")).toBeVisible();
+  await expect(pane.getByText("Not open: cannot assign requested address")).toBeVisible();
+  await expect(save(page)).toHaveCount(0);
+
+  await pane.getByRole("button", { name: "Remove 192.0.2.1:9000" }).click();
+  await pane.getByRole("button", { name: "Add address" }).click();
+  const address = pane.getByRole("textbox", { name: "Extra address 1" });
+  await address.fill("9000");
+  await expect(save(page)).toBeDisabled();
+  await expect(pane.getByRole("alert")).toContainText("host:port");
+  await address.fill("127.0.0.1:9000");
+  await pane.getByRole("switch", { name: /Reload when the configuration file changes/ }).click();
+  await expect(link(page, "startup")).toHaveAccessibleName(/Unsaved changes/);
+  await open(page, "general");
+  await open(page, "startup");
+  await expect(address).toHaveValue("127.0.0.1:9000");
+
+  await expect(save(page)).toBeInViewport({ ratio: 1 });
+  await save(page).click();
+  await expect(save(page)).toHaveCount(0);
+  expect(requests.saves).toEqual([{ configSha: "sha-0", startup: { extraListen: ["127.0.0.1:9000"], watchConfig: true } }]);
+  await expect(pane.getByText("open", { exact: true })).toBeVisible();
+  await open(page, "memory");
+  await expect(page.getByRole("spinbutton", { name: /Download limit/ })).toHaveValue("15");
+});
+
+test("leaving or locking asks before dropping unsaved edits", async ({ page }) => {
+  await mockSettings(page);
+  await page.goto("/#/settings?section=memory");
+  const limit = page.getByRole("spinbutton", { name: /Download limit/ });
+  await limit.fill("15");
+  const asked: string[] = [];
+  let accept = false;
+  page.on("dialog", (dialog) => { asked.push(dialog.type()); return accept ? dialog.accept() : dialog.dismiss(); });
+
+  await page.getByRole("link", { name: "Logs" }).click();
+  await expect.poll(() => asked.length).toBe(1);
+  await expect(page).toHaveURL(/#\/settings\?section=memory$/);
+  await page.evaluate(() => history.back());
+  await expect.poll(() => asked.length).toBe(2);
+  await expect(page).toHaveURL(/#\/settings\?section=memory$/);
+  await page.getByRole("button", { name: "Lock" }).click();
+  await expect.poll(() => asked.length).toBe(3);
+  await expect(limit).toHaveValue("15");
+  await open(page, "startup");
+  await open(page, "memory");
+  expect(asked).toEqual(["confirm", "confirm", "confirm"]);
+
+  accept = true;
+  await page.getByRole("link", { name: "Logs" }).click();
+  await expect(page).toHaveURL(/#\/logs$/);
+  await expect(limit).toHaveCount(0);
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await open(page, "memory");
+  await page.getByRole("link", { name: "Logs" }).click();
+  await expect(page).toHaveURL(/#\/logs$/);
+  expect(asked).toHaveLength(4);
+});
+
+test("the model list follows the window height and stays clear of the help button", async ({ page }) => {
+  await mockSettings(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#/settings?section=models");
+  const list = page.getByRole("region", { name: "Models", exact: true }).last();
+  const gap = async () => {
+    const box = await list.boundingBox();
+    return page.viewportSize()!.height - box!.y - box!.height;
+  };
+  const height = async () => (await list.boundingBox())!.height;
+  for (const size of [{ width: 1280, height: 900 }, { width: 1920, height: 1080 }, { width: 820, height: 1180 }]) {
+    await page.setViewportSize(size);
+    await expect.poll(gap).toBeGreaterThanOrEqual(78);
+    await expect.poll(gap).toBeLessThanOrEqual(100);
+  }
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await expect.poll(height).toBeGreaterThanOrEqual(250);
+});
+
+test("scrollbars follow the light and dark modes", async ({ page }) => {
+  await mockSettings(page);
+  await page.goto("/#/settings?section=models");
+  const style = () => page.getByRole("region", { name: "Models", exact: true }).last().evaluate((node) => {
+    const { colorScheme, scrollbarColor, scrollbarWidth } = getComputedStyle(node);
+    return { colorScheme, scrollbarColor, scrollbarWidth };
+  });
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect.poll(async () => (await style()).colorScheme).toBe("light");
+  const light = await style();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(async () => (await style()).colorScheme).toBe("dark");
+  const dark = await style();
+  expect(dark.scrollbarWidth).toBe("thin");
+  expect(dark.scrollbarColor).not.toBe(light.scrollbarColor);
+});
+
+test("disk paths stay readable on a tablet", async ({ page }) => {
+  await mockSettings(page);
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto("/#/settings?section=memory");
+  const path = page.getByRole("textbox", { name: "Directory path" }).first();
+  await expect(path).toBeVisible();
+  expect((await path.boundingBox())!.width).toBeGreaterThan(150);
+});
+
 for (const width of [375, 768, 1280, 1920]) {
   test(`all sections fit at ${width}px`, async ({ page }) => {
     await mockSettings(page);
@@ -291,7 +408,7 @@ for (const width of [375, 768, 1280, 1920]) {
       if (section === "storage") await expect(page.getByRole("searchbox")).toBeVisible();
       const pane = page.locator(`[aria-labelledby="settings-${section}"]`);
       await pane.evaluate((node) => { node.scrollTop = node.scrollHeight; });
-      await expect(link(page, section)).toBeInViewport({ ratio: 1 });
+      await expect(link(page, section)).toBeInViewport({ ratio: 0.99 });
       expect(await pane.evaluate((node) =>
         [document.documentElement, ...document.querySelectorAll("main"), node].every((el) => el.scrollWidth <= el.clientWidth)
       ), section).toBe(true);

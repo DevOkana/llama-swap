@@ -12,7 +12,7 @@
   let deleteOrphanPath = $state("");
 </script>
 
-<ListCard label={t("modelmanager.history")} count={m.tasks.length} height={m.orphans.length ? "42dvh" : "60dvh"}>
+<ListCard label={t("modelmanager.history")} count={m.tasks.length} height={m.orphans.length ? "42dvh" : "60dvh"} fill>
   {#each m.tasks as task (task.id)}
     <div class="space-y-1 px-3 py-2 wrap-anywhere">
       <div class="flex flex-wrap items-center gap-3">

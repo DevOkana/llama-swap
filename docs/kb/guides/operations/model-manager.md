@@ -3,8 +3,8 @@ title: Manage GGUF models
 summary: Estimate GPU and host memory from a launch template, download, register and edit GGUF models, move them between disks, or delete unused files.
 category: guides
 tags: [model-manager, gguf, hugging-face, downloads, memory, storage]
-config_keys: [modelManager.enabled, modelManager.apiKeys, modelManager.dirs, modelManager.templates, modelManager.freeMarginPercent, routing.router.use, routing.router.settings.groups, routing.router.settings.capacity.pools, routing.router.settings.capacity.placement, models.*.capacities, models.*.evict_cost, models.*.placement.maxReplicas, models.*.placement.maxContextTokens]
-updated: 2026-12-19
+config_keys: [extraListen, watchConfig, modelManager.enabled, modelManager.apiKeys, modelManager.dirs, modelManager.templates, modelManager.freeMarginPercent, routing.router.use, routing.router.settings.groups, routing.router.settings.capacity.pools, routing.router.settings.capacity.placement, models.*.capacities, models.*.evict_cost, models.*.placement.maxReplicas, models.*.placement.maxContextTokens]
+updated: 2027-01-02
 ---
 
 # Manage GGUF models
@@ -322,11 +322,37 @@ models load into memory that does not hold both, and the second fails to
 start; host memory used while a model loads is not estimated at all. Watch a
 model's real use before trusting capacity.
 
-## Startup flags
+## Startup options
 
-**Settings → Startup flags** lists, read-only, the flags llama-swap started
-with (`-config`, `-config-dir`, `-listen`, `-tls-cert-file`,
-`-tls-key-file`, `-listen-tailcat`, `-watch-config`) and the matching
-`LLAMA_SWAP_*` variables of the Docker image. They are not part of
-`config.yaml`: change them in the systemd unit or container environment and
-restart llama-swap.
+**Settings → Startup options** changes two options while llama-swap runs. It
+does not restart it, reload the configuration or stop any model:
+
+```yaml
+extraListen:
+  - 192.0.2.10:9000
+watchConfig: true
+```
+
+- `extraListen` adds addresses to the one in `-listen`, which always stays
+  open. A mistake here cannot leave llama-swap unreachable.
+- `watchConfig` reloads the configuration when its files change. It stays on if
+  llama-swap started with `-watch-config`.
+
+To move to another port, add the new address, point the clients to it, and
+change `-listen` the next time the service is restarted.
+
+What can go wrong:
+
+- **An address is refused when saving.** Another program uses the port, or the
+  address does not belong to this machine.
+- **An address is shown as not open.** It was free when it was saved and was not
+  at the last start or reload. The others keep working; free it and reload.
+- **A network address is refused on a service that only listens on this
+  machine.** Set `apiKeys` first: without them anyone on the network could use
+  the models.
+- **In a container**, the new port must also be published.
+
+The other flags (`-config`, `-config-dir`, `-listen`, `-tls-cert-file`,
+`-tls-key-file` and `-listen-tailcat`) are shown with the matching
+`LLAMA_SWAP_*` variables of the Docker image and are read-only. Change them in
+the systemd unit or container environment and restart llama-swap.

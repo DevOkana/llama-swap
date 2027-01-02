@@ -48,7 +48,10 @@ export type SettingsResponse = {
   groups: string[];
   mounts: Mount[];
   startup?: Startup;
+  startupOptions?: StartupOptions;
+  extraListeners?: { address: string; open: boolean; error?: string }[];
 };
+export type StartupOptions = { extraListen: string[]; watchConfig: boolean };
 export type Startup = {
   config: string;
   configDir: string;
@@ -100,6 +103,14 @@ export function settingsFrom(draft: Draft): Settings {
       .filter(Boolean),
     templates: Object.fromEntries(templates.map(({ name, ...values }) => [name, values])),
   };
+}
+
+export function startupError({ extraListen }: StartupOptions) {
+  for (const address of extraListen) {
+    const [, port] = /^(?:\[[^\s\]]+\]|[^\s:/[\]]*):(\d{1,5})$/.exec(address) ?? [];
+    if (!port || +port < 1 || +port > 65535) return t("startupflags.address_format");
+  }
+  return new Set(extraListen).size === extraListen.length ? "" : t("startupflags.address_repeated");
 }
 
 export function validationError(d: Draft, downloadRequired = false) {

@@ -17,13 +17,14 @@
   import StoragePanel from "./StoragePanel.svelte";
   import ConfigBackups from "./ConfigBackups.svelte";
 
-  let { m, section }: {
+  let { m, section, mayDiscard }: {
     m: SettingsStore;
-    section: "memory" | "models" | "router" | "storage" | "backups" | "advanced";
+    mayDiscard: () => boolean;
+    section: "memory" | "models" | "router" | "storage" | "backups" | "startup" | "advanced";
   } = $props();
 </script>
 
-<div class={["min-w-0 space-y-3 text-sm", !m.response && "max-w-xl rounded-lg border p-4"]}>
+<div data-fill-page class={["min-w-0 space-y-3 text-sm", !m.response && "max-w-xl rounded-lg border p-4"]}>
   <header class="flex items-center justify-between gap-3">
     <h4 id="manager-settings-title" class="pb-0 text-sm font-semibold text-muted-foreground">{t("settingscard.model_manager")}</h4>
     {#if m.response}
@@ -31,7 +32,7 @@
         <Button size="icon-sm" variant="outline" aria-label={t("modelmanager.refresh")} title={t("modelmanager.refresh")}
           disabled={m.loading || m.refreshing || m.waiting || m.backupsLoading || m.storageLoading}
           onclick={() => m.update()}><RefreshCw class={m.refreshing ? "animate-spin" : ""} /></Button>
-        <Button variant="ghost" size="sm" disabled={m.loading} onclick={() => m.lock()}><Lock />{t("settingscard.lock")}</Button>
+        <Button variant="ghost" size="sm" disabled={m.loading} onclick={() => mayDiscard() && m.lock()}><Lock />{t("settingscard.lock")}</Button>
       </div>
     {:else if m.loading}<LoaderCircle class="size-4 animate-spin" aria-label={t("settingscard.loading_settings")} />
     {:else if !m.disabled}
@@ -51,6 +52,8 @@
     <StoragePanel {m} standalone={false} />
   {:else if section === "backups"}
     <ConfigBackups {m} />
+  {:else if section === "startup"}
+    <StartupFlags {m} />
   {:else if m.draft}
     <form
       class="min-w-0 space-y-4 rounded-lg border p-4"
@@ -119,7 +122,6 @@
             <Input class="font-mono" readonly placeholder={t("settingscard.reasoning_temp")} bind:value={m.draft.flags} />
             <span class="text-xs text-muted-foreground">{t("settingscard.edit_allowed_flags_in_the_configuration_file")}</span>
           </label>
-          {#if m.response.startup}<StartupFlags startup={m.response.startup} />{/if}
         </section>
         {/if}
       </fieldset>

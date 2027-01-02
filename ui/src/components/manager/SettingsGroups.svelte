@@ -79,9 +79,9 @@
             <HelpTip text={t("settingsgroups.load_together_help") + (active ? " " + t("settingsgroups.load_together_turns_off_swap") : "")} />
           </div>
           <details open={g.name === added}>
-            <summary class="cursor-pointer break-words">
+            <summary class="cursor-pointer truncate">
               {t("settingsgroups.choose_models", { count: members.get(g.name)?.size ?? 0 })}
-              <span class="font-mono text-muted-foreground wrap-anywhere">{[...(members.get(g.name) ?? [])].join(", ")}</span>
+              <span class="font-mono text-muted-foreground">{[...(members.get(g.name) ?? [])].join(", ")}</span>
             </summary>
             <div class="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={t("settingsgroups.models_of", { group: g.name })}>
               {#each draft.rows as row (row.id)}

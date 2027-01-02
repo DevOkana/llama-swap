@@ -85,7 +85,7 @@
             {t("routercard.check_host_memory")}
           </label>
           <p class="text-xs text-muted-foreground">{t("routercard.capacity_is_per_gpu_a_complete_model_must_fit_on_one_card_the_combined")}</p>
-          <div class="grid gap-2 sm:grid-cols-2">
+          <div class="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))]">
             {#each d.placement.gpus as budget (budget.uuid)}
               {@const detected = d.detectedGPUs.find((gpu) => gpu.uuid === budget.uuid)}
               {@const actual = m.placementRuntime?.gpus?.find((gpu) => gpu.uuid === budget.uuid)}
@@ -108,14 +108,14 @@
               </div>
             {/each}
           </div>
-          <ListCard label={t("modelscard.models")} count={rows.length} height="45dvh" rowsClass="scroll-pt-12">
+          <ListCard label={t("modelscard.models")} count={rows.length} height="45dvh" fill rowsClass="@container @lg:scroll-pt-12">
             {#snippet controls()}{#if d.rows.length > 8}<SettingsSearch bind:query />{/if}{/snippet}
-            <table class="w-full text-left text-xs">
-              <thead class="sticky top-0 z-1 bg-background text-muted-foreground"><tr><th class="py-1">{t("routercard.model")}</th><th>{t("routercard.singlemib")}</th><th>{t("routercard.estimate")}</th><th>{t("routercard.second_copy")}</th></tr></thead>
-              <tbody class="divide-y [&_td]:py-1">
+            <table class="block w-full text-left text-xs @lg:table">
+              <thead class="sticky top-0 z-1 hidden bg-background whitespace-nowrap text-muted-foreground @lg:table-header-group [&_th]:px-2"><tr><th class="py-1">{t("routercard.model")}</th><th>{t("routercard.singlemib")}</th><th>{t("routercard.estimate")}</th><th>{t("routercard.second_copy")}</th></tr></thead>
+              <tbody class="block divide-y @lg:table-row-group [&_td]:px-2 [&_td]:py-1">
                 {#each rows as row (row.id)}
-                  <tr>
-                    <td class="font-mono wrap-anywhere">{row.id}
+                  <tr class="grid grid-cols-3 @lg:table-row">
+                    <td class="col-span-3 font-mono wrap-anywhere">{row.id}
                       {#if row.estimated && declarationMismatch(row.placementSingleMiB, row.vram)}
                         <div role="status" class="mt-1 max-w-lg whitespace-normal rounded border border-amber-500/40 bg-amber-500/5 p-2 font-sans text-amber-800 dark:text-amber-200">
                           {t("routercard.declared_memory_differs_from_the_estimate_by_more_than_15")}
@@ -123,9 +123,9 @@
                         </div>
                       {/if}
                     </td>
-                    <td>{row.placementSingleMiB ? mib(row.placementSingleMiB) : t("routercard.not_set")}</td>
-                    <td>{row.estimated ? mib(row.vram) : t("routercard.unavailable_alt")}</td>
-                    <td>{secondCopyLabel(row, m.placementRuntime)}
+                    <td><span class="block font-sans text-muted-foreground @lg:hidden">{t("routercard.singlemib")}</span>{row.placementSingleMiB ? mib(row.placementSingleMiB) : t("routercard.not_set")}</td>
+                    <td><span class="block font-sans text-muted-foreground @lg:hidden">{t("routercard.estimate")}</span>{row.estimated ? mib(row.vram) : t("routercard.unavailable_alt")}</td>
+                    <td><span class="block font-sans text-muted-foreground @lg:hidden">{t("routercard.second_copy")}</span>{secondCopyLabel(row, m.placementRuntime)}
                       {#if manager}{@const mm = manager}<Button size="sm" variant="outline" disabled={mm.loading} onclick={() => mm.edit(row.id)}>{t("routercard.edit_model")}</Button>{/if}
                     </td>
                   </tr>
@@ -151,7 +151,7 @@
       <p class="text-xs text-muted-foreground">
         {t("routercard.capacity_reserves_memory_for_scheduling_runtime_memory_stays_in_ram_ev")}
       </p>
-      <ListCard label={t("modelscard.models")} count={rows.length} height="45dvh" rowsClass="@container scroll-pt-12">
+      <ListCard label={t("modelscard.models")} count={rows.length} height="45dvh" fill rowsClass="@container scroll-pt-12">
         {#snippet controls()}{#if d.rows.length > 8}<SettingsSearch bind:query />{/if}{/snippet}
         <table class="w-full text-left text-xs">
           <thead class="sticky top-0 z-1 bg-background text-muted-foreground">
