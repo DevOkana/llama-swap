@@ -350,7 +350,7 @@ routing:
 func TestSplit_SuggestedForConfiguredModels(t *testing.T) {
 	cfg := config.Config{Models: map[string]config.ModelConfig{}}
 	cfg.Routing.Router.Use = "capacity"
-	placement := &config.PlacementConfig{GPUs: splitGPUs(3600, 3600)}
+	placement := &config.PlacementConfig{GPUs: splitGPUs(3800, 3800)}
 	cfg.Routing.Router.Settings.Capacity = &config.CapacityConfig{Placement: placement}
 	file := filepath.Join(tempDir(t), "m.gguf")
 	if err := os.WriteFile(file, buildGGUF(t, []kv{
