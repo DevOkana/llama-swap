@@ -21,7 +21,15 @@ type proactiveRig struct {
 // opens its copy after three requests in 60 s; "b" fits only on an empty GPU.
 func newProactiveRig(t *testing.T, edit func(map[string]PlacementModel)) *proactiveRig {
 	t.Helper()
-	f := newFakePlacementEffects(fifoReplicaGPUs(placementNow, 2))
+	return newProactiveRigGPUs(t, 2, edit)
+}
+
+func newProactiveRigGPUs(t *testing.T, gpus int, edit func(map[string]PlacementModel)) *proactiveRig {
+	t.Helper()
+	f := newFakePlacementEffects(fifoReplicaGPUs(placementNow, gpus))
+	for i := range f.gpus {
+		f.gpus[i].Utilization = f.gpus[0].Utilization
+	}
 	f.stopConfirms = true
 	m := replicaModel(15*placementGiB, 2)
 	m.ProactiveRequests, m.ProactiveWindow = 3, time.Minute
@@ -119,6 +127,19 @@ func TestFIFO_ProactiveOpensCopyBeforeAnyoneWaits(t *testing.T) {
 		r.ask("m")
 	}
 	r.wantCopies(1, "both copies exist")
+}
+
+func TestFIFO_ProactiveSkipsBusySpareGPU(t *testing.T) {
+	for busy := range 3 {
+		r := newProactiveRigGPUs(t, 3, nil)
+		r.f.gpus[busy].Utilization.Percent = 30
+		r.heat()
+		r.wantCopies(1, "one spare GPU is unused")
+		primary, replica := r.f.starts[0].plan.GPUs[0], r.f.starts[1].plan.GPUs[0]
+		if replica == primary || replica == r.f.gpus[busy].UUID {
+			t.Fatalf("primary on %s, busy %s, copy on %s", primary, r.f.gpus[busy].UUID, replica)
+		}
+	}
 }
 
 func TestFIFO_ProactiveStaysClosed(t *testing.T) {

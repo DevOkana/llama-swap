@@ -33,14 +33,14 @@ func (s *FIFO) fanoutReplicaPlan(primary, canonical string, waiters int, now tim
 	if !allowed {
 		return Decision{}, false
 	}
-	decision, ok := s.spareReplicaPlan(canonical, now)
+	decision, ok := s.spareReplicaPlan(canonical, now, false)
 	decision.ReplicaReason = admissionReason
 	return decision, ok
 }
 
 // spareReplicaPlan plans a second copy of a single-GPU primary on a GPU that
 // nothing else uses or waits for. It never plans an eviction.
-func (s *FIFO) spareReplicaPlan(canonical string, now time.Time) (Decision, bool) {
+func (s *FIFO) spareReplicaPlan(canonical string, now time.Time, unused bool) (Decision, bool) {
 	p := s.placement
 	// A distributed instance is indivisible: never duplicate it with a
 	// single-GPU replica even when the logical model also has a single demand.
@@ -94,7 +94,7 @@ func (s *FIFO) spareReplicaPlan(canonical string, now time.Time) (Decision, bool
 	if maxAge <= 0 {
 		maxAge = defaultUtilizationMaxAge
 	}
-	gpu, ok := fanoutSpareGPU(snapshot, avail, model.Request, now, maxAge)
+	gpu, ok := fanoutSpareGPU(snapshot, avail, model.Request, now, maxAge, unused)
 	if !ok {
 		return Decision{}, false
 	}
@@ -137,8 +137,9 @@ func (s *FIFO) fanoutReplicaPlanForWaiters(primary, canonical string, waiters []
 // fanoutSpareGPU returns the lowest-ranked GPU that has no resident or
 // reservation, is not active, directly fits one single-GPU instance, and has a
 // fresh utilization sample. A stale sample makes its load comparison
-// untrustworthy, so it is skipped rather than guessed.
-func fanoutSpareGPU(snapshot Snapshot, avail []int64, req Request, now time.Time, maxAge time.Duration) (int, bool) {
+// untrustworthy, so it is skipped rather than guessed. With unused set, a GPU
+// that another program is working on is skipped too.
+func fanoutSpareGPU(snapshot Snapshot, avail []int64, req Request, now time.Time, maxAge time.Duration, unused bool) (int, bool) {
 	for _, gi := range gpuOrder(snapshot) {
 		if gpuActive(snapshot, gi) {
 			continue
@@ -150,6 +151,9 @@ func fanoutSpareGPU(snapshot Snapshot, avail []int64, req Request, now time.Time
 			continue
 		}
 		if !freshUtilization(snapshot.GPUs[gi].Utilization, now, maxAge) {
+			continue
+		}
+		if unused && snapshot.GPUs[gi].Utilization.Percent > 0 {
 			continue
 		}
 		return gi, true

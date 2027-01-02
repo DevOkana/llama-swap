@@ -4,7 +4,7 @@
   import { Input } from "$lib/components/ui/input";
   import { Switch } from "$lib/components/ui/switch";
   import { Button } from "$lib/components/ui/button";
-  import { displayValue, fieldChoices, fieldLabel, placement, placementGpus, type EditForm } from "$lib/modelEditor";
+  import { displayValue, earlyCopyOn, fieldChoices, fieldLabel, placement, placementGpus, type EditForm } from "$lib/modelEditor";
   import { fetchManualPlacement, placementStatus } from "../../stores/manualPlacement";
 
   let { form, draft = $bindable(), disabled = false }: { form: EditForm; draft: Record<string, string>; disabled?: boolean } = $props();
@@ -27,7 +27,7 @@
     const saved = form.values[placement.saved];
     draft[placement.saved] = on ? (saved === "0" ? "" : saved) : "0";
   }
-  const early = $derived(placement.early in draft && draft[placement.early] !== "0");
+  const early = $derived(earlyCopyOn(draft));
   function toggleEarly(on: boolean) {
     for (const key of [placement.early, placement.earlyWindow]) {
       draft[key] = !on ? "0" : form.values[key] === "0" ? "" : form.values[key];

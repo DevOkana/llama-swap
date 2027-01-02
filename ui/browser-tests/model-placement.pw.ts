@@ -143,6 +143,10 @@ test("the second copy can open before anyone waits", async ({ page }) => {
   await page.getByLabel("Recent requests to open the copy early").fill("5");
   await expect(review).toBeDisabled();
   await page.getByLabel("Period for counting those requests (seconds)").fill("120");
+  await page.getByLabel("Recent requests to open the copy early").fill("0");
+  await expect(early).toBeChecked();
+  await expect(review).toBeDisabled();
+  await page.getByLabel("Recent requests to open the copy early").fill("5");
   await review.click();
   const changes = JSON.parse((await page.getByTestId("changes").textContent()) ?? "{}");
   expect(changes["placement.replicaProactiveRequests"]).toBe("5");

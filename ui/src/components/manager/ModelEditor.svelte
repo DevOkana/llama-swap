@@ -12,6 +12,7 @@
     hasPlacement,
     placement,
     placementGpus,
+    earlyCopyOn,
     replicaFields,
     sections,
     type EditForm,
@@ -31,7 +32,8 @@
   const changes = $derived(changedFields(form.values, draft));
   const count = $derived(Object.keys(changes).length);
   let review = $state<EditReview>();
-  const replicaInvalid = $derived(draft[placement.replicas] === "2" && replicaFields.some(key => key in draft && draft[key] !== "auto" && !/^(0|[1-9][0-9]*)$/.test(draft[key])));
+  const replicaInvalid = $derived(draft[placement.replicas] === "2" && replicaFields.some(key => key in draft && draft[key] !== "auto" && !/^(0|[1-9][0-9]*)$/.test(draft[key])) ||
+    draft[placement.replicas] === "2" && earlyCopyOn(draft) && [placement.early, placement.earlyWindow].some(key => draft[key] === "0"));
   const savedInvalid = $derived(placement.saved in draft && !/^(0|[1-9][0-9]*)$/.test(draft[placement.saved]));
   let confirmDivergent = $state(false);
   // The fields stay disabled until the form has loaded, so focus waits for that.

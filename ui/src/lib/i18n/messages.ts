@@ -1770,7 +1770,7 @@ export const messages = {
   "manualplacementpanel.the_queue_threshold_permits_a_second_copy": { en: "The queue threshold permits a second copy.", es: "El umbral de cola permite una segunda copia." },
   "manualplacementpanel.recent_requests_opened_a_second_copy_early": { en: "Recent requests opened a second copy before anyone had to wait.", es: "Las peticiones recientes abrieron una segunda copia antes de que nadie esperase." },
   "manualplacementpanel.early_copy": { en: "Early: {recent} of {requests} requests in {seconds} s", es: "Antes de esperar: {recent} de {requests} peticiones en {seconds} s" },
-  "manualplacementpanel.early_copy_cooldown": { en: "Early: waiting {seconds} s since the last copy", es: "Antes de esperar: pausa de {seconds} s desde la última copia" },
+  "manualplacementpanel.early_copy_cooldown": { en: "Early: paused for {seconds} s more after the last copy", es: "Antes de esperar: en pausa {seconds} s más tras la última copia" },
   "manualplacementpanel.early_copy_history": { en: "Opened early {started} times, {unused} without being used.", es: "Abierta antes de esperar {started} veces, {unused} sin llegar a usarse." },
   "manualplacementpanel.estimated_time_savings_permit_a_second_copy": { en: "Estimated time savings permit a second copy.", es: "El ahorro de tiempo estimado permite una segunda copia." },
   "manualplacementpanel.waiting_for_the_selected_model_to_finish_loading": { en: "Waiting for the selected model to finish loading.", es: "Esperando a que termine de cargar el modelo seleccionado." },

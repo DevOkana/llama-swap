@@ -135,6 +135,11 @@ export function displayValue(key: string, value: string, gpus?: readonly { uuid:
 
 export const replicaFields = [placement.queue, placement.replicaTTL, placement.savings, placement.early, placement.earlyWindow] as readonly string[];
 
+// Opening early needs both values: zero in only one of them is not "off".
+export function earlyCopyOn(draft: Record<string, string>) {
+  return [placement.early, placement.earlyWindow].some((key) => key in draft && draft[key] !== "0");
+}
+
 export function changedFields(original: Record<string, string>, draft: Record<string, string>) {
   return Object.fromEntries(Object.entries(draft).filter(([key, value]) => value !== original[key] && (draft[placement.replicas] === "2" || !replicaFields.includes(key))));
 }

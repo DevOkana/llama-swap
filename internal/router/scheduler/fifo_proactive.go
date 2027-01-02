@@ -83,9 +83,9 @@ func (s *FIFO) startProactiveReplicas() {
 			primary.capacityPending || primary.verifiedSlots <= 0 || s.inFlight[canonical] < s.instanceCapacity(canonical, canonical) {
 			continue
 		}
-		decision, ok := s.spareReplicaPlan(canonical, now)
-		if !ok || !s.gpuUnused(decision.GPUs[0]) ||
-			s.hostPlan(HandlerReq{}, canonical, decision, Snapshot{}).Action != ActionLoad {
+		// A copy nobody asked for must not compete with other programs.
+		decision, ok := s.spareReplicaPlan(canonical, now, true)
+		if !ok || s.hostPlan(HandlerReq{}, canonical, decision, Snapshot{}).Action != ActionLoad {
 			continue
 		}
 		decision.ReplicaReason = ReasonReplicaProactive
@@ -94,17 +94,6 @@ func (s *FIFO) startProactiveReplicas() {
 		d.started++
 		s.logger.Infof("%s: opening a second copy of %s on %s ahead of demand", s.name, canonical, decision.GPUs[0])
 	}
-}
-
-// gpuUnused reports whether no process outside the scheduler is working on the
-// GPU. A copy nobody asked for must not compete with it.
-func (s *FIFO) gpuUnused(uuid string) bool {
-	gpus, ok := s.placement.gpuSnapshot()
-	if !ok {
-		return false
-	}
-	i := slices.IndexFunc(gpus, func(gpu GPU) bool { return gpu.UUID == uuid })
-	return i >= 0 && gpus[i].Utilization.Percent == 0
 }
 
 func (s *FIFO) proactiveStatus(canonical string, now time.Time) *ReplicaProactiveStatus {
