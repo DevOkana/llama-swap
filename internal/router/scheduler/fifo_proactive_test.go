@@ -264,6 +264,28 @@ func TestFIFO_ProactiveUnusedCopyCoolsDown(t *testing.T) {
 	r.wantCopies(2, "fresh demand after the cooldown")
 }
 
+func TestFIFO_ProactiveOpensWhenCooldownEnds(t *testing.T) {
+	r := newProactiveRig(t, nil)
+	r.heat()
+	r.s.OnSwapDone(r.f.done(ReplicaKey("m"), errors.New("boom")))
+	if delay, ok := r.s.NextPlacementDelay(); ok {
+		t.Fatalf("timer armed for %v without demand", delay)
+	}
+	r.advance(30 * time.Second)
+	for range 3 {
+		r.finish("m")
+		r.ask("m")
+	}
+	r.wantCopies(1, "cooldown")
+	delay, ok := r.s.NextPlacementDelay()
+	if !ok || delay != 30*time.Second {
+		t.Fatalf("delay=%v armed=%v", delay, ok)
+	}
+	r.advance(delay)
+	r.s.OnPlacementTimer()
+	r.wantCopies(2, "the cooldown ended with enough demand")
+}
+
 func TestFIFO_ProactiveFailureDoesNotLoopOrBlockQueue(t *testing.T) {
 	r := newProactiveRig(t, func(m map[string]PlacementModel) { v := m["m"]; v.ReplicaQueueThreshold = 1; m["m"] = v })
 	r.heat()
@@ -297,7 +319,7 @@ func TestFIFO_ProactiveCopyYieldsToOtherModel(t *testing.T) {
 			t.Fatalf("last load=%s want b", last.model)
 		}
 		r.finish("m")
-		if got := lastGrant(t, r.f); got.req.Respond != late.Respond || got.model != "m" {
+		if got := lastGrant(t, r.f); got.req.RequestID != late.RequestID || got.model != "m" {
 			t.Fatalf("late request granted on %s", got.model)
 		}
 	})
