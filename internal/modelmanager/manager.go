@@ -1551,6 +1551,9 @@ func (m *Manager) handleRegister(w http.ResponseWriter, r *http.Request, actor s
 		return
 	}
 	m.audit(actor, "register", map[string]any{"model": p.Name, "group": p.Group, "cmd": p.Cmd, "backup": backup})
+	if release, ok := r.Context().Value(reloadReleaseKey{}).(func()); ok {
+		release()
+	}
 	if err := m.awaitReload(generation, func(c config.Config) bool {
 		return registerPlanPresent(c, candidate, p, req) && reflect.DeepEqual(c.Routing, candidate.Routing)
 	}); err != nil {

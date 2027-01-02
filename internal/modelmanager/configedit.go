@@ -182,6 +182,16 @@ func backupConfig(path string, raw []byte) (string, error) {
 	return f.Name(), nil
 }
 func (m *Manager) version() uint64 { m.mu.RLock(); defer m.mu.RUnlock(); return m.generation }
+
+type reloadReleaseKey struct{}
+
+// WithReloadRelease tells the manager how a request stops being one that a
+// reload waits for. Registration answers after the reload it causes, so each
+// would otherwise wait for the other.
+func WithReloadRelease(ctx context.Context, release func()) context.Context {
+	return context.WithValue(ctx, reloadReleaseKey{}, release)
+}
+
 func (m *Manager) awaitReload(generation uint64, done func(config.Config) bool) error {
 	if m.reload != nil {
 		go m.reload()
