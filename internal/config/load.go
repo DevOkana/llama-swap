@@ -104,6 +104,10 @@ func loadConfigFromReader(r io.Reader, resolveAutomaticPlacement bool, fallback 
 		return Config{}, fmt.Errorf("globalTTL must be >= 0")
 	}
 
+	if err := ValidateExtraListen(config.ExtraListen); err != nil {
+		return Config{}, err
+	}
+
 	if config.UnloadTimeout < 0 {
 		return Config{}, fmt.Errorf("unloadTimeout must be >= 0")
 	}
