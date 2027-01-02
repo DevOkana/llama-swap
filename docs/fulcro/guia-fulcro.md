@@ -31,6 +31,13 @@ placement usan la parada asíncrona cuando el router proporciona ese mecanismo.
 
 ## 3. Capacidad y salud de GPU
 
+El reparto automático solo admite GPU NVIDIA y se ha probado con dos Tesla P40.
+Sin `nvidia-smi` no carga ningún modelo: con capacidad automática la
+configuración se rechaza, y con `capacityMiB` fijo las peticiones esperan y
+terminan en un 503 `queue_timeout`. Para tarjetas AMD, Intel o Vulkan usa los
+grupos, o `capacity` con `pools` y sin `placement`, y elige el dispositivo en el
+comando de cada modelo.
+
 Se pueden enumerar UUID o dejar que el arranque detecte las GPU NVIDIA. Si se
 omite `capacityMiB`, el presupuesto se obtiene del driver como memoria total
 menos memoria reservada; un valor explícito permanece como presupuesto fijado.
