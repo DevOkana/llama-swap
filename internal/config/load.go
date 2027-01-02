@@ -15,7 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-var placementDriverQuery = hw.QueryNvidiaPlacement
+var placementDriverQuery = hw.QueryPlacement
 
 // LoadConfigFromReader expands macros, applies defaults, and validates the
 // configuration, normalizing legacy and selected router settings.
@@ -463,7 +463,7 @@ func resolveAutomaticPlacementGPUs(parent context.Context, placement *PlacementC
 	defer cancel()
 	detected, err := placementDriverQuery(ctx)
 	if err != nil {
-		return fmt.Errorf("automatic GPU capacity requires a healthy NVIDIA driver: %w", err)
+		return fmt.Errorf("automatic GPU capacity requires a healthy NVIDIA or AMD driver: %w", err)
 	}
 	byUUID := make(map[string]hw.NvidiaPlacementGPU, len(detected))
 	for _, gpu := range detected {

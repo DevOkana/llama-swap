@@ -57,6 +57,14 @@ func (h *handoverRig) serve(r *Capacity, model string) {
 	require.Equal(h, http.StatusOK, w.Code)
 }
 
+// requireLaunches waits for the count: the fake upstream answers before the
+// script it stands for has written its line.
+func (h *handoverRig) requireLaunches(want int, msg ...any) {
+	h.Helper()
+	require.Eventually(h, func() bool { return len(fileLines(h.T, h.launches)) >= want }, 5*time.Second, 5*time.Millisecond, msg...)
+	require.Len(h, fileLines(h.T, h.launches), want, msg...)
+}
+
 func (h *handoverRig) replace(old *Capacity, conf config.Config) (*Capacity, []string) {
 	h.Helper()
 	r, err := NewCapacityReplacing(conf, newPlacementLogs(h.T), nil, old)
@@ -77,6 +85,7 @@ func TestRouterHandover_KeepsUnchangedModelLoaded(t *testing.T) {
 	old := newPlacementCapacity(t, h.conf)
 	h.serve(old, "a")
 	h.serve(old, "b")
+	h.requireLaunches(2)
 	a, b := pidOf(old, "a"), pidOf(old, "b")
 
 	conf := h.edited("b", func(m *config.ModelConfig) { m.Cmd += " -c 4096" })
@@ -87,7 +96,7 @@ func TestRouterHandover_KeepsUnchangedModelLoaded(t *testing.T) {
 	require.Equal(t, map[string]process.ProcessState{"a": process.StateReady}, r.RunningModels())
 
 	h.serve(r, "a")
-	require.Len(t, fileLines(t, h.launches), 2, "a was started again")
+	h.requireLaunches(2, "a was started again")
 	h.serve(r, "b")
 	require.Equal(t, a, pidOf(r, "a"), "b must use the GPU a leaves free")
 	require.NotEqual(t, b, pidOf(r, "b"))
@@ -117,9 +126,9 @@ func TestRouterHandover_SurvivesSeveralReloads(t *testing.T) {
 		r, kept = h.replace(r, h.edited("b", func(m *config.ModelConfig) { m.Cmd += fmt.Sprintf(" -c %d", i+1) }))
 		require.Equal(t, []string{"a"}, kept)
 		h.serve(r, "b")
+		h.requireLaunches(i + 2)
 	}
 	require.Equal(t, pid, pidOf(r, "a"))
-	require.Len(t, fileLines(t, h.launches), 4)
 }
 
 func TestRouterHandover_ReloadStops(t *testing.T) {

@@ -77,9 +77,10 @@ func NewCapacityReplacing(conf config.Config, logs *logmon.Group, metrics Metric
 	launch := conf.Models
 	var shared map[string]bool
 	if placementEnabled {
+		gpuIDs := capacity.Placement.GPUIDs()
 		for _, id := range slices.Sorted(maps.Keys(conf.Models)) {
 			model := conf.Models[id]
-			if err := process.ValidateGPUCommandForGPUs(model, len(capacity.Placement.GPUs)); err != nil {
+			if err := process.ValidateGPUCommandForGPUs(model, gpuIDs); err != nil {
 				return nil, fmt.Errorf("model %q: %w", id, err)
 			}
 			args, _ := model.SanitizedCommand()
@@ -164,7 +165,7 @@ func NewCapacityReplacing(conf config.Config, logs *logmon.Group, metrics Metric
 			placementConfig.GPUs = placementGPUsWithMetrics(placementConfig.GPUs, metrics)
 		}
 		baseGPUs := placementConfig.GPUs
-		driverSource = &placementDriverSource{base: baseGPUs, query: hw.QueryNvidiaPlacementFor, warnf: logs.ProxyLogs.Warnf}
+		driverSource = &placementDriverSource{base: baseGPUs, query: hw.QueryPlacementFor, warnf: logs.ProxyLogs.Warnf}
 		driverSource.instanceIDs = func() map[int]string {
 			owned := make(map[int]string, len(processes))
 			for id, proc := range processes {

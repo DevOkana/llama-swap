@@ -25,8 +25,9 @@ var reGPUUUID = regexp.MustCompile(`(?i)^GPU-([0-9a-f]{8})-([0-9a-f]{4})-([0-9a-
 // "GPU-12345678-1234-1234-1234-123456789abc".
 //
 // The UUID comes from Device.VendorUUID, or from a "uuid:" Device.ID when the
-// monitor had no vendor UUID. Devices identified only by index, name or a PCI
-// address are ignored: those are not stable GPU identities.
+// monitor had no vendor UUID. A GPU with a PCI address and no UUID is keyed by
+// "PCI-<address>". Devices identified only by index or name are ignored: those
+// are not stable GPU identities.
 //
 // Only gpu.util readings from a GPU device, in percent, with a finite value
 // between 0 and 100 and a non-zero time, are used. The newest sample wins;
@@ -46,6 +47,9 @@ func GPUUtilizationByUUID(metrics []Metric) map[string]GPUUtilization {
 		uuid := canonicalGPUUUID(device.VendorUUID)
 		if uuid == "" && hasUUIDPrefix(device.ID) {
 			uuid = canonicalGPUUUID(device.ID)
+		}
+		if address, ok := strings.CutPrefix(device.ID, "pci:"); ok && uuid == "" && device.VendorUUID == "" {
+			uuid = "PCI-" + address
 		}
 		if uuid == "" {
 			continue

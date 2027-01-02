@@ -218,8 +218,9 @@ func runValidate(configPath, configDir string, out io.Writer) int {
 	}
 	capacity := cfg.Routing.Router.Settings.Capacity
 	if cfg.Routing.Router.Use == "capacity" && capacity != nil && capacity.Placement != nil {
+		gpus := capacity.Placement.GPUIDs()
 		for _, id := range slices.Sorted(maps.Keys(cfg.Models)) {
-			if err := process.ValidateGPUCommandForGPUs(cfg.Models[id], len(capacity.Placement.GPUs)); err != nil {
+			if err := process.ValidateGPUCommandForGPUs(cfg.Models[id], gpus); err != nil {
 				fmt.Fprintf(out, "config validation failed: model %q: %v\n", id, err)
 				return 1
 			}

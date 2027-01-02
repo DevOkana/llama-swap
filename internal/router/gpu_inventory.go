@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mostlygeek/llama-swap/internal/config"
 	"github.com/mostlygeek/llama-swap/internal/hw"
 )
 
@@ -96,6 +97,17 @@ func probeConfiguredNvidiaDetailed(ctx context.Context, uuids []string) (map[str
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
+	}
+	return found, true, nil
+}
+
+func probePCIGPUs(_ context.Context, ids []string) (map[string]gpuProbeStatus, bool, error) {
+	found := make(map[string]gpuProbeStatus, len(ids))
+	for _, id := range ids {
+		found[id] = gpuProbeOnline
+		if hw.ProbePCIGPU(id) != nil {
+			found[id] = gpuProbeExplicitError
+		}
 	}
 	return found, true, nil
 }
@@ -269,16 +281,20 @@ func (m *gpuInventoryMonitor) Start(ctx context.Context, onChange func()) {
 
 func (b *baseRouter) startGPUInventoryMonitor() {
 	var uuids []string
+	probe := probeConfiguredNvidiaDetailed
 	for _, gpu := range b.placementGPUs {
-		if strings.HasPrefix(gpu.UUID, "GPU-") {
-			uuids = append(uuids, gpu.UUID)
+		if config.IsPCIGPU(gpu.UUID) {
+			probe = probePCIGPUs
+		} else if !strings.HasPrefix(gpu.UUID, "GPU-") {
+			continue
 		}
+		uuids = append(uuids, gpu.UUID)
 	}
 	if len(uuids) == 0 {
 		return
 	}
 	monitor := newGPUInventoryMonitor(uuids, func(ctx context.Context) (map[string]gpuProbeStatus, bool, error) {
-		return probeConfiguredNvidiaDetailed(ctx, uuids)
+		return probe(ctx, uuids)
 	})
 	b.gpuMonitor.Store(monitor)
 	monitor.Start(b.shutdownCtx, func() { b.handleGPUInventoryChange() })

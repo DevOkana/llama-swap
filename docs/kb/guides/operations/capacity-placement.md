@@ -12,7 +12,7 @@ updated: 2027-01-02
 Enable `routing.router.use: capacity` and configure
 `routing.router.settings.capacity.placement` to place local processes against
 per-GPU budgets. Omitted GPU lists or individual capacities are resolved from
-NVIDIA driver detection at startup. An explicit `capacityMiB` is an operator
+the GPU driver at startup. An explicit `capacityMiB` is an operator
 budget; `marginMiB` and external usage reduce the space available for new
 loads. A device error or a stale reading blocks new loads on the affected GPU.
 When `nvidia-smi` is only slow, the last good reading is used for up to 27
@@ -120,25 +120,55 @@ throughput assumptions are built into the scheduler.
 
 ## Supported GPUs
 
-Placement supports NVIDIA GPUs only. It was tested with two Tesla P40 cards;
-NVIDIA cards of different sizes are budgeted one by one but have not been tested
-together. AMD, Intel, Vulkan and GPUs that share memory with the system are not
-supported.
+| GPU | State |
+| --- | --- |
+| NVIDIA | Supported. Tested with two Tesla P40 cards; cards of different sizes are budgeted one by one but have not been tested together. |
+| AMD through Vulkan, Linux | Beta. One model runs on one GPU. |
+| AMD through ROCm, Intel, other systems | Not supported. |
 
-It reads capacity, use and health from `nvidia-smi`, and starts each
-`llama-server` with `CUDA_VISIBLE_DEVICES` and `--device CUDA0`. What to expect
-without them:
+**NVIDIA.** Capacity, use and health come from `nvidia-smi`, and each
+`llama-server` starts with `CUDA_VISIBLE_DEVICES` and `--device CUDA0`.
 
-- **No `nvidia-smi` and automatic capacity:** the configuration is rejected with
-  `automatic GPU capacity requires a healthy NVIDIA driver`.
-- **No `nvidia-smi` and a fixed `capacityMiB`:** the configuration is valid, but
-  no model loads. Requests wait and end with a 503 `queue_timeout`, and
-  `/api/placement` reports `driver sample failed: nvidia-smi not available`. A
-  fixed capacity replaces the budget, not the driver.
-- **A `llama-server` built for another backend:** it refuses `--device CUDA0` and
+**AMD through Vulkan (beta).** Capacity, use and the memory of each process come
+from the files of the `amdgpu` driver, without extra tools. GPUs are named by PCI
+address:
+
+```yaml
+routing:
+  router:
+    use: capacity
+    settings:
+      capacity:
+        placement:
+          gpus:
+            - uuid: PCI-0000:03:00.0
+```
+
+`ls -l /sys/class/drm/card*/device` shows the address. Each `llama-server` starts
+with `DRI_PRIME` and `--device Vulkan0`, so it needs a Vulkan build, and Mesa with
+its device select layer, which most distributions install with the Vulkan driver.
+Limits of the beta:
+
+- `splitMiB` and NVIDIA and AMD GPUs in one configuration are rejected.
+- Without the Mesa layer, a system with several GPUs can start a model on the
+  wrong one.
+- An integrated GPU is budgeted by the memory the firmware reserves for it, not
+  by the system memory it can also borrow.
+- Stable Diffusion, Whisper and other servers receive `DRI_PRIME` too, which only
+  selects the GPU for their Vulkan builds.
+
+What to expect when something is missing:
+
+- **No driver and automatic capacity:** the configuration is rejected with
+  `automatic GPU capacity requires a healthy NVIDIA or AMD driver`.
+- **No driver and a fixed `capacityMiB`:** the configuration is valid, but no
+  model loads. Requests wait and end with a 503 `queue_timeout`, and
+  `/api/placement` reports `driver sample failed`. A fixed capacity replaces the
+  budget, not the driver.
+- **A `llama-server` built for another backend:** it refuses the `--device` and
   does not start, so a model never runs on a GPU that was not planned.
-- **`--device`, `HIP_VISIBLE_DEVICES`, `ROCR_VISIBLE_DEVICES`,
-  `ZE_AFFINITY_MASK` or `ONEAPI_DEVICE_SELECTOR` in a model with placement:** the
+- **`--device` or a variable that selects GPUs, such as `HIP_VISIBLE_DEVICES`,
+  `GGML_VK_VISIBLE_DEVICES` or `DRI_PRIME`, in a model with placement:** the
   configuration is rejected.
 
 For other GPUs, use `routing.router.use: group`, or `capacity` with `pools` and

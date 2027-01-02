@@ -31,19 +31,24 @@ placement usan la parada asíncrona cuando el router proporciona ese mecanismo.
 
 ## 3. Capacidad y salud de GPU
 
-El reparto automático solo admite GPU NVIDIA y se ha probado con dos Tesla P40.
-Sin `nvidia-smi` no carga ningún modelo: con capacidad automática la
-configuración se rechaza, y con `capacityMiB` fijo las peticiones esperan y
-terminan en un 503 `queue_timeout`. Para tarjetas AMD, Intel o Vulkan usa los
-grupos, o `capacity` con `pools` y sin `placement`, y elige el dispositivo en el
-comando de cada modelo.
+El reparto automático admite GPU NVIDIA, probado con dos Tesla P40, y en fase
+beta GPU AMD en Linux mediante Vulkan. Las AMD se nombran por su dirección PCI
+(`PCI-0000:03:00.0`), cada modelo usa una sola y no se mezclan con NVIDIA. Hace
+falta un `llama-server` compilado con Vulkan y la capa de selección de Mesa. Una
+GPU integrada se presupuesta por la memoria que le reserva el firmware.
 
-Se pueden enumerar UUID o dejar que el arranque detecte las GPU NVIDIA. Si se
+Sin driver no carga ningún modelo: con capacidad automática la configuración se
+rechaza, y con `capacityMiB` fijo las peticiones esperan y terminan en un 503
+`queue_timeout`. Para Intel o ROCm usa los grupos, o `capacity` con `pools` y
+sin `placement`, y elige el dispositivo en el comando de cada modelo.
+
+Se pueden enumerar UUID o dejar que el arranque detecte las GPU. Si se
 omite `capacityMiB`, el presupuesto se obtiene del driver como memoria total
 menos memoria reservada; un valor explícito permanece como presupuesto fijado.
 `marginMiB` y `externalMiB` expresan reservas adicionales en MiB.
 
-El sondeo del driver obtiene memoria usada y procesos mediante `nvidia-smi`.
+El sondeo del driver obtiene memoria usada y procesos mediante `nvidia-smi`, o
+los ficheros del driver `amdgpu`.
 La lectura de cada GPU se hace concurrentemente y comparte un plazo acotado;
 una muestra fallida o antigua puede impedir nuevas cargas en la GPU afectada. Antes
 de la primera muestra no se informa que el UUID falte. El monitor de inventario

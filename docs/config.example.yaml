@@ -929,7 +929,10 @@ routing:
       #     gpu1: 24000
 
       # placement: per-GPU budgets; only used with router.use: capacity.
-      # - omit gpus to detect NVIDIA GPUs and their capacity from the driver.
+      # - omit gpus to detect the GPUs and their capacity from the driver:
+      #   NVIDIA or, without an NVIDIA driver, AMD on Linux.
+      # - AMD GPUs run through Vulkan (beta) and are named by PCI address, for
+      #   example PCI-0000:03:00.0. They cannot be mixed with NVIDIA GPUs.
       # - omit capacityMiB for an entry to detect only that GPU's capacity.
       # - explicit capacityMiB values keep overriding the driver capacity.
       # - new loads stop on a card when fresh driver memory data is unavailable.

@@ -482,6 +482,11 @@ func (b *baseRouter) inflightGPUIDs(ctx context.Context, physicalID string) []st
 	if !ok {
 		return nil
 	}
+	for _, entry := range model.Env {
+		if id, ok := config.SelectedGPU(entry); ok && config.IsPCIGPU(id) {
+			return []string{id}
+		}
+	}
 	devices := cudaVisibleDevices(model.Env, "", false)
 	uuids := devices[:0]
 	for _, device := range devices {
