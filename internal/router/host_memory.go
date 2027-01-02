@@ -2,6 +2,7 @@ package router
 
 import (
 	"io/fs"
+	"math"
 	"os"
 	"path"
 	"strconv"
@@ -81,7 +82,9 @@ func hostRSS(root fs.FS, owners map[int]string) map[string]scheduler.HostUse {
 			continue
 		}
 		m := memoryFields(root, "proc/"+e.Name()+"/status")
-		parents[pid] = int(m["PPid"])
+		if parent := m["PPid"]; parent <= math.MaxInt32 {
+			parents[pid] = int(parent)
+		}
 		rss[pid] = scheduler.HostUse{
 			Held: (m["RssAnon"] + m["RssShmem"]) * 1024,
 			// Mapped weights are also RssFile, so count no more than the libraries.
