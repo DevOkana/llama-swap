@@ -118,6 +118,7 @@ func NewFIFO(name string, logger *logmon.Monitor, planner Swapper, cfg config.Fi
 func (s *FIFO) OnRequest(req HandlerReq) {
 	if s.placement != nil {
 		s.onRequestPlacement(req)
+		s.startProactiveReplicas()
 		return
 	}
 
@@ -211,6 +212,7 @@ func (s *FIFO) spareLoadError(modelID string) error {
 func (s *FIFO) OnCancel(req HandlerReq) {
 	if s.placement != nil {
 		s.onCancelPlacement(req)
+		s.startProactiveReplicas()
 		return
 	}
 
@@ -265,6 +267,7 @@ func (s *FIFO) OnCancel(req HandlerReq) {
 func (s *FIFO) OnSwapDone(ev SwapDone) {
 	if s.placement != nil {
 		s.onSwapDonePlacement(ev)
+		s.startProactiveReplicas()
 		return
 	}
 
@@ -292,6 +295,7 @@ func (s *FIFO) OnSwapDone(ev SwapDone) {
 func (s *FIFO) OnServeDone(ev ServeDoneEvent) {
 	if s.placement != nil {
 		s.onServeDonePlacement(ev)
+		s.startProactiveReplicas()
 		return
 	}
 
@@ -309,6 +313,7 @@ func (s *FIFO) OnServeDone(ev ServeDoneEvent) {
 func (s *FIFO) OnUnload(targets []string, timeout time.Duration) {
 	if s.placement != nil {
 		s.onUnloadPlacement(targets, timeout)
+		s.startProactiveReplicas()
 		return
 	}
 

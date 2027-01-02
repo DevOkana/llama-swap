@@ -14,6 +14,9 @@ never device indices.
   plus `splitGPUs` when its memory vector supports a split policy and
   `savesContexts` when it has `placement.savedContextsMiB`. `contextsInRAM`
   is the value of that setting, absent for a backend that does not have it.
+  `replicaProactive`, present when the model opens its copy early, has the
+  `recentRequests` counted towards `requests` in `windowSeconds`, the
+  `cooldownSeconds` left, and how many copies were `started` and `unused`.
 - `gpus`: UUID, configured capacity, scheduler used bytes, claim/reservation
   bytes, effective remaining bytes, external memory, memory freshness and
   availability; utilization can be `null` when unknown.
@@ -35,11 +38,12 @@ Replica placement adds the following stable reason codes.
 | `replica-insufficient-savings` | The queue override does not apply and measured ETA savings do not exceed the configured minimum. |
 | `replica-no-empty-gpu` | No eligible empty GPU is available for the second copy. |
 | `replica-queue-threshold` | The waiting request count reached the configured threshold and permits a second copy. |
+| `replica-proactive-threshold` | The copy opened before any request waited, because the first copy was full and recent requests reached `replicaProactiveRequests`. |
 | `replica-eta-savings` | Estimated ETA savings exceed the configured minimum and permit a second copy. |
 
-The first three codes describe pending requests. The last two identify the
-admission policy on the replica instance and may appear in pending placement
-decisions. Clients should retain the server-provided `reason` as a fallback
+The first three codes describe pending requests. The others identify the
+admission policy on the replica instance; the queue and ETA codes may also
+appear in pending placement decisions. Clients should retain the server-provided `reason` as a fallback
 for unrecognized request codes.
 
 This is a read-only snapshot and does not reserve capacity. Driver samples

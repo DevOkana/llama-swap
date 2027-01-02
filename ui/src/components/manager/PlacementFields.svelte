@@ -27,6 +27,12 @@
     const saved = form.values[placement.saved];
     draft[placement.saved] = on ? (saved === "0" ? "" : saved) : "0";
   }
+  const early = $derived(placement.early in draft && draft[placement.early] !== "0");
+  function toggleEarly(on: boolean) {
+    for (const key of [placement.early, placement.earlyWindow]) {
+      draft[key] = !on ? "0" : form.values[key] === "0" ? "" : form.values[key];
+    }
+  }
   function setPolicy(mode: string) {
     draft[placement.policyMode] = mode;
     if (!(placement.policyGpus in draft)) return;
@@ -96,6 +102,27 @@
         {@render copyRule(placement.replicaTTL, t("modeleditor.close_it"), t("modeleditor.after_idle"), t("modeleditor.seconds"))}
         {#if draft[placement.queue] === "auto" || draft[placement.queue] === "0"}
           {@render copyRule(placement.savings, t("modeleditor.minimum_saving"), t("modeleditor.at_least"), t("modeleditor.seconds"))}
+        {/if}
+        {#if placement.early in form.values}
+          <div class="space-y-2 border-t pt-3">
+            <div class="flex items-start justify-between gap-4">
+              <div class="space-y-1">
+                <label for="early-copy-switch" class="text-xs">{t("modeleditor.open_it_early")}</label>
+                <p id="early-copy-hint" class="text-xs text-muted-foreground">{t("modeleditor.open_it_early_hint")}</p>
+              </div>
+              <Switch id="early-copy-switch" class="mt-0.5" {disabled} aria-describedby="early-copy-hint" checked={early} onCheckedChange={toggleEarly} />
+            </div>
+            {#if early}
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                {#each [[placement.early, t("modeleditor.requests_in")], [placement.earlyWindow, t("modeleditor.seconds")]] as [key, unit]}
+                  <label class="flex items-center gap-2">
+                    <Input class="h-8 w-20 tabular-nums" type="text" inputmode="numeric" aria-label={fieldLabel(key)} aria-invalid={!/^[1-9][0-9]*$/.test(draft[key]) || undefined} bind:value={draft[key]} />
+                    <span class="text-muted-foreground">{unit}</span>
+                  </label>
+                {/each}
+              </div>
+            {/if}
+          </div>
         {/if}
       </div>
     {/if}

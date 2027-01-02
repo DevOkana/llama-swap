@@ -1090,3 +1090,29 @@ models:
 	require.NoError(t, err)
 	require.Equal(t, "llama-server", out["m"].Cmd)
 }
+
+func TestConfig_PlacementProactiveReplica(t *testing.T) {
+	base := ModelPlacement{SingleMiB: 1, MaxReplicas: 2, ReplicaProactiveRequests: 5, ReplicaProactiveWindowSeconds: 60}
+	for name, tc := range map[string]struct {
+		edit func(*ModelPlacement)
+		want string
+	}{
+		"valid":     {func(*ModelPlacement) {}, ""},
+		"off":       {func(p *ModelPlacement) { p.ReplicaProactiveRequests, p.ReplicaProactiveWindowSeconds = 0, 0 }, ""},
+		"no window": {func(p *ModelPlacement) { p.ReplicaProactiveWindowSeconds = 0 }, "must be set together"},
+		"no count":  {func(p *ModelPlacement) { p.ReplicaProactiveRequests = 0 }, "must be set together"},
+		"one copy":  {func(p *ModelPlacement) { p.MaxReplicas = 1 }, "requires placement.maxReplicas: 2"},
+		"protected": {func(p *ModelPlacement) { p.Protected = true }, "placement.protected"},
+		"too many":  {func(p *ModelPlacement) { p.ReplicaProactiveRequests = maxProactiveRequests + 1 }, "between 0 and"},
+		"negative":  {func(p *ModelPlacement) { p.ReplicaProactiveWindowSeconds = -1 }, "must be nonnegative"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := base
+			tc.edit(&p)
+			err := validateModelPlacement("m", &p, map[string]int64{"GPU-a": 10, "GPU-b": 10})
+			if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+				t.Fatalf("err=%v want %q", err, tc.want)
+			}
+		})
+	}
+}

@@ -251,6 +251,20 @@
                     "default": "auto",
                     "description": "Replica idle timeout. Omitted, auto and 0 inherit the model TTL. Positive seconds override it."
                 },
+                "replicaProactiveRequests": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "default": 0,
+                    "description": "Open the second copy before a request has to wait, once the first copy is full and the model got this many requests within replicaProactiveWindowSeconds. 0 disables it. Requires maxReplicas: 2 and an empty, unused GPU; cannot be used with protected."
+                },
+                "replicaProactiveWindowSeconds": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9223372036,
+                    "default": 0,
+                    "description": "Period in which replicaProactiveRequests are counted, and the wait before another early copy after one ends. Set together with replicaProactiveRequests."
+                },
                 "maxContextTokens": {
                     "type": "integer",
                     "minimum": 0,
