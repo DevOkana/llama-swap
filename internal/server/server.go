@@ -652,6 +652,8 @@ func (s *Server) routes() {
 	rt.handleFunc("GET /api/hardware", grant.Operator, s.handleAPIHardware)
 	if s.cfg.Routing.Router.Use == "capacity" && s.cfg.Routing.Router.Settings.Capacity != nil && s.cfg.Routing.Router.Settings.Capacity.Placement != nil {
 		rt.handleFunc("GET /api/placement", grant.Operator, s.handleAPIPlacementStatus)
+		rt.handleFunc("GET /api/placement/contexts", grant.Operator, s.handleAPISavedContexts)
+		rt.handleFunc("DELETE /api/placement/contexts", grant.Operator, s.handleAPIDeleteSavedContexts)
 		rt.handleFunc("PUT /api/placement/policy", grant.Operator, s.handleAPIPlacementPolicy)
 		rt.handleFunc("POST /api/placement/move/preview", grant.Operator, s.handleAPIPlacementMovePreview)
 		rt.handleFunc("POST /api/placement/move", grant.Operator, s.handleAPIPlacementMove)

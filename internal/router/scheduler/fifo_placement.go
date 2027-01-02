@@ -27,6 +27,8 @@ type PlacementModel struct {
 	LlamaServer bool
 	// SavesContexts lets contexts that lose their slot be saved and restored.
 	SavesContexts bool
+	// ContextsInRAM is nil for a backend without the setting.
+	ContextsInRAM *bool
 	AwaitBackend  bool
 	// MaxReplicas opts into a second replica of this logical model. Zero (or
 	// one) is the legacy single-copy behavior; values above two are rejected
@@ -38,7 +40,6 @@ type PlacementModel struct {
 	ReplicaSavingsExplicitZero bool
 	ReplicaMinSavings          time.Duration
 	ReplicaQueueAuto           bool
-	ReplicaTTLAuto             bool
 	ReplicaQueueThreshold      int
 	ReplicaTTL                 time.Duration
 	// TTL is the idle time after the last completed request before this
@@ -95,6 +96,7 @@ type PlacementConfig struct {
 // after it sees the committed capacity. It stays recorded until OnSwapDone (or
 // unload/shutdown) even when all its waiters cancel.
 type placementResident struct {
+	unknownHost         bool
 	key                 string
 	logicalID           string
 	signature           ProcessSignature
@@ -158,6 +160,7 @@ type placementServiceStart struct {
 // placementState is immutable config plus the mutable resident accounting. It
 // is owned by FIFO and touched only on the serialized event loop.
 type placementState struct {
+	host        hostMemory
 	cfg         PlacementConfig
 	planner     PhysicalPlanner
 	effects     PlacementEffects
@@ -673,6 +676,10 @@ func (s *FIFO) applyPlacementDecision(req HandlerReq, canonical string, decision
 		s.logger.Debugf("%s: queuing %s (%s)", s.name, canonical, decision.Reason)
 		return true
 	case ActionWait:
+		if decision.Reason == ReasonHostMemory {
+			s.armPlacementRetry(now)
+			return true
+		}
 		s.maybeDrainReplicaFor(canonical, req.ContextTokens, now)
 		s.logger.Debugf("%s: queuing %s (%s)", s.name, canonical, decision.Reason)
 		return true
@@ -716,6 +723,7 @@ func (s *FIFO) startPlacementLoadWaiters(waiters []HandlerReq, canonical, physic
 	signature := model.Request.Signature
 	signature.Context = decision.Context
 	p.residents[physical] = &placementResident{
+		unknownHost:         p.host.peaks[canonical][signature.Context] == 0,
 		key:                 physical,
 		logicalID:           canonical,
 		signature:           signature,
@@ -916,6 +924,12 @@ func (s *FIFO) placementVictimizes(instanceKey string) bool {
 // copy; per-process limits are enforced when a request is granted.
 func (s *FIFO) admitCanonical(req HandlerReq, canonical string) bool {
 	if s.reserved[canonical] >= s.logicalLimit(canonical) {
+		// A retry can arrive before OnCancel frees the place of the caller that left.
+		for _, gone := range s.cancelledWaiters(canonical) {
+			s.onCancelPlacement(gone)
+		}
+	}
+	if s.reserved[canonical] >= s.logicalLimit(canonical) {
 		s.rejectAdmission(req, swaputil.ConcurrencyLimitError{})
 		return false
 	}
@@ -924,6 +938,24 @@ func (s *FIFO) admitCanonical(req HandlerReq, canonical string) bool {
 	}
 	s.reserved[canonical]++
 	return true
+}
+
+// cancelledWaiters lists the disconnected callers still holding an admission
+// for canonical, whether queued or waiting for a load.
+func (s *FIFO) cancelledWaiters(canonical string) []HandlerReq {
+	var gone []HandlerReq
+	collect := func(waiters []HandlerReq) {
+		for _, req := range waiters {
+			if reqCancelled(req) && s.placement.canonical(req.Model) == canonical {
+				gone = append(gone, req)
+			}
+		}
+	}
+	collect(s.queued)
+	for _, sw := range s.active {
+		collect(sw.waiters)
+	}
+	return gone
 }
 
 // instanceCapacity is physical execution capacity; physical is reserved for
@@ -1332,6 +1364,7 @@ func (s *FIFO) onSwapDonePlacement(ev SwapDone) {
 			}
 		case processReady:
 			resident.state = InstanceReady
+			s.placement.host.onLoaded(ev.ModelID)
 			slots := ev.Slots
 			if slots == 0 {
 				slots = resident.pendingSlots

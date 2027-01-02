@@ -34,7 +34,7 @@ test("two-GPU settings show per-card budgets and Automatic Fulcro placement", as
   await expect(page.getByText("Total: 48.0 GiB")).toBeVisible();
   await expect(page.getByText(/complete model must fit on one card/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Automatic (Fulcro)" })).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Group" })).toHaveCount(0);
+  await expect(page.getByRole("columnheader", { name: "Group" })).toBeVisible();
   await expect(page.getByText("8,000 MiB")).toBeVisible();
   await expect(placementView.getByText("Loaded models: qwen")).toBeVisible();
   await expect(placementView.getByText("Measured use: 7,000 MiB")).toBeVisible();

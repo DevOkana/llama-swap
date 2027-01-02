@@ -12,6 +12,8 @@ import {
   routerError,
   routerPayload,
   routingDraft,
+  setGroupFlag,
+  toggleMember,
   type ModelCapacity,
   type RoutingResponse,
 } from "./managerRouting";
@@ -41,8 +43,8 @@ const response: RoutingResponse = {
     model("img", "g", { estimated: false, note: "not a llama-server GGUF model" }),
   ],
   groups: {
-    e: { swap: true, exclusive: true, persistent: false, members: ["embed"] },
-    g: { swap: true, exclusive: true, persistent: false, members: ["img", "big"] },
+    e: { swap: true, exclusive: true, persistent: false, loadTogether: false, members: ["embed"] },
+    g: { swap: true, exclusive: true, persistent: false, loadTogether: false, members: ["img", "big"] },
   },
 };
 
@@ -90,15 +92,34 @@ describe("managerRouting", () => {
     addGroup(d, "small");
     d.rows.find((r) => r.id === "embed")!.group = "small";
     expect(groupSpecs(d)).toEqual({
-      e: { swap: true, exclusive: true, persistent: false, members: [] },
-      g: { swap: true, exclusive: true, persistent: false, members: ["img", "big"] },
-      small: { swap: true, exclusive: true, persistent: false, members: ["embed"] },
+      e: { swap: true, exclusive: true, persistent: false, loadTogether: false, members: [] },
+      g: { swap: true, exclusive: true, persistent: false, loadTogether: false, members: ["img", "big"] },
+      small: { swap: true, exclusive: true, persistent: false, loadTogether: false, members: ["embed"] },
     });
     expect(modelsPayload(d, "s", saved).groups).toEqual(groupSpecs(d));
     removeGroup(d, "g");
     expect(d.rows.filter((r) => r.group === "")).toHaveLength(2);
     d.groups.push({ ...d.groups[0] });
     expect(modelsError(d)).toBe("Each group needs a unique name.");
+  });
+
+  it("makes a group load together, which excludes swap", () => {
+    const saved = routingDraft({ ...response, use: "capacity" });
+    const d = routingDraft({ ...response, use: "capacity" });
+    const group = d.groups.find((g) => g.name === "g")!;
+    setGroupFlag(group, "loadTogether", true);
+    expect(group).toMatchObject({ loadTogether: true, swap: false });
+    expect(modelsDirty(d, saved)).toBe(true);
+    const embed = d.rows.find((r) => r.id === "embed")!;
+    toggleMember(embed, "g");
+    expect(modelsPayload(d, "s", saved).groups).toMatchObject({
+      e: { members: [] },
+      g: { loadTogether: true, swap: false, members: ["img", "big", "embed"] },
+    });
+    toggleMember(embed, "g");
+    expect(embed.group).toBe("");
+    setGroupFlag(group, "swap", true);
+    expect(group).toMatchObject({ loadTogether: false, swap: true });
   });
 
   it("validates ttl and capacity sizes", () => {
@@ -146,6 +167,9 @@ it("keeps placement separate from shared pools and flags the group switch", () =
   expect(d.rows[0].placementSingleMiB).toBe(12000);
   expect(d.placement?.gpus[0].capacityAuto).toBe(true);
   expect(routerPayload(d, "s")).toEqual({ configSha: "s", use: "capacity" });
+  d.placement!.checkHostMemory = true;
+  expect(routerDirty(d, routingDraft({ ...response, use: "capacity", placement, models: [model("m", "", { placementSingleMiB: 12000 })] }))).toBe(true);
+  expect(routerPayload(d, "s")).toEqual({ configSha: "s", use: "capacity", checkHostMemory: true });
   d.use = "group";
   expect(routerPayload(d, "s")).toEqual({ configSha: "s", use: "group", pools: {}, models: {}, confirmPlacementExit: true });
 });

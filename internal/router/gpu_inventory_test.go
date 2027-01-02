@@ -2,10 +2,14 @@ package router
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
+
+	"github.com/mostlygeek/llama-swap/internal/hw"
 )
 
 func gpuProbeStatuses(present map[string]bool) map[string]gpuProbeStatus {
@@ -237,8 +241,10 @@ func TestGPUInventory_EveryGPUFailingStaysSuspectNotOffline(t *testing.T) {
 			}
 		}
 		for _, uuid := range []string{"GPU-A", "GPU-B"} {
-			if known, online := m.Online(uuid); !known || online || !m.Suspect(uuid) {
-				t.Fatalf("status %v: GPU %s known=%t usable=%t suspect=%t, want closed to new loads but suspect", status, uuid, known, online, m.Suspect(uuid))
+			// Errors close the cards to new loads; a slow monitor does not.
+			want := status == gpuProbeExplicitError
+			if known, online := m.Online(uuid); !known || online == want || m.Suspect(uuid) != want {
+				t.Fatalf("status %v: GPU %s known=%t usable=%t suspect=%t, want suspect=%t", status, uuid, known, online, m.Suspect(uuid), want)
 			}
 		}
 		if offline := m.Snapshot(); len(offline) != 0 {
@@ -291,7 +297,7 @@ func TestGPUInventory_GlobalFailuresDoNotCountAgainstOneGPU(t *testing.T) {
 }
 
 func TestGPUInventory_SingleGPUMonitorFailureStaysSuspect(t *testing.T) {
-	m := scriptedInventory([]string{"GPU-A"}, map[string]gpuProbeStatus{"GPU-A": gpuProbeOnline}, map[string]gpuProbeStatus{"GPU-A": gpuProbeTimeout})
+	m := scriptedInventory([]string{"GPU-A"}, map[string]gpuProbeStatus{"GPU-A": gpuProbeOnline}, map[string]gpuProbeStatus{"GPU-A": gpuProbeExplicitError})
 	pollN(t, m, 8)
 	if len(m.Snapshot()) != 0 || !m.Suspect("GPU-A") {
 		t.Fatalf("lone GPU failing every probe must stay suspect, offline=%v", m.Snapshot())
@@ -314,5 +320,24 @@ func TestGPUInventory_OfflineGPUFailingAgainStillNeedsThreeRecoveryPolls(t *test
 	pollN(t, m, 2)
 	if known, usable := m.Online("GPU-B"); !known || !usable {
 		t.Fatal("GPU-B should recover after three consecutive good probes")
+	}
+}
+
+func TestGPUInventory_SlowNvidiaSMIIsATimeout(t *testing.T) {
+	if testing.Short() || runtime.GOOS == "windows" {
+		t.Skip("waits for the real probe deadline")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "nvidia-smi"), []byte("#!/bin/sh\nexec sleep 30\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if _, _, err := probeConfiguredNvidiaDetailed(context.Background(), []string{"GPU-A"}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("got %v, want DeadlineExceeded", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	if _, err := hw.QueryNvidiaPlacementFor(ctx, []string{"GPU-A", "GPU-B"}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("placement query: got %v, want DeadlineExceeded", err)
 	}
 }
